@@ -233,7 +233,7 @@ Tests must cover all key sources and rejection cases; valid 12/24-word mnemonic 
 The initial repository PR contains documentation only. These tests become gates in the implementation PRs and must not be claimed as already passing.
 
 
-## 15. MajikTicket V1 compatibility addendum
+## 14. MajikTicket V1 compatibility addendum
 
 This addendum is based on the current MajikTicket AGENTS.md, MAJIK_EVENT_README.md, API_REFERENCE.md, MJKTIX_SPEC.md, INSTALLATION_GUIDE.md, and SECURITY.md. It supersedes any earlier wording in this design that could be read as using the event-owned key for issuer signing or as attributing scoped redemption counters to MajikTicket V1.
 
