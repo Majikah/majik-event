@@ -1,0 +1,272 @@
+# MajikEvent Masterplan
+
+**Status:** Architecture established; implementation not started.
+
+## 1. Vision
+
+MajikEvent is a TypeScript domain SDK for representing an event as a durable domain object that owns a dedicated cryptographic identity through MajikKey. It provides the event-specific model and authority context that a higher-level application needs when composing MajikTicket.
+
+The defining invariant is:
+
+> One MajikEvent represents one event occurrence and owns one dedicated MajikKey authority account.
+
+The event's key is not a generic application key that happens to sign an event. It is the event's own identity-bearing authority component. That authority can authenticate event context and authorize event-entry ticket issuance through MajikTicket.
+
+## 2. Product goals
+
+1. Model one event and its identity as a cohesive aggregate.
+2. Compose each event with one dedicated MajikKey account.
+3. Support generated 24-word recovery phrases, supplied 12/24-word mnemonics, unlocked MajikKey instances, and explicit MajikKeyDangerousJSON imports.
+4. Preserve MajikKey's actual validation, derivation, lock, and import behavior.
+5. Keep recovery material out of event state and ticket documents.
+6. Model event details, lifecycle, schedule, venue, and content.
+7. Publish event-specific authority context through MajikTicket's existing generic interfaces.
+8. Map admission decisions into MajikTicket's existing event-entry@1 profile.
+9. Keep the core library runtime-neutral where possible and keep platform-specific persistence/network behavior in adapters.
+10. Make security boundaries explicit and testable.
+
+## 3. Non-goals
+
+The initial MajikEvent library is not:
+
+- A ticket marketplace or consumer ticket storefront.
+- A payment processor, checkout system, refund engine, or financial ledger.
+- A ticket-file protocol or replacement for MJKTIX.
+- An identity provider, certificate authority, root trust service, or trusted clock.
+- A database schema, hosted event platform, or required cloud synchronization service.
+- An organizer-account, team-membership, or permissions platform.
+- An online meeting/streaming provider.
+- A discovery, analytics, marketing, or notification platform.
+
+Those capabilities may be built by applications or later adapters. They must not be smuggled into the event aggregate.
+
+## 4. Dependency direction
+
+~~~text
+Application / Event Platform
+            |
+            v
+        MajikEvent
+        /       \
+       v         v
+   MajikKey   MajikTicket
+                 |
+                 v
+       protocol, ticket services,
+       validation, verification,
+       authority and redemption ports
+~~~
+
+Rules:
+
+- MajikEvent may depend on MajikKey and MajikTicket.
+- MajikTicket must never depend on MajikEvent, even through type-only imports, aliases, generated files, or build-time references.
+- MajikEvent must use MajikTicket's exported public API, not copy its protocol types or import its internal source paths.
+- MajikEvent must not duplicate MajikTicket's authority records, signer transcripts, hash registry, ticket wire format, profile validator, or redemption receipt model.
+- MajikEvent must not bypass MajikKey by reading raw private-key getters to implement signing. Use MajikTicket's MajikKey-backed adapters.
+
+## 5. Domain model
+
+~~~text
+MajikEvent (aggregate root)
+  ├── EventIdentity
+  ├── EventDetails
+  ├── EventLifecycle
+  ├── EventSchedule
+  │     ├── EventDate
+  │     ├── EventSession
+  │     └── ScheduleRevision
+  ├── EventVenue
+  ├── EventContent
+  │     ├── EventHost
+  │     ├── EventSponsor
+  │     ├── EventTag
+  │     ├── EventImage
+  │     └── SocialLink
+  └── EventAuthority
+        ├── EventAuthorityIdentity
+        ├── EventAuthorityContext
+        ├── EventContextRevision
+        ├── key lifecycle / transition state
+        └── private MajikKey handle
+~~~
+
+### Event
+
+The aggregate root represents one occurrence. It owns the stable EventId and coordinates event details, schedule, venue, content, lifecycle, and authority. Event type/category is descriptive domain data; concerts, conferences, workshops, festivals, and similar forms do not need separate ticket protocols.
+
+### Organizer
+
+The event may record an organizer's public display information as event metadata. Full organizer accounts, teams, access control, and multi-event ownership are not part of the first domain foundation. A future Organizer domain must remain separate from the event's authority key: an organizer may operate an event, but the event owns its own cryptographic authority.
+
+### Schedule
+
+The schedule owns the event time zone, start/end boundaries, calendar dates, and stable session identifiers. Schedule changes produce append-only revisions/amendments with predecessor linkage and signed event-authority evidence. A schedule amendment does not mutate an issued ticket.
+
+The event's scheduleRevisionAtIssue is an event-domain counter. MajikTicket's AuthorityContextReference.revision identifies a revision in the generic authority-context chain. Do not treat these as the same counter.
+
+### Venue
+
+Venue modeling supports physical, online, and hybrid attendance. Online join authorization is resolved only after a ticket is successfully verified and the application confirms the attendee's current entitlement. Reusable join URLs, passwords, tokens, and credentials must not be stored in ticket metadata or event-entry claims.
+
+### Content
+
+Hosts, sponsors, tags, images, and social links are event content. They support display and event description; they do not authorize admission or change a ticket entitlement.
+
+### Authority
+
+Every MajikEvent composes one EventAuthority. EventAuthority privately owns the event's MajikKey handle and exposes public identity and signing/context capabilities without exposing raw private keys.
+
+The event key account must be unlocked to perform signing. A locked event key makes signing unavailable; the library must fail closed. A MajikKey fingerprint is unique to one event authority. Applications and repositories must enforce that one key fingerprint is not assigned to multiple events.
+
+## 6. Event key creation contract
+
+The target input is an explicit discriminated union:
+
+~~~ts
+export type MajikEventKeySource =
+  | {
+      readonly kind: "generate";
+      readonly vaultPassphrase: string;
+      readonly label?: string;
+      readonly mnemonicLanguage?: MnemonicLanguage;
+    }
+  | {
+      readonly kind: "mnemonic";
+      readonly mnemonic: string;
+      readonly vaultPassphrase: string;
+      readonly label?: string;
+      readonly mnemonicLanguage?: MnemonicLanguage;
+    }
+  | {
+      readonly kind: "instance";
+      readonly key: MajikKey;
+    }
+  | {
+      readonly kind: "dangerous-json";
+      readonly json: MajikKeyDangerousJSON | string;
+    };
+~~~
+
+Creation behavior:
+
+| Input | MajikKey operation | Requirements |
+| --- | --- | --- |
+| Generate | Generate with MajikKey.generateMnemonic(256), then MajikKey.create(...) | A vault passphrase is required. Return the 24-word recovery phrase once. |
+| Mnemonic | MajikKey.create(mnemonic, vaultPassphrase, label, options) | Accept a valid BIP-39 12- or 24-word phrase; a vault passphrase is required. |
+| Instance | Adopt the supplied instance | Must be an actual MajikKey instance, unlocked, and core-complete. |
+| Dangerous JSON | MajikKey.fromDangerousJSON(json) | Explicit dangerous source only; imported key is unlocked and plaintext private material must remain transient. |
+
+MajikKey's core key set includes X25519, Ed25519, ML-KEM-768, and ML-DSA-87. The signing adapter must use only signature algorithms available in both the MajikKey account and Majik Signature's supported algorithm registry.
+
+Generated recovery phrases are a one-time creation output, never an Event property. Do not store mnemonics in the event object, safe serialization, context records, tickets, logs, analytics, or error messages.
+
+For protected persistence, use MajikKey's normal encrypted JSON representation. It contains encrypted private-key material and must be protected as account data. Rehydration from safe JSON starts locked and requires the vault passphrase. MajikKeyDangerousJSON is not a persistence format and must never be accepted as ordinary stored event state.
+
+## 7. Identity model
+
+Keep the following identifiers separate:
+
+| Identifier | Responsibility |
+| --- | --- |
+| EventId | Stable UUIDv4 identity of one event occurrence; reused from MajikTicket. |
+| AuthorityId | Stable authority principal understood by MajikTicket. |
+| MajikKey fingerprint | Cryptographic identity derived from the MajikKey X25519 public key. |
+| AuthorityKeyId | Identifier of a specific authority key in the authority manifest/roster lifecycle. |
+| SignerId | Identity of a signer within the authority's scope. |
+| Schedule revision | Monotonic event schedule revision. |
+| Authority-context revision | Monotonic revision in MajikTicket's generic signed context chain. |
+
+A reschedule does not create a new EventId. A key rotation does not create a new EventId or AuthorityId. A genuinely distinct event occurrence receives a new EventId and a distinct event-owned key.
+
+## 8. MajikTicket integration contract
+
+MajikEvent composes the public types and adapters already exported by MajikTicket:
+
+- MajikKeySigningProvider is the signer and authority-provider adapter for MajikKey-backed signing.
+- createTicketAuthorityIdentity() derives the public X25519 identity from the event MajikKey and matching authority-role signer descriptor.
+- MajikKeyAuthorityRecordCrypto signs authority manifests, key transitions, status snapshots, and authority-context updates with the event key.
+- AuthoritySignerRosterResolver returns only independently authenticated signer-roster snapshots.
+- TrustResolver resolves authority and signer trust from provisioned trust state, never from presented ticket bytes.
+- AuthorityContextResolver returns the explicit current/stale/missing/incomplete/forked/invalid state of the event context chain.
+- TicketEligibilityEvaluator evaluates the event's status, target EventId, date/session, gate, venue, attendance mode, and other trusted application context.
+
+The concrete integration must follow the exact public contracts in the linked MajikTicket release/commit at implementation time. It must not introduce a MajikEvent import into MajikTicket.
+
+### Event ticket mapping
+
+Use the existing event-entry@1 profile. MajikEvent supplies event-specific values for:
+
+- eventId
+- scheduleRevisionAtIssue
+- attendanceMode
+- access as an explicit date/time-zone allowlist or stable session allowlist
+- partySize
+- optional admissionClass, section, gateId, and seatAssignments
+- optional signed inclusions with source and redemption scope
+
+MajikEvent decides whether the booking/holder is entitled to those claims. MajikTicket validates, signs, serializes, verifies, and redeems them. The profile descriptor remains version 1; this project does not create or require an event-entry@2 profile.
+
+EventMetadata on a MajikTicket remains display-only and unsigned. It must not be used as proof of event identity, admission class, schedule authorization, payment settlement, or online access.
+
+## 9. Key and event lifecycle
+
+1. **Create:** allocate a new EventId, an independent AuthorityId, and a new EventAuthority containing a dedicated MajikKey.
+2. **Backup:** when generated, present the recovery phrase once and require the application to guide the owner through a safe backup/confirmation flow.
+3. **Persist:** store the event's non-secret domain state and the MajikKey safe encrypted JSON representation through an application-provided repository.
+4. **Lock:** purge unlocked private-key material through MajikKey's lock operation; event operations that need signing fail while locked.
+5. **Unlock:** explicitly unlock the stored MajikKey with the vault passphrase.
+6. **Authorize:** derive public identity and signer descriptors; publish/retain signed authority manifests and signer rosters through application storage.
+7. **Update:** append signed authority-context records for event changes; keep prior revisions and predecessor digests.
+8. **Rotate:** use MajikTicket's authority key-transition protocol; retain the same EventId and AuthorityId.
+9. **Retire:** mark the event complete/cancelled through event state and signed context/status, without rewriting historical tickets.
+
+## 10. Implementation phases
+
+### Phase 0 — Repository and design foundation
+
+Establish README, design, masterplan, checklist, roadmap, and first implementation plan. No runtime package APIs are claimed as implemented.
+
+### Phase 1 — Package foundation and identity contracts
+
+Create the TypeScript ESM package, public exports, build/test configuration, and direct package dependencies. Reuse MajikTicket's EventId and authority identifier types rather than declaring competing types.
+
+### Phase 2 — Event core
+
+Implement the MajikEvent aggregate, EventDetails, EventStatus, EventVisibility, EventCategory, and validation. Keep metadata descriptive and avoid infrastructure dependencies.
+
+### Phase 3 — EventAuthority and MajikKey composition
+
+Implement the four key-source paths, key validation, exclusive ownership invariant, lock/unlock lifecycle, safe persistence boundary, and one-time recovery phrase result. Add security tests before expanding the domain.
+
+### Phase 4 — Schedule, venue, and content
+
+Implement schedule dates/sessions/time zones/revisions, physical/online/hybrid venues, and event content entities. Add canonical validation and stable identifiers for sessions.
+
+### Phase 5 — Signed authority context
+
+Compose MajikTicket's authority-record signer and trust lifecycle. Implement event-context payload projection, append-only revision checks, schedule amendments, cancellation semantics, and key-rotation integration.
+
+### Phase 6 — MajikTicket event-entry integration
+
+Configure the ticket authority provider, signer roster, trust resolver, authority context resolver, and eligibility evaluator. Map admission decisions to the existing event-entry@1 shape without changing MajikTicket.
+
+### Phase 7 — Serialization and runtime adapters
+
+Define versioned safe event serialization and repository ports. Keep dangerous JSON and recovery phrases out of persisted objects. Add optional Node/browser storage adapters only when a real consumer exists.
+
+### Phase 8 — Hardening and release
+
+Run typecheck, tests, build, package-export checks, security review, and compatibility tests against the exact MajikTicket and MajikKey versions. Publish only after the public contract is verified.
+
+## 11. Acceptance principles
+
+- Every event owns one unique MajikKey fingerprint.
+- Every event's stable EventId survives schedule changes and key rotation.
+- No event operation signs when its key is locked.
+- No secret recovery material enters ordinary event or ticket data.
+- MajikTicket remains independent of MajikEvent.
+- Event-entry@1 remains the ticket profile boundary.
+- Schedule, authority-context, and ticket validity revisions remain distinct.
+- Event display metadata never authorizes access.
+- Platform and commerce capabilities remain outside the core domain.
