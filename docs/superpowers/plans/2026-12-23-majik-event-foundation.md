@@ -255,7 +255,7 @@ git commit -m "feat: integrate MajikEvent with MajikTicket authority ports"
 
 ## Completion gate
 
-The first implementation milestone is complete only when Tasks 1–3 pass and the key ownership, creation, lock, recovery, persistence, and duplicate-fingerprint invariants have test evidence. Schedule/venue/content and MajikTicket integration can land in the subsequent tasks/PRs without widening the initial key-ownership implementation.
+The event-core/key-composition milestone is complete only when Tasks 1–3 pass and the key ownership, creation, lock, recovery, persistence, and duplicate-fingerprint invariants have test evidence. The MajikTicket V1 compatibility milestone is not complete until the Task 5 integration work and every requirement in the MajikTicket V1 execution amendments below pass. A release must not claim full MajikTicket compatibility while issuer separation, authenticated trust bootstrap, verification, and separate redemption remain unimplemented.
 
 
 ## MajikTicket V1 execution amendments
