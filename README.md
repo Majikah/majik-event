@@ -1,3 +1,180 @@
 # MajikEvent
 
-Repository bootstrap. The initial domain design and documentation are being prepared in a dedicated pull request.
+**An event-domain SDK composed with a dedicated MajikKey identity and designed to integrate with MajikTicket.**
+
+MajikEvent is the domain model for representing one event as a durable, independently identifiable object with its own cryptographic authority. Every MajikEvent owns one dedicated MajikKey account. That account supplies the event's cryptographic identity and signing authority when the event is integrated with MajikTicket.
+
+MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
+
+> **Project status:** Repository initialization and architecture documentation. Runtime implementation has not started. API examples below describe the intended public contract and are not implemented exports.
+
+## Core idea
+
+~~~text
+MajikEvent
+  ├── Event identity
+  ├── Event details and lifecycle
+  ├── Schedule and sessions
+  ├── Venue and attendance mode
+  ├── Event content
+  └── EventAuthority
+        └── one dedicated MajikKey handle
+              ├── X25519 identity
+              ├── Ed25519 signing
+              ├── ML-KEM-768
+              └── ML-DSA-87 signing
+                    |
+                    v
+              MajikTicket adapters
+                    |
+                    v
+              event-entry@1 tickets
+~~~
+
+The event ID, authority ID, and MajikKey fingerprint are different identities with different jobs:
+
+- **EventId** identifies the event occurrence. MajikEvent reuses MajikTicket's UUIDv4 EventId contract.
+- **AuthorityId** identifies the event's authority principal in MajikTicket.
+- **MajikKey fingerprint** identifies the cryptographic account behind that authority.
+
+Rotating the event's operational key must not change its EventId.
+
+## Event-owned key creation
+
+MajikEvent is designed to accept four explicit key sources:
+
+| Source | Input | Behavior |
+| --- | --- | --- |
+| Generate | Vault passphrase | Generate a fresh 24-word BIP-39 mnemonic and create a new MajikKey. |
+| Mnemonic | 12- or 24-word mnemonic and vault passphrase | Create a MajikKey from the supplied mnemonic. |
+| Existing instance | Unlocked MajikKey instance | Adopt the supplied account as this event's dedicated key. |
+| Dangerous JSON | MajikKeyDangerousJSON object or JSON string | Reconstruct the unlocked account through MajikKey's explicit dangerous import API. |
+
+The generated path uses **MajikKey.generateMnemonic(256)** for 24 words and **MajikKey.create(mnemonic, passphrase, label)** to derive the account. MajikKey requires a vault passphrase when creating an account from a mnemonic. The generated recovery phrase is returned once in the creation result so the application can present a backup flow. It is not retained in the event object.
+
+Existing instances must be unlocked and contain MajikKey's complete core key set. MajikEvent adopts the supplied instance rather than copying private material. One MajikKey fingerprint must belong to only one event authority; do not reuse an event key for another event.
+
+**MajikKeyDangerousJSON** contains unencrypted private-key material. It is supported only through an explicitly named dangerous input path. It must never be logged, persisted as ordinary event data, written into tickets, or sent to an ordinary service.
+
+## Intended creation API
+
+The following is an architectural sketch, not a currently implemented API:
+
+~~~ts
+import { MajikEvent } from "majik-event";
+
+const created = await MajikEvent.create({
+  details: {
+    name: "Majikah Developer Conference",
+    description: "A gathering for builders.",
+    timeZone: "Asia/Manila",
+  },
+  key: {
+    kind: "generate",
+    vaultPassphrase: process.env.EVENT_KEY_PASSPHRASE!,
+  },
+});
+
+const event = created.event;
+
+// Present created.recoveryPhrase through a protected backup flow.
+// Do not log or persist the phrase in the event aggregate.
+~~~
+
+For a supplied mnemonic, the key source is intended to be:
+
+~~~ts
+key: {
+  kind: "mnemonic",
+  mnemonic: suppliedTwelveOrTwentyFourWordPhrase,
+  vaultPassphrase: eventVaultPassphrase,
+}
+~~~
+
+For an already unlocked account:
+
+~~~ts
+key: {
+  kind: "instance",
+  key: unlockedMajikKey,
+}
+~~~
+
+For a deliberate secret-manager injection:
+
+~~~ts
+key: {
+  kind: "dangerous-json",
+  json: dangerousMajikKeyJson,
+}
+~~~
+
+The exact TypeScript types and validation behavior are specified in the [design](docs/superpowers/specs/2026-12-23-majik-event-domain-design.md).
+
+## Compatibility with MajikTicket
+
+MajikEvent is the higher-level event domain. MajikTicket remains independent and must never import MajikEvent.
+
+MajikEvent will compose the existing MajikTicket contracts and adapters, including:
+
+- **MajikKeySigningProvider** for authority signing and signer-provider integration.
+- **createTicketAuthorityIdentity()** for the public X25519 authority identity.
+- **MajikKeyAuthorityRecordCrypto** for signed authority records and event-context updates.
+- **TicketAuthorityProvider**, **AuthoritySignerRosterResolver**, **TrustResolver**, **AuthorityContextResolver**, and **TicketEligibilityEvaluator** for the event-specific integration boundary.
+
+For event tickets, MajikEvent maps its event identity and admission decisions into MajikTicket's existing **event-entry@1** profile. It does not create another ticket format, identity system, signer protocol, or event-entry profile version.
+
+The event-entry profile's signed data can carry the event ID, schedule revision at issue, attendance mode, an explicit date or session allowlist, party size, optional admission class/section/gate/seat assignments, and inclusion entitlements. Ticket parsing, proof validation, signing, verification, and redemption remain MajikTicket responsibilities.
+
+A schedule revision and MajikTicket's generic authority-context revision are separate counters. They may advance together when the implementation chooses to do so, but they must not be conflated.
+
+## Domain boundaries
+
+The initial domain is intentionally focused:
+
+- **Event:** identity, event details, lifecycle status, and visibility.
+- **Schedule:** time zone, dates, sessions, and append-only schedule revisions.
+- **Venue:** physical, online, and hybrid venue details; no reusable online-access secrets.
+- **Content:** hosts, sponsors, tags, images, and social links.
+- **Authority:** one event-owned MajikKey, public authority identity, key lifecycle, and signed context updates.
+- **MajikTicket integration:** mapping trusted event context and admission decisions into MajikTicket's generic ports and event-entry profile.
+
+Bookings, ticket inventory, checkout, payment settlement, refunds, catalogue commerce, marketing automation, event discovery, and organizer-account management are outside the first foundation.
+
+## Security principles
+
+- Never put mnemonics, vault passphrases, raw private keys, or dangerous JSON into event metadata, ticket metadata, event-entry profile data, or logs.
+- Use MajikKey's safe encrypted JSON representation for protected persistence; rehydrated keys remain locked until explicitly unlocked.
+- Treat a locked event key as unavailable for signing. Do not silently downgrade or substitute another event's key.
+- Keep public key descriptors separate from private signing material.
+- Keep event identity stable across key rotations.
+- Treat outer ticket metadata as display-only. Admission and access rights belong in signed MajikTicket claims and authenticated event context.
+- Never embed online join tokens, passwords, bearer URLs, or reusable access credentials in a ticket.
+
+## Documentation
+
+| Document | Purpose |
+| --- | --- |
+| [Masterplan](MASTERPLAN.md) | Product boundaries, domain model, architectural invariants, and implementation phases. |
+| [Checklist](CHECKLIST.md) | Acceptance, security, compatibility, testing, and release gates. |
+| [Roadmap](ROADMAP.md) | Milestones and current project status. |
+| [Domain design](docs/superpowers/specs/2026-12-23-majik-event-domain-design.md) | Detailed design and decisions for event-owned MajikKey composition. |
+| [Foundation implementation plan](docs/superpowers/plans/2026-12-23-majik-event-foundation.md) | Task-by-task plan for the first implementation stages. |
+
+## Related projects
+
+- [MajikTicket](https://github.com/Majikah/majik-ticket) — ticket-document protocol and SDK.
+- [MajikKey](https://github.com/Majikah/majik-key) — deterministic multi-algorithm cryptographic identity and key management.
+
+
+## Latest MajikTicket V1 integration requirements
+
+The event-owned MajikKey is the event authority signer only. MajikTicket requires separate, mandatory authority and issuer signatures. Ticket issuance therefore uses a distinct issuer principal, signer ID, authority key ID, and MajikKey account/fingerprint supplied by the host application or issuer service. The event authority must explicitly delegate the issuer for the ticket-issuance scope in a signed, time-bounded authority manifest. Do not reuse the event authority key or fingerprint as the issuer, staff, holder, or receipt-signer key.
+
+The complete trust bootstrap includes an authority-signed signer roster and manifest, an explicit issuer delegation, an initial cumulative ticket-status snapshot, and an initial event-entry@1 authority-context snapshot. Provision the root trust anchor out of band and persist the rollback checkpoint separately from the replaceable trust bundle. Use MajikTicket's AuthorityTrustService and public record helpers; it validates trust material but does not publish or distribute it. MajikEvent or the host application owns that storage and distribution.
+
+Use MajikTicket's public services as separate stages: MajikTicketIssuanceCoordinator and MajikTicketIssuer for issuance; MajikTicketVerificationService and MajikTicketVerifier for verification; and MajikTicketRedeemer for stateful redemption. Parsing, verification, eligibility, and redemption are not interchangeable. Never report admission success until required redemption and application-owned atomic consumption have succeeded.
+
+For in-person, online, and hybrid convenience issue helpers, MajikTicket supplies attendanceMode; omit that field from profileData passed to those helpers. When creating a generic event-entry draft, the full entitlement shape requires attendanceMode, access, and partySize. Delegate profile validation and canonical encoding to MajikTicket.
+
+**Important V1 limit:** the generic MajikTicket V1 redemption counter is ticket-wide. Signed date/session allowlists and inclusion redemption schedules do not create separate per-date, per-session, or per-inclusion usage counters. Any such quotas or item fulfilment guarantees belong to an application-owned atomic transaction/store. A paid-add-on purchaseRef is only a linkage reference; verify payment settlement in the host system before issuing the inclusion. The Node-only FileRedemptionStore is same-host only and does not coordinate disconnected scanners.
