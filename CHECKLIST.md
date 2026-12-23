@@ -92,3 +92,24 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [ ] npm run build passes.
 - [ ] npm run test:package passes.
 - [ ] Release notes state what is implemented and what remains unsupported.
+
+
+## Additional MajikTicket V1 compatibility gates
+
+- [ ] The event-owned MajikKey is configured only as the event authority signer.
+- [ ] Every ticket issuer uses a separate issuer principal, signer ID, authority key ID, and MajikKey fingerprint/account.
+- [ ] Authority and issuer signer IDs and authority key IDs are distinct; no MajikKey fingerprint is reused across roles.
+- [ ] The signed authority manifest explicitly delegates each issuer for the ticket-issuance scope and a bounded validity interval.
+- [ ] The authenticated roster includes the event authority, every issuer, and any authorized staff/holder signers.
+- [ ] The root trust anchor is provisioned out of band, independent from tickets and replaceable bundles.
+- [ ] The rollback checkpoint is persisted separately from the replaceable trust bundle.
+- [ ] An initial cumulative status snapshot and event-entry@1 authority-context snapshot are signed and provisioned.
+- [ ] AuthorityTrustService is used for local validation; MajikEvent/host application owns publishing, storage, distribution, and scanner provisioning.
+- [ ] Issuance uses MajikTicketIssuanceCoordinator and MajikTicketIssuer and collects both mandatory authority and issuer proofs.
+- [ ] Verification uses MajikTicketVerificationService and MajikTicketVerifier with independent trust, roster, status, and required context/eligibility resolvers.
+- [ ] A valid verification result is not treated as proof of unused redemption allowance or as a completed admission.
+- [ ] Redemption uses MajikTicketRedeemer with an application-configured RedemptionStore and TicketRedemptionReceiptSigner; exact attempts are persisted and reused for retries.
+- [ ] Convenience in-person/online/hybrid issue helpers receive profileData without attendanceMode; generic event-entry entitlement drafting includes attendanceMode, access, and partySize.
+- [ ] V1 date/session/inclusion quota limitations are documented; per-date, per-session, or per-inclusion usage is enforced only by an application-owned atomic transaction/store.
+- [ ] Paid-add-on purchaseRef is not treated as payment proof; settlement is verified before granting the inclusion.
+- [ ] Node FileRedemptionStore, if used, is documented as same-host only, not global/distributed coordination.

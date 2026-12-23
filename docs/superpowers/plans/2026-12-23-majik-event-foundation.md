@@ -256,3 +256,28 @@ git commit -m "feat: integrate MajikEvent with MajikTicket authority ports"
 ## Completion gate
 
 The first implementation milestone is complete only when Tasks 1–3 pass and the key ownership, creation, lock, recovery, persistence, and duplicate-fingerprint invariants have test evidence. Schedule/venue/content and MajikTicket integration can land in the subsequent tasks/PRs without widening the initial key-ownership implementation.
+
+
+## MajikTicket V1 execution amendments
+
+These requirements extend the MajikTicket integration work in this plan and are mandatory. They are derived from the current upstream AGENTS.md and MAJIK_EVENT_README.md.
+
+### Authority/issuer separation
+
+The event-owned MajikKey is configured only as the authority signer. The ticket issuer must be a separate principal and MajikKey account with distinct signer ID, authority key ID, and public fingerprint. Do not reuse the authority key for issuer, staff, holder, or receipt signing. The authority-signed manifest must explicitly delegate the issuer for the ticket-issuance scope with a bounded effective interval.
+
+### Trust bootstrap
+
+The MajikTicket integration work must create and test the signed signer roster, authority manifest, issuer delegation, initial cumulative status snapshot, and initial event-entry@1 authority-context snapshot. Provision the root trust anchor out of band. Persist the rollback checkpoint separately from the replaceable trust bundle. Use AuthorityTrustService and MajikSignatureAuthorityRecordVerifier through MajikTicket's public API. Do not assume AuthorityTrustService publishes or persists trust data; storage, distribution, scanner provisioning, and freshness policy belong to MajikEvent/host infrastructure. Missing status/context or a non-authenticated trust result fails closed.
+
+### Ticket lifecycle integration
+
+Compose three separate stages:
+
+- MajikTicketIssuanceCoordinator and MajikTicketIssuer, with mandatory authority and issuer proofs plus any required staff/holder proofs.
+- MajikTicketVerificationService and MajikTicketVerifier, with independent trust, roster, status, context, and event eligibility inputs.
+- MajikTicketRedeemer with an application-configured RedemptionStore and TicketRedemptionReceiptSigner.
+
+For issueInPersonEvent, issueOnlineEvent, and issueHybridEvent, omit attendanceMode from profileData because the helpers provide it. Generic event-entry@1 authoring with the entitlement shape requires attendanceMode, access, and partySize. Let MajikTicket own exact schema bounds and canonical encoding.
+
+MJKTIX V1 redemption is ticket-wide only. Do not claim per-date, per-session, or per-inclusion counters are implemented by MajikTicket. Any such quota or item fulfilment guarantee requires an application-owned atomic transaction/store. A purchaseRef is not payment evidence; the host verifies settlement before granting paid-add-on inclusions. Persist and reuse exact redemption attempts on uncertain responses. FileRedemptionStore is available from the /node subpath and only coordinates on one host.

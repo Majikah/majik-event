@@ -57,3 +57,12 @@ Complete adversarial tests, package export checks, compatibility tests, security
 New proposals should first be evaluated against the core purpose: representing one event with its own cryptographic authority and supplying the event context required by MajikTicket.
 
 Payment processing, ticket storefronts, inventory/seat sales, booking checkout, refunds, marketing, event discovery, analytics, hosted synchronization, and organizer account management are not prerequisites for the event-domain SDK. Add them only as separately scoped projects when a concrete consumer requires them.
+
+
+## MajikTicket V1 integration details
+
+Phase 5 includes separate authority/issuer enrollment, authenticated signer-roster creation, an issuer delegation in the signed authority manifest, initial status/context records, out-of-band root provisioning, and independently stored rollback checkpoints.
+
+Phase 6 includes MajikTicket's complete issuance, verification, eligibility, and redemption lifecycle. It must compose MajikTicketIssuanceCoordinator/MajikTicketIssuer, MajikTicketVerificationService/MajikTicketVerifier, and MajikTicketRedeemer through public exports. The event-owned MajikKey is authority-only; the issuer key is supplied separately by the application.
+
+The event-entry@1 date/session allowlist and inclusion redemption schedule do not provide scoped consumption counters in MJKTIX V1. Application-owned atomic storage is required for per-date, per-session, or per-inclusion quotas. A successful verification is not a completed redemption/admission.

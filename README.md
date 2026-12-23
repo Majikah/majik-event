@@ -165,3 +165,16 @@ Bookings, ticket inventory, checkout, payment settlement, refunds, catalogue com
 
 - [MajikTicket](https://github.com/Majikah/majik-ticket) — ticket-document protocol and SDK.
 - [MajikKey](https://github.com/Majikah/majik-key) — deterministic multi-algorithm cryptographic identity and key management.
+
+
+## Latest MajikTicket V1 integration requirements
+
+The event-owned MajikKey is the event authority signer only. MajikTicket requires separate, mandatory authority and issuer signatures. Ticket issuance therefore uses a distinct issuer principal, signer ID, authority key ID, and MajikKey account/fingerprint supplied by the host application or issuer service. The event authority must explicitly delegate the issuer for the ticket-issuance scope in a signed, time-bounded authority manifest. Do not reuse the event authority key or fingerprint as the issuer, staff, holder, or receipt-signer key.
+
+The complete trust bootstrap includes an authority-signed signer roster and manifest, an explicit issuer delegation, an initial cumulative ticket-status snapshot, and an initial event-entry@1 authority-context snapshot. Provision the root trust anchor out of band and persist the rollback checkpoint separately from the replaceable trust bundle. Use MajikTicket's AuthorityTrustService and public record helpers; it validates trust material but does not publish or distribute it. MajikEvent or the host application owns that storage and distribution.
+
+Use MajikTicket's public services as separate stages: MajikTicketIssuanceCoordinator and MajikTicketIssuer for issuance; MajikTicketVerificationService and MajikTicketVerifier for verification; and MajikTicketRedeemer for stateful redemption. Parsing, verification, eligibility, and redemption are not interchangeable. Never report admission success until required redemption and application-owned atomic consumption have succeeded.
+
+For in-person, online, and hybrid convenience issue helpers, MajikTicket supplies attendanceMode; omit that field from profileData passed to those helpers. When creating a generic event-entry draft, the full entitlement shape requires attendanceMode, access, and partySize. Delegate profile validation and canonical encoding to MajikTicket.
+
+**Important V1 limit:** the generic MajikTicket V1 redemption counter is ticket-wide. Signed date/session allowlists and inclusion redemption schedules do not create separate per-date, per-session, or per-inclusion usage counters. Any such quotas or item fulfilment guarantees belong to an application-owned atomic transaction/store. A paid-add-on purchaseRef is only a linkage reference; verify payment settlement in the host system before issuing the inclusion. The Node-only FileRedemptionStore is same-host only and does not coordinate disconnected scanners.

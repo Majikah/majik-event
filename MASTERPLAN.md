@@ -270,3 +270,49 @@ Run typecheck, tests, build, package-export checks, security review, and compati
 - Schedule, authority-context, and ticket validity revisions remain distinct.
 - Event display metadata never authorizes access.
 - Platform and commerce capabilities remain outside the core domain.
+
+
+## 12. Current MajikTicket V1 integration invariants
+
+This section refines the earlier integration overview using the current MajikTicket AGENTS.md, MAJIK_EVENT_README.md, API_REFERENCE.md, MJKTIX_SPEC.md, INSTALLATION_GUIDE.md, and SECURITY.md. These requirements are binding for implementation.
+
+### Authority and issuer are distinct
+
+Each event owns one MajikKey for its event authority identity. This key is configured only for the authority signer role. MJKTIX V1 requires separate authority and issuer signatures, distinct signer IDs and authority key IDs, and distinct signer identities/fingerprints. Do not reuse one MajikKey fingerprint for multiple signer IDs or roles. The host application or issuer service supplies a separate issuer MajikKey. The event authority enrolls that issuer in the authenticated roster and delegates the ticket-issuance scope through a signed manifest with a bounded effective interval.
+
+### Trust bootstrap is an application-owned lifecycle
+
+Before issuance or scanner verification, the event integration must establish and distribute:
+
+1. An authority root identity and trust anchor provisioned out of band, independently from tickets and replaceable trust bundles.
+2. An authenticated public signer roster containing the event authority and every authorized issuer/staff/holder signer.
+3. An authority-signed manifest containing the active authority identity, roster, issuer delegations, and freshness policy.
+4. An initial cumulative ticket-status snapshot.
+5. An initial event-entry@1 authority-context snapshot containing current event state and schedule context.
+6. A rollback checkpoint stored independently from the replaceable trust bundle.
+
+MajikTicket supplies public record types, signing helpers, AuthorityTrustService, and verification contracts. It does not provide hosted publication, network fetching, scanner fleet distribution, root provisioning, or application persistence. MajikEvent or its host owns those operations. Missing, stale, incomplete, forked, invalid, or rolled-back trust must fail closed.
+
+### Current public service composition
+
+Use MajikTicket's public exports and preserve its stages:
+
+- MajikKeySigningProvider: signer, authority-provider, and holder-signer adapter; configure independent authority and issuer MajikKey bindings.
+- createTicketAuthorityIdentity: public X25519 authority identity derived from the event-owned key and matching authority-role signer.
+- MajikKeyAuthorityRecordCrypto and MajikSignatureAuthorityRecordVerifier: authority-record signing and public verification.
+- AuthorityTrustService: trust, signer roster, status, and authority-context validation.
+- MajikTicketIssuanceCoordinator and MajikTicketIssuer: mandatory authority and issuer signatures plus any configured staff/holder proofs.
+- MajikTicketVerificationService and MajikTicketVerifier: cryptographic verification, independently provisioned trust/status, context resolution, and eligibility evaluation.
+- MajikTicketRedeemer: separate stateful redemption requiring an application-configured RedemptionStore and TicketRedemptionReceiptSigner.
+
+### Event-entry@1 and V1 redemption limits
+
+Keep the existing event-entry@1 profile. MajikTicket's in-person/online/hybrid issue helpers set attendanceMode themselves, so caller profileData omits that property. Generic event-entry drafting with the entitlement shape requires attendanceMode, access, and partySize. The profile's exact field limits, ordering, and canonical encoding remain MajikTicket-owned.
+
+The V1 redemption store and receipt enforce only a ticket-wide total-use allowance. They do not maintain per-date, per-session, or per-inclusion consumption counters. A date/session allowlist is an eligibility predicate, not a use ledger. Any one-use-per-date/session or item-fulfilment quota must be enforced by the host application's own atomic transaction/store. A purchaseRef is not proof of payment. FileRedemptionStore is Node-only and same-host; it does not provide cross-device global redemption.
+
+A valid verification result does not imply the ticket is unused and is not, by itself, a successful admission. Admission UI must wait for redemption and any required application transaction to succeed. Persist and reuse the exact redemption attempt after an uncertain response.
+
+### Signed event context and immutable tickets
+
+Event schedule amendments remain an append-only event-domain record signed by the event authority. The schedule revision is distinct from MajikTicket's AuthorityContextReference revision. Cancellation is represented in signed event context; ticket revocation is represented by ticket-status updates. Neither rewrites ticket bytes. A schedule or context update cannot extend signed expiresAt. If the rescheduled event falls outside the ticket's validity window, issue a replacement ticket with a new ticket ID and authenticated supersession relationship.
