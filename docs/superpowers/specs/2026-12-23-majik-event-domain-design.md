@@ -329,3 +329,8 @@ MajikEvent uses an event-domain protocol for its own versioned event snapshots/r
 Required source organization: src/core owns domain, identity, ports, protocol/v1, services and validation; src/utils is the single home for shared pure helpers; src/adapters/majik-ticket integrates against MajikTicket public root exports; src/majik-event.ts exposes the public facade, factories and quick aliases; src/index.ts is the root public barrel. Avoid duplicate utility implementations under src/core.
 
 Enable strict TypeScript, noImplicitAny and exactOptionalPropertyTypes. No explicit or inferred any is permitted. Untrusted values enter as unknown and are validated before narrowing. Public snapshots and inputs are readonly and discriminated.
+
+
+### 15.9 Public TypeScript contract
+
+The expansion plan locks the exact EventMetadata generic, pure conversion/parser signatures, mutually exclusive EventPartySizeInput union, EventTicketIssueInput, EventTicketDraftInput, issueTicket/toTicketDraftInput methods, EventProtocolDescriptor and EventProtocolHandler, and public factory aliases. See the API contract details in docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md. All public fields are readonly; no explicit or inferred any is permitted; runtime parsers accept unknown and validate before narrowing.
