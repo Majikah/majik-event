@@ -809,7 +809,7 @@ export declare class MajikEvent<
 
 | Member | Contract |
 | --- | --- |
-| `create(input)` | Allocate a new EventId and AuthorityId, create/adopt the requested dedicated MajikKey source, build the aggregate and return the generated recovery phrase exactly once only for `kind: "generate"`. No event is returned on partial/failed key creation. |
+| `create(input)` | Allocate a new EventId with MajikTicket's `CryptoIdentifierProvider.createEventId()` and a new UUIDv4-backed AuthorityId by generating with MajikTicket's `UUIDv4Generator` and validating with `parseAuthorityId()`. Create/adopt the requested dedicated MajikKey source, build the aggregate and return the generated recovery phrase exactly once only for `kind: "generate"`. No event is returned on partial/failed key creation. |
 | `restore(serialized)` | Strictly dispatch and parse the exact MajikEvent V1 envelope, validate it, restore the encrypted MajikKeyJSON through MajikKey's safe import path, and return the authority locked. Unknown versions fail without fallback. |
 | Read-only properties | Return detached or immutable values. Mutating a returned object must not mutate aggregate state. `status` is a convenience projection of `lifecycle.status`. |
 | `updateDetails` / `updateContent` | Update descriptive/display data only. They do not establish signed admission, payment, schedule or authority facts. |
@@ -867,6 +867,7 @@ export interface EventAuthorityIdentity {
   readonly signerId: SignerId;
   readonly authorityKeyId: AuthorityKeyId;
   readonly keyFingerprint: MajikKeyFingerprint;
+  readonly signer: TicketSignerIdentity;
   readonly publicIdentity: TicketAuthorityIdentity;
 }
 
@@ -877,7 +878,7 @@ export interface EventAuthorityState {
 }
 ~~~
 
-`EventAuthorityIdentity.publicIdentity` is MajikTicket's public X25519 identity descriptor. `keyFingerprint` must match that descriptor's `publicKeyFingerprint`; the MajikKey handle itself never appears in either interface. `EventAuthorityState` is a read-only state projection, not an authority key API.
+`EventAuthorityIdentity.publicIdentity` is MajikTicket's public X25519 identity descriptor. `keyFingerprint` must match that descriptor's `publicKeyFingerprint`; `authorityKeyId` must match its `keyId`; `signer` must have role `authority` and match `signerId`, `authorityKeyId` and `keyFingerprint`. The MajikKey handle itself never appears in either interface. `EventAuthorityState` is a read-only state projection, not an authority key API.
 
 Exact authority-operation inputs/results:
 
@@ -1095,6 +1096,7 @@ This is the required type inventory. A public type must be exported from its sub
 | `domain/event/event-lifecycle.ts` | `EventLifecycle`, `EventLifecycleSnapshot`. |
 | `domain/event/event-snapshot.ts` | `MajikEventSnapshot<TCustom>`. It contains canonical event state and `metadataExtensions`; it excludes derived metadata duplication, all key material and adapter instances. |
 | `domain/authority/majik-event-key-source.ts` | `MajikEventKeySource` (generate, mnemonic, instance, dangerous-json). |
+| `domain/authority/event-authority.ts` | `EventAuthority`. Its constructor and MajikKey field are private; consumers obtain it only through `MajikEvent.create()` or `MajikEvent.restore()`. |
 | `domain/authority/event-authority-identity.ts` | `EventAuthorityIdentity`. |
 | `domain/authority/event-authority-state.ts` | `EventAuthorityState`, `EventAuthorityKeyState`, `EventAuthorityContextReference` (type alias to MajikTicket's `AuthorityContextReference`). |
 | `domain/authority/event-authority-bootstrap.ts` | `EventAuthorityBootstrapInput`, `EventAuthorityBootstrapResult`. Artifact members use MajikTicket's exported public types. |
