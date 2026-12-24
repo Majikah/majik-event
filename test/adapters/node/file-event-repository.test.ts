@@ -146,6 +146,23 @@ describe("NodeFileEventRepository", () => {
     event.authority.lock();
   });
 
+  it("deletes an event and releases both repository indexes", async () => {
+    const { repository } = await createRepository();
+    const { event, serialized } = await createEvent("Repository delete test");
+    const fingerprint = event.authority.identity.keyFingerprint;
+    await repository.save({
+      eventId: event.eventId,
+      authorityKeyFingerprint: fingerprint,
+      serializedEvent: serialized,
+    });
+
+    await repository.delete(event.eventId);
+
+    expect(await repository.get(event.eventId)).toBeUndefined();
+    expect(await repository.getByAuthorityKeyFingerprint(fingerprint)).toBeUndefined();
+    event.authority.lock();
+  });
+
   it("detects payload tampering through the manifest digest", async () => {
     const { repository, directory } = await createRepository();
     const { event, serialized } = await createEvent("Repository tamper test");

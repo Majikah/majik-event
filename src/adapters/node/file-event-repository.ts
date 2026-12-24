@@ -292,8 +292,15 @@ export class NodeFileEventRepository implements EventRepository {
       source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch (error) {
       if (isNotFoundError(error)) {
-        // Preserve any orphan payloads when the manifest is missing; deleting
-        // them would turn a damaged index into silent data loss.
+        // Preserve orphan payloads when the manifest is missing; deleting
+        // them would turn a damaged index into silent data loss. Incomplete
+        // manifest temp files are safe to remove because they are never commit points.
+        const rootFiles = await readdir(this.#directory);
+        for (const filename of rootFiles) {
+          if (filename.startsWith("manifest.json.") && filename.endsWith(".tmp")) {
+            await rm(join(this.#directory, filename), { force: true }).catch(() => undefined);
+          }
+        }
         return Object.freeze({ schema: MANIFEST_SCHEMA, version: MANIFEST_VERSION, events: Object.freeze([]) });
       }
       throw error;
