@@ -276,3 +276,11 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Exercise issuance, finalization, canonical serialization, scanner-side verification, two atomic ticket-wide redemptions, and exact retry replay against MajikTicket's Node FileRedemptionStore in an end-to-end test.
 - [ ] Run `npm run check` on Windows against the PR #11 head and resolve every type, test, build, and package-verification failure.
 - [ ] Run `npm run docs:api` and commit the regenerated public export inventory.
+
+## PR #11 verification follow-up — first Windows run (2026-12-25)
+
+The first reported Phase 6 Windows `npm run check` exposed exact-optional profile-field typing, the missing `EventTicketAdmissionOptions` interface, the event-entry attendance union mismatch, an import of a MajikTicket adapter not exported by MajikTicket 1.0.0, and a fixed bootstrap timestamp later than the system clock used by issuer delegation. The follow-up defines the exported options contract, uses an explicit optional union for private registry storage, validates and narrows the complete attendance entitlement shape, implements receipt signing in the test through the Majik Signature public API, and makes event/delegation/trust fixture times runtime-relative.
+
+- [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
+- [ ] Run `npm run docs:api` and commit the generated public export inventory.
+
