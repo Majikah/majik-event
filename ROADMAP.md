@@ -1,17 +1,17 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** PRs #4–#7 are merged. Tasks 1–4 are implemented; Task 4's local verification result has not been reported. Task 5 (MajikTicket event-entry@1 mapping/issuance and EventAuthority bootstrap, delegation, revocation, context publication and key rotation) is implemented on `feat/event-ticket-issuance` for PR #8; Windows verification is pending.
+**Current status (2026-12-24):** PRs #4–#8 are merged. Task 5's event-entry@1 integration and EventAuthority lifecycle are merged; the earlier local verification follow-up is not treated as a verified full-suite pass. Phase 7 is being completed in one consolidated PR on `feat/event-persistence-v1`: strict V1 snapshot encoding/restore, encrypted MajikKey persistence, the host-owned repository contract, and a Node filesystem reference adapter. Local verification is pending.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
 | 0 | Repository initialization, domain design, masterplan, checklist, roadmap | Completed |
 | 1 | TypeScript package foundation and shared identity contracts | Completed (PR #4) |
 | 2 | MajikEvent aggregate, lifecycle and metadata/factory | Implemented through Task 4 (PR #7); Task 5 ticket surfaces build on it |
-| 3 | EventAuthority composed with a dedicated MajikKey | Key ownership (PR #5), factory (PR #7), signed authority lifecycle (Task 5, PR #8 in progress) |
+| 3 | EventAuthority composed with a dedicated MajikKey | Completed (PRs #5, #7 and #8) |
 | 4 | Schedule, sessions, venue, and event content | Completed (PR #6) |
-| 5 | Signed authority context, schedule amendments, and key transitions | In progress (Task 5, PR #8) |
-| 6 | MajikTicket authority and event-entry@1 integration | In progress (Task 5, PR #8) |
-| 7 | Safe serialization, persistence ports, and runtime adapters | Planned |
+| 5 | Signed authority context, schedule amendments, and key transitions | Completed (PR #8) |
+| 6 | MajikTicket authority and event-entry@1 integration | Core mapping/authority/eligibility merged in PR #8; full issuer/verification/redemption coordinator compatibility remains open |
+| 7 | Safe serialization, persistence ports, and runtime adapters | In progress — consolidated PR #9 |
 | 8 | Security hardening, compatibility tests, documentation, and release | Planned |
 
 ## Milestone details
@@ -30,7 +30,7 @@ PR #5 established the explicit lifecycle state machine and aggregate shell. PR #
 
 ### Phase 3 — Event-owned key
 
-PR #5 added EventAuthority's private MajikKey ownership boundary and strict explicit key-source parsing. PR #7 implements generate, mnemonic, instance and explicitly dangerous-JSON factory paths, derives authority identity through MajikTicket's public MajikKeySigningProvider, and returns a generated recovery phrase only once. Bootstrap/delegation/rotation and safe persistence remain later work.
+PR #5 added EventAuthority's private MajikKey ownership boundary and strict explicit key-source parsing. PR #7 implements generate, mnemonic, instance and explicitly dangerous-JSON factory paths, derives authority identity through MajikTicket's public MajikKeySigningProvider, and returns a generated recovery phrase only once. PR #8 adds signed bootstrap, issuer delegation/revocation, context publication and dual-control rotation. Safe persistence is Phase 7.
 
 ### Phase 4 — Event information domains
 
@@ -42,11 +42,11 @@ Compose MajikTicket's existing authority record and trust lifecycle. Implement a
 
 ### Phase 6 — Ticket compatibility
 
-Supply MajikTicket's generic authority, signer roster, trust, context, and eligibility ports. Map event admission decisions to event-entry@1. Do not fork or modify MajikTicket protocol code.
+PR #8 supplies the event authority, signer roster, trust, context, issue-mapping, and eligibility adapters for event-entry@1 without forking MajikTicket. The remaining acceptance gate is a full issuance-coordinator and verification/redemption integration against real issuer/authority providers, including the distinction between verified tickets and atomic redemption/admission.
 
 ### Phase 7 — Persistence and runtime adapters
 
-Introduce repository and clock ports only where needed by actual behavior. Define versioned event serialization, with only encrypted MajikKey JSON allowed as persisted key state. Keep Node-specific storage outside the browser-safe root.
+Implement an independent MAJIKEVENT V1 envelope and exact version dispatch; deterministic UTF-8 serialization; strict duplicate-key, malformed UTF-8, depth/size, unsafe-key and typed-value handling; key-free event snapshots; lifecycle-history replay and domain revalidation on restore; locked MajikKey rehydration from registry-only encrypted JSON; and a host-owned EventRepository port documenting atomic EventId and authority-key-fingerprint uniqueness. Concrete database/filesystem/browser adapters remain consumer-specific and are not added without an explicit runtime contract. A clock port is not introduced speculatively where no clock-dependent persistence behavior requires it.
 
 ### Phase 8 — Release
 
@@ -115,3 +115,19 @@ The next Windows `npm run check` run reported an exact-optional-property mismatc
 ## Task 5 verification follow-up — isolated restricted-access fixture (2026-12-24)
 
 The latest Windows run reached Vitest with 193 tests passing but the mapper test suite failed during module setup: the shared event fixture had been narrowed to April 1 while its included benefit still declared per-date redemption on April 1 and April 2. The domain correctly rejects benefits that exceed the event's own allowlist. The fixture has been corrected without weakening validation: the shared event again uses both scheduled dates so the inclusion-projection test retains its two-date-to-one-date narrowing case, while the access-expansion test now uses a separate one-date event whose included benefit is also limited to April 1. Its attempted two-date ticket request is genuinely outside that event's configured access. The next local run is still required; the earlier `npm test` failure prevented the package build step from running.
+
+
+## Phase 7 consolidated implementation (PR #9)
+
+The single Phase 7 PR completes the persistence boundary: strict MAJIKEVENT V1 serialization and parsing, deterministic wire encoding, typed byte/digest preservation, key-free event snapshots, lifecycle/schedule history validation, safe encrypted MajikKey registry persistence, locked restore, an atomic-uniqueness repository interface, and a Node filesystem adapter with cross-process exclusive locking, an atomic manifest commit point, integrity-checked immutable payloads, and key-rotation-aware fingerprint indexes. Browser and database adapters remain host-specific because their transaction and concurrency guarantees depend on the consumer. A clock abstraction is deferred until a behavior actually needs an injected clock. Phase 7 verification remains pending until the Windows `npm run check` result is reported.
+
+## PR #9 verification follow-up — TypeScript and Node adapter test fixes (2026-12-24)
+
+The latest Windows `npm run check` reported seven TypeScript errors and one test-suite loading failure. The implementation corrections are:
+
+- The V1 protocol handler now explicitly types its binary parse input and typed snapshot serialization input. This preserves the generic handler contract without relying on contextual parameter inference through `Object.freeze()`.
+- Lifecycle history replay now passes the untrusted record to `transitionEventLifecycle()` as `unknown`; the existing `parseEventLifecycleTransitionInput()` remains the single runtime validation boundary. The unnecessary unsafe cast and import are removed.
+- The Node repository test imports now traverse three parent directories from `test/adapters/node` to the repository-root `src` directory.
+- The shared EventAuthority test double now implements the key-free `toSnapshot()` contract and a fail-closed `toPersistenceKeyJSON()` stub. Tests that need real encrypted key persistence continue to use real authorities.
+
+The supplied run reached 212 passing assertions across 22 suites; the remaining suite failed during module loading because its source imports resolved under `test/src`. The complete Windows `npm run check` must be rerun after this correction; Phase 7 remains unverified until that result is recorded.

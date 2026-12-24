@@ -6,7 +6,7 @@ MajikEvent is the domain model for representing one event as a durable, independ
 
 MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
 
-> **Project status (2026-12-24):** PR #4 (package/protocol foundation) and PR #5 (lifecycle/authority foundation) are merged. Task 3's composable event-domain models, validators, aggregate operations, and tests are under Draft PR #6 (`feat/event-composable-domains`); local typecheck and tests remain pending. The public root facade, factory, metadata conversions, ticket issuance, persistence, and release interfaces are still future tasks. API examples below describe the intended public contract unless explicitly identified as implemented.
+> **Project status (2026-12-24):** PRs #4–#8 are merged. The event aggregate, metadata/factory, MajikTicket event-entry@1 integration, and EventAuthority lifecycle are implemented. Consolidated Phase 7 PR #9 (`feat/event-persistence-v1`) adds strict MAJIKEVENT V1 snapshot serialization/restoration and the host-owned EventRepository contract; local verification is pending. Deliberate package-root exports and release hardening remain Phase 8 work. API examples below describe the intended public contract unless explicitly identified as implemented.
 
 ## Core idea
 
@@ -150,6 +150,14 @@ Bookings, ticket inventory, checkout, payment settlement, refunds, catalogue com
 - Keep event identity stable across key rotations.
 - Treat outer ticket metadata as display-only. Admission and access rights belong in signed MajikTicket claims and authenticated event context.
 - Never embed online join tokens, passwords, bearer URLs, or reusable access credentials in a ticket.
+
+## Persistence and restoration
+
+MajikEvent's independent `MAJIKEVENT` V1 envelope stores a key-free event snapshot alongside MajikKey's registry-only encrypted JSON. It does not serialize a mnemonic, vault passphrase, raw private key, or a live key object. Restoring an event rebuilds and validates the domain state and returns its dedicated MajikKey locked; an application must explicitly unlock it before signing.
+
+The portable `EventRepository` contract supports lookup by EventId and authority-key fingerprint and requires implementations to enforce both identities atomically on save. A same-event key rotation may replace its fingerprint in the same atomic write, releasing the previous fingerprint; a fingerprint already owned by another event must be rejected. The Node adapter is available from `src/adapters/node` and uses an exclusive lock file plus an atomic manifest commit point. Browser and database adapters remain host-specific so their transaction and concurrency semantics can match the application that uses them.
+
+The trust anchor and rollback checkpoint preserved in an event snapshot are historical continuity data, not a self-authenticating root of trust. Verifiers must provision their trusted anchor and monotonic checkpoint independently and validate the signed MajikTicket trust bundle with MajikTicket's trust services; restoring an event must never promote embedded trust data into an out-of-band trust decision. The filesystem adapter's SHA-256 digest detects payload corruption; it is not an authenticity or backup mechanism. After an unclean process termination, an operator must confirm no writer remains and remove a stale `repository.lock` before reuse.
 
 ## Documentation
 

@@ -1,4 +1,15 @@
 import { MajikKey } from "@majikah/majik-key";
+import type { MajikEventSnapshot } from "./event-snapshot.js";
+import { restoreEventAuthority } from "../authority/event-authority.js";
+import { createEventAuthorityContext } from "../../services/event-context-service.js";
+import {
+  createEventProtocolV1Dispatcher,
+  readEventProtocolDescriptor,
+  parseSafeMajikKeyJSON,
+} from "../../protocol/v1/index.js";
+import { EVENT_PROTOCOL_V1 } from "../../protocol/types.js";
+import type { EventProtocolV1Document } from "../../protocol/v1/snapshot.js";
+import { parseMajikEventSnapshot } from "../../protocol/v1/state-parser.js";
 import {
   CryptoIdentifierProvider,
   MajikKeySigningProvider,
@@ -14,7 +25,7 @@ import type { EventMetadata, EventMetadataExtension, EventMetadataExtensionParse
 import type { EventTicketDraftInput, EventTicketIssueInput } from "../ticketing/event-ticket-issue-input.js";
 import { toEventTicketDraftInput } from "../../../adapters/majik-ticket/event-ticket-mapper.js";
 import { issueEventTicket } from "../../../adapters/majik-ticket/event-ticket-issuer.js";
-import { createEventAuthorityContext } from "../../services/event-context-service.js";
+
 import { eventMetadataFromTicketMetadata, eventMetadataToTicketMetadata } from "../metadata/event-metadata-conversions.js";
 import { parseEventMetadata } from "../metadata/event-metadata-parser.js";
 import type { MajikEventKeySource } from "../authority/majik-event-key-source.js";
@@ -120,6 +131,67 @@ export class MajikEvent<TCustom extends EventMetadataExtension=Record<never,neve
  toTicketMetadata():EventTicketMetadata<TCustom>{return eventMetadataToTicketMetadata<TCustom>(this.metadata);}
  toTicketDraftInput(input:EventTicketIssueInput<TCustom>):EventTicketDraftInput<TCustom>{return toEventTicketDraftInput(this,input);}
  issueTicket(ticket:MajikTicket,input:EventTicketIssueInput<TCustom>):Promise<PendingTicket>{return issueEventTicket(this,ticket,input);}
+ toSnapshot():MajikEventSnapshot<TCustom>{
+  return Object.freeze({
+   eventId:this.#eventId,
+   authorityId:this.#authorityId,
+   lifecycle:this.lifecycle,
+   details:this.details,
+   category:this.#category,
+   visibility:this.#visibility,
+   ...(this.#schedule===undefined?{}:{schedule:this.schedule!}),
+   ...(this.#venue===undefined?{}:{venue:this.venue!}),
+   ...(this.#seating===undefined?{}:{seating:this.seating!}),
+   admission:this.admission,
+   benefits:this.benefits,
+   content:parseEventContent(this.content),
+   metadataExtensions:parseMetadataExtensions<TCustom>(this.metadataExtensions),
+   authority:this.#authority.toSnapshot(),
+  });
+ }
+ async serialize():Promise<Uint8Array>{
+  const document:EventProtocolV1Document<TCustom>={
+   descriptor:EVENT_PROTOCOL_V1,
+   snapshot:this.toSnapshot(),
+   key:this.#authority.toPersistenceKeyJSON(),
+  };
+  return createEventProtocolV1Dispatcher().serialize(EVENT_PROTOCOL_V1,document);
+ }
+ static async restore<TCustom extends EventMetadataExtension=Record<never,never>>(
+  serialized:Uint8Array|ArrayBuffer,
+  extensionParser?:EventMetadataExtensionParser<TCustom>,
+ ):Promise<MajikEvent<TCustom>>{
+  const descriptor=readEventProtocolDescriptor(serialized);
+  const parsed=await createEventProtocolV1Dispatcher().parse(descriptor,serialized);
+  const document=parsed.snapshot as EventProtocolV1Document<TCustom>;
+  const restored=parseMajikEventSnapshot<TCustom>(document.snapshot,extensionParser);
+  const safeKeyJson=parseSafeMajikKeyJSON(document.key);
+  const key=MajikKey.fromJSON(safeKeyJson);
+  try{
+   if(!key.isCoreComplete)throw new TypeError("Persisted event authority key is missing required core keys.");
+   if(!key.isLocked)key.lock();
+   if(!key.isLocked)throw new TypeError("Restored event authority key must be locked.");
+   if(restored.authority.identity.keyFingerprint!==key.fingerprint){
+    throw new TypeError("Persisted MajikKey fingerprint does not match the EventAuthority identity.");
+   }
+   let eventRef:MajikEvent<TCustom>|undefined;
+   const authority=restoreEventAuthority({
+    key,
+    snapshot:restored.authority,
+    contextProvider:()=>{
+     if(eventRef===undefined)throw new Error("MajikEvent is not initialized for restored authority context projection.");
+     return createEventAuthorityContext(eventRef);
+    },
+   });
+   const event=MajikEvent.fromValidatedState(restored.state,authority);
+   eventRef=event;
+   void event.metadata;
+   return event;
+  }catch(error){
+   key.lock();
+   throw error;
+  }
+ }
  get capabilities():readonly EventCapability[]{return deriveEventCapabilities({...(this.#schedule===undefined?{}:{schedule:this.#schedule}),...(this.#seating===undefined?{}:{seating:this.#seating}),admission:this.#admission,benefits:this.#benefits});}
  /** @internal Task 4's public factory calls this only with validated state. */
  static fromValidatedState<TCustom extends EventMetadataExtension>(state:MajikEventInternalState<TCustom>,authority:EventAuthority):MajikEvent<TCustom>{return new MajikEvent(state,authority);}

@@ -1,6 +1,6 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 event-domain capabilities are under Draft PR #6 (`feat/event-composable-domains`) and awaiting local verification/review. Factory/metadata, ticket issuance, event serialization, root exports, and release hardening remain outstanding.
+**Status (2026-12-24):** PRs #4–#8 are merged, including composable event domains, the metadata/factory surface, and the core MajikTicket event-entry@1 mapping/authority/eligibility integration; full issuance/verification/redemption coordinator compatibility remains an explicit gate. Phase 7 persistence is being completed in consolidated PR #9 (`feat/event-persistence-v1`); local verification is pending. Root exports, consumer-specific storage adapters, and release hardening remain in Phase 8.
 
 ## 1. Vision
 
@@ -345,3 +345,12 @@ MajikEventManager is a future orchestration/ownership layer that may coordinate 
 ## 18. Versioning, source layout and strict types
 
 Use a versioned event-domain protocol independent of MJKTIX, with exact V1 dispatch only and no fallback or speculative V2. Put domain, identity, ports, protocol, services and validation under src/core; shared pure helpers under src/utils; MajikTicket integration under src/adapters/majik-ticket; facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Enable strict TypeScript, noImplicitAny and exactOptionalPropertyTypes; prohibit explicit and inferred any.
+
+
+## Phase 7 implementation boundary
+
+The consolidated persistence phase introduces the versioned MAJIKEVENT V1 document, validated event snapshots, strict deterministic encoding/decoding, and locked restoration from MajikKey registry-only encrypted JSON. The portable SDK exposes an EventRepository contract requiring atomic uniqueness of EventId and authority-key fingerprint, plus a Node filesystem adapter with an exclusive lock file, atomic manifest commit point and SHA-256 payload integrity checks. Browser and database adapters remain consumer-specific and must be designed around real transaction, durability and concurrency requirements.
+
+## Phase 7 verification correction — PR #9 (2026-12-24)
+
+The V1 handler explicitly annotates binary parse and typed snapshot serialization parameters. Lifecycle replay passes decoded records into the lifecycle transition service through its `unknown` input boundary so the dedicated transition parser remains responsible for validation; no cast is needed. Node adapter tests import source from the repository root using the correct three-level relative path. Shared test authorities implement the newly required key-free snapshot and encrypted persistence-key interface methods, with persistence-key access intentionally failing when a fixture without a real MajikKey is used. Full Windows verification remains pending.
