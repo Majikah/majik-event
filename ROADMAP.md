@@ -166,3 +166,8 @@ The first reported Windows Phase 6 run exposed optional profile-storage typing, 
 
 The complete Windows `npm run check` and generated API inventory remain pending. Neither verification gate is marked complete until rerun.
 
+## PR #11 verification follow-up — authenticated roster time (2026-12-25)
+
+The next Windows run passed type checking and reached the Phase 6 end-to-end test. The failure was a fixture-clock ordering mismatch: the issuer delegation manifest is timestamped using the system clock, while the injected lifecycle clock remained one second earlier. The fixture now reads the exact signed manifest `issuedAt` and advances the injected clock beyond it before lifecycle construction. This retains the exact ticket-pinned roster and delegation checks; it does not bypass trust resolution.
+
+The complete Windows `npm run check` remains pending.
