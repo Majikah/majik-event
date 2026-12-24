@@ -124,7 +124,7 @@ const redemption = await lifecycle.redeem(finalized, verification, attempt);
 
 Use `collectSignature(pending, signerId)` before finalization when explicit staff or bound-holder proofs remain outstanding. `createEventTicketLifecycle` validates the out-of-band root, current signed manifest/roster/context, configured signer descriptors, and bounded ticket-issuance delegation before returning the issuer-side composition.
 
-For a scanner that must not hold event or issuer private keys, use `createEventTicketAdmissionService({ trustAnchor, trustBundle, checkpoint, verifierId, redemptionStore, receiptSigner, ... })`. It exposes `parse`, `verify`, `createRedemptionAttempt`, and `redeem`:
+For a scanner that must not hold event or issuer private keys, use `createEventTicketAdmissionService({ trustAnchor, trustBundle, checkpoint, verifierId, redemptionStore, receiptSigner, ... })`. Its public `EventTicketAdmissionOptions` interface extends `EventTicketVerificationOptions` with a required application-owned `RedemptionStore` and independent `TicketRedemptionReceiptSigner`. It exposes `parse`, `verify`, `createRedemptionAttempt`, and `redeem`:
 
 ```ts
 const scanner = await createEventTicketAdmissionService(scannerOptions);
