@@ -364,7 +364,8 @@ describe("event lifecycle state machine", () => {
     const event = createMajikEventShell({
       eventId,
       authorityId,
-      lifecycle: createInitialEventLifecycle()
+      lifecycle: createInitialEventLifecycle(),
+      details: { name: "Lifecycle fixture" }
     }, authority);
 
     event.applyLifecycleTransition({

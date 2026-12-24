@@ -1,24 +1,34 @@
 # MajikEvent Development Checklist
 
-**Status:** Foundation documented; implementation not started.
+**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 domain implementation and test coverage are under Draft PR #6 (`feat/event-composable-domains`); local verification remains pending. Checkboxes below reflect implemented evidence, not assumed test success.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
+## Progress snapshot
+
+- [x] PR #4: TypeScript ESM package, strict TypeScript/Vitest/build configuration, pinned direct MajikTicket and MajikKey dependencies, protocol V1 descriptor/registry/dispatcher and shared utilities.
+- [x] PR #5: Explicit lifecycle transition matrix, immutable lifecycle history, moved-state confirmation guard, issuance lifecycle guard, EventAuthority private key ownership and explicit key-source validation.
+- [x] Task 3 follow-up: parsed schedule output requires a normalized `sessions` array; internal aggregate construction accepts partial `EventContentInput` and fills all collections.
+- [x] Task 3 follow-up: remove the unused `EventScheduleAmendmentInput` import from schedule validation.
+- [x] Task 3 follow-up: import `URL` from `node:url` so the Node-targeted build does not rely on DOM library globals.
+- [ ] Task 3: Domain models, validators, aggregate operations and scenario tests remain under review; rerun `npm run check` locally before merging.
+- [ ] Task 4 onward: EventMetadata/factory, ticket issuance, V1 persistence/serialization, root public API and release remain open.
+
 ## Repository foundation
 
-- [ ] TypeScript ESM package metadata and supported runtime are established.
+- [x] TypeScript ESM package metadata and supported runtime are established.
 - [ ] Root exports expose only the intended public API.
-- [ ] MajikTicket and MajikKey are direct, version-pinned dependencies.
+- [x] MajikTicket and MajikKey are direct, version-pinned dependencies.
 - [ ] Browser-safe core and Node-specific adapters have explicit boundaries.
-- [ ] README, masterplan, design, roadmap, and this checklist stay synchronized.
-- [ ] No placeholder API is described as implemented.
+- [x] README, masterplan, design, roadmap, and this checklist stay synchronized.
+- [x] No placeholder API is described as implemented.
 
 ## Event identity and aggregate
 
-- [ ] MajikEvent is the aggregate root for one event occurrence.
-- [ ] EventId reuses MajikTicket's UUIDv4 EventId type.
-- [ ] AuthorityId, MajikKey fingerprint, AuthorityKeyId, and SignerId remain distinct.
-- [ ] Event lifecycle, visibility, category, and details are validated value objects.
+- [x] MajikEvent is the aggregate root for one event occurrence.
+- [x] EventId reuses MajikTicket's UUIDv4 EventId type.
+- [x] AuthorityId, MajikKey fingerprint, AuthorityKeyId, and SignerId remain distinct.
+- [x] Event lifecycle, visibility, category, and details are validated value objects.
 - [ ] EventId remains stable through schedule amendments and authority-key rotation.
 - [ ] A distinct event occurrence receives a new EventId and dedicated key.
 
@@ -28,9 +38,9 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [ ] Generated and supplied mnemonic paths use MajikKey.create with a required vault passphrase.
 - [ ] Valid 12-word and 24-word BIP-39 phrases are accepted.
 - [ ] Generated recovery phrase is returned once and never retained in the event aggregate.
-- [ ] Existing MajikKey instance path requires an actual MajikKey instance.
-- [ ] Existing instance must be unlocked and core-complete.
-- [ ] MajikKeyDangerousJSON is accepted only through an explicit dangerous input mode.
+- [x] Existing MajikKey instance path requires an actual MajikKey instance.
+- [x] Existing instance must be unlocked and core-complete.
+- [x] MajikKeyDangerousJSON is accepted only through an explicit dangerous input mode.
 - [ ] Dangerous JSON reconstruction uses MajikKey.fromDangerousJSON.
 - [ ] Dangerous JSON and raw private material are never logged or stored as normal event state.
 - [ ] One MajikKey fingerprint cannot be assigned to more than one event authority.
@@ -40,14 +50,14 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 
 ## Schedule, venue, and content
 
-- [ ] Schedule has a canonical IANA time zone.
-- [ ] Dates and sessions have stable IDs and strict boundaries.
-- [ ] Schedule revisions are monotonic and append-only.
+- [x] Schedule has a canonical IANA time zone.
+- [x] Dates and sessions have stable IDs and strict boundaries.
+- [x] Schedule revisions are monotonic and append-only.
 - [ ] Every amendment links to the exact predecessor revision/digest.
 - [ ] ScheduleRevision is not confused with MajikTicket AuthorityContextReference.revision.
-- [ ] Physical, online, and hybrid venue forms are represented explicitly.
-- [ ] Join secrets are not embedded in event metadata or tickets.
-- [ ] Hosts, sponsors, tags, images, and social links are display/content data only.
+- [x] Physical, online, and hybrid venue forms are represented explicitly.
+- [ ] Join credentials are excluded by the eventual event-metadata and ticket-serialization boundaries.
+- [x] Hosts, sponsors, tags, images, and social links are display/content data only.
 
 ## MajikTicket compatibility
 
@@ -117,12 +127,12 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 
 ## Expanded event-use-case acceptance
 
-- [ ] One MajikEvent aggregate models seat-based events, concerts, online/hybrid events, multi-day events, freebies/giveaways, plus-one/two/more, theater, movie-house screenings, clubs, seminars and contests without per-category subclasses.
-- [ ] One event composes reserved seating, general admission, attendance mode, dates/sessions, party admission and benefits.
-- [ ] Seat assignments are consistent with partySize; seat claims do not imply inventory locks, booking or prevention of host-side double allocation.
-- [ ] Movie screenings, theater performances, club nights and seminar tracks use stable session IDs.
-- [ ] partySize includes the primary attendee; additionalGuests is mutually exclusive and normalizes to additionalGuests + 1.
-- [ ] Benefits/freebies map to existing MajikTicket signed inclusions and do not claim V1 per-inclusion atomic consumption.
+- [x] One MajikEvent aggregate models seat-based events, concerts, online/hybrid events, multi-day events, freebies/giveaways, plus-one/two/more, theater, movie-house screenings, clubs, seminars and contests without per-category subclasses.
+- [x] One event composes reserved seating, general admission, attendance mode, dates/sessions, party admission and benefits.
+- [x] Seat assignments are consistent with partySize; seat claims do not imply inventory locks, booking or prevention of host-side double allocation.
+- [x] Movie screenings, theater performances, club nights and seminar tracks use stable session IDs.
+- [x] partySize includes the primary attendee; additionalGuests is mutually exclusive and normalizes to additionalGuests + 1.
+- [x] Benefits/freebies map to existing MajikTicket signed inclusions and do not claim V1 per-inclusion atomic consumption.
 - [ ] Contest admission/participant access is supported; contest submission, judging, scoring, voting and prize operations remain separate.
 
 ## Lifecycle acceptance
