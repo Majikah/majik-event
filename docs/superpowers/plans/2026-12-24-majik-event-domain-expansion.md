@@ -577,20 +577,20 @@ export type EventTicketMetadata<TCustom extends EventMetadataExtension = Record<
 export type EventMetadataExtensionParser<TCustom extends EventMetadataExtension> =
   (customFields: Readonly<Record<string, unknown>>) => TCustom;
 
-export function eventMetadataToTicketMetadata<
+export declare function eventMetadataToTicketMetadata<
   TCustom extends EventMetadataExtension,
 >(
   metadata: EventMetadata<TCustom>,
 ): EventTicketMetadata<TCustom>;
 
-export function parseEventMetadata<
+export declare function parseEventMetadata<
   TCustom extends EventMetadataExtension = Record<never, never>,
 >(
   input: unknown,
   extensionParser?: EventMetadataExtensionParser<TCustom>,
 ): EventMetadata<TCustom>;
 
-export function eventMetadataFromTicketMetadata<
+export declare function eventMetadataFromTicketMetadata<
   TCustom extends EventMetadataExtension = Record<never, never>,
 >(
   metadata: TicketMetadata,
@@ -700,7 +700,7 @@ export function createMajikEvent(
   input: MajikEventCreateInput,
 ): Promise<MajikEventCreationResult>;
 
-export const createEvent: typeof createMajikEvent;
+export declare const createEvent: typeof createMajikEvent;
 ~~~
 
 createEvent is a quick alias of createMajikEvent, and both call MajikEvent.create. They are not separate creation implementations.
@@ -719,7 +719,7 @@ The root must not expose `MajikKey`, `key`, `majikKey`, raw private-key accessor
 ### Exact root class contract
 
 ~~~ts
-export class MajikEvent<
+export declare class MajikEvent<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > {
   private constructor(
@@ -828,7 +828,7 @@ export class MajikEvent<
 The root's `authority` property exposes this safe component, not the MajikKey instance:
 
 ~~~ts
-export class EventAuthority {
+export declare class EventAuthority {
   private constructor(
     state: EventAuthorityInternalState,
     key: MajikKey,
@@ -920,7 +920,7 @@ export interface EventIssuerRevocationResult {
 }
 
 export interface EventAuthorityKeyRotationInput {
-  readonly nextKeySource: Exclude<MajikEventKeySource, { readonly kind: "instance" }>;
+  readonly nextKeySource: MajikEventKeySource;
   readonly effectiveAt: string;
   readonly reason: string;
 }
@@ -933,7 +933,7 @@ export interface EventAuthorityKeyRotationResult {
 }
 ~~~
 
-These results are composed from MajikTicket's exported authority-record contracts; MajikEvent must not fork their schemas, signature transcripts, digests or canonical encoding. Bootstrap returns a trust anchor for out-of-band provisioning plus the signed trust bundle/checkpoint; it does not itself distribute or persist them. Delegation/revocation and rotation append a new signed manifest revision. A revoked delegation is removed from the next manifest; prior manifests remain immutable and available for historical ticket verification. Rotation must prove possession of a genuinely distinct new key and reject the current authority fingerprint; key reuse is not rotation. All signing operations fail closed while locked. An issuer uses a separate signer identity, AuthorityKeyId and MajikKey account, and the authority manifest must carry a bounded explicit issuance delegation.
+These results are composed from MajikTicket's exported authority-record contracts; MajikEvent must not fork their schemas, signature transcripts, digests or canonical encoding. Bootstrap returns a trust anchor for out-of-band provisioning plus the signed trust bundle/checkpoint; it does not itself distribute or persist them. Delegation/revocation and rotation append a new signed manifest revision. A revoked delegation is removed from the next manifest; prior manifests remain immutable and available for historical ticket verification. Rotation must prove possession of a genuinely distinct new key and reject the current authority fingerprint; key reuse is not rotation. The caller may supply a distinct unlocked `MajikKey` through the `instance` key source, but the operation fails when its fingerprint equals the current authority key. All signing operations fail closed while locked. An issuer uses a separate signer identity, AuthorityKeyId and MajikKey account, and the authority manifest must carry a bounded explicit issuance delegation.
 
 ### Exact event-owned key-source type
 
@@ -1001,7 +1001,7 @@ export type MajikEventCreationResult<
       readonly recoveryPhrase?: never;
     };
 
-export function createMajikEvent<
+export declare function createMajikEvent<
   TCustom extends EventMetadataExtension = Record<never, never>,
 >(
   input: MajikEventCreateInput<TCustom>,
@@ -1139,7 +1139,7 @@ From `@majikah/majik-key`: `MajikKey`, `MajikKeyDangerousJSON`, `MajikKeyJSON`, 
 
 Runtime values from `@majikah/majik-ticket`: `MajikTicket`, `CryptoIdentifierProvider`, `UUIDv4Generator`, `parseAuthorityId`.
 
-Types from `@majikah/majik-ticket`: `PendingTicket`, `EventId`, `AuthorityId`, `AuthorityKeyId`, `SignerId`, `IssuerId`, `PendingTicket`, `TicketMetadata`, `TicketMetadataValue`, `TicketProfileDraftInput`, `EventTicketInclusion`, `EventAttendanceMode`, `EventAccess`, `EventImage`, `TicketValidityRequest`, `TicketUsagePolicy`, `TicketSigningPolicy`, `TicketHolderPolicy`, `TicketTransferPolicy`, `TicketSupersessionReference`, `AuthorityContextReference`, `AuthorityManifestPolicy`, `AuthorityIssuerDelegation`, `AuthorityKeyTransition`, `AuthorityTrustAnchor`, `AuthorityTrustBundle`, `AuthorityManifestCheckpoint`, `AuthoritySignerRosterSnapshot`, `SignedAuthorityManifest`, `SignedTicketStatusUpdate`, `SignedAuthorityContextUpdate`, `TicketAuthorityIdentity`, `TicketSignerIdentity`, `TicketTrustReference`, `AuthorityContextSnapshot`, `AuthorityContextResolution`, `AuthoritySignerRosterResolver`, `TicketStatusResolver`, `TrustResolver` and the documented eligibility/authority-record contracts.
+Types from `@majikah/majik-ticket`: `EventId`, `AuthorityId`, `AuthorityKeyId`, `SignerId`, `IssuerId`, `PendingTicket`, `TicketMetadata`, `TicketMetadataValue`, `TicketProfileDraftInput`, `EventTicketInclusion`, `EventInclusionSource`, `EventInclusionRedemption`, `EventAttendanceMode`, `EventAccess`, `EventImage`, `TicketValidityRequest`, `TicketUsagePolicy`, `TicketSigningPolicy`, `TicketHolderPolicy`, `TicketTransferPolicy`, `TicketSupersessionReference`, `AuthorityContextReference`, `AuthorityManifestPolicy`, `AuthorityIssuerDelegation`, `AuthorityKeyTransition`, `AuthorityTrustAnchor`, `AuthorityTrustBundle`, `AuthorityManifestCheckpoint`, `AuthoritySignerRosterSnapshot`, `SignedAuthorityManifest`, `SignedTicketStatusUpdate`, `SignedAuthorityContextUpdate`, `TicketAuthorityIdentity`, `TicketSignerIdentity`, `TicketTrustReference`, `AuthorityContextSnapshot`, `AuthorityContextResolution`, `AuthoritySignerRosterResolver`, `TicketStatusResolver`, `TrustResolver` and the documented eligibility/authority-record contracts.
 
 The exact public package version must be checked when implementation starts. If a listed imported type has a different current exported name, stop and amend this contract based on the actual public root exports; never import an internal path or silently create a local substitute.
 
