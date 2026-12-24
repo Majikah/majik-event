@@ -1256,3 +1256,10 @@ The implementation and tests are committed for review. No claim is made that Win
 ### PR #10 verification retry — static factory wrapper assertion (2026-12-24)
 
 The first reported Phase 8 test run reported 221 passing assertions and one failure: `MajikEvent.create` was compared by reference with `createMajikEvent`. This was an invalid test assumption. `MajikEvent.create` is a static convenience wrapper whose body delegates to `createMajikEvent`; `createEvent` is the direct function alias and remains reference-identical. The root-export test and package verification script now check the static method's callability, and the existing public factory test invokes it to verify behavior. Re-run the complete Windows `npm run check`; no pass is claimed for the updated head.
+
+
+### PR #10 verification retry — npm 12 pack JSON output (2026-12-25)
+
+The Windows run on Node 26.15.1 reached `scripts/verify-package.mjs` and failed because the verifier expected `npm pack --dry-run --json` to return a one-element array. npm 12 changed the JSON shape to an object keyed by package name, while npm 11 and earlier use an array.
+
+The verifier now accepts both documented CLI shapes, requires exactly one package manifest matching the local package name, validates the file list, and runs synthetic compatibility assertions for both shapes. Re-run the full Windows `npm run check`; no successful result is claimed for this updated commit.

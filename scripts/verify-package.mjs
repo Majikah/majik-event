@@ -36,9 +36,51 @@ if (npmResult.error) throw npmResult.error;
 assert.equal(npmResult.status, 0,
   "npm pack --dry-run failed: " + (npmResult.stderr || npmResult.stdout));
 
-const packedManifests = JSON.parse(npmResult.stdout);
-assert.ok(Array.isArray(packedManifests) && packedManifests.length === 1);
-const packedFiles = new Set(packedManifests[0].files.map((file) => file.path));
+const packedOutput = JSON.parse(npmResult.stdout);
+
+function getSinglePackedManifest(output, expectedPackageName) {
+  let manifest;
+
+  if (Array.isArray(output)) {
+    // npm 11 and earlier return an array of pack results.
+    assert.equal(output.length, 1,
+      "npm pack must report exactly one package.");
+    [manifest] = output;
+  } else {
+    // npm 12 returns an object keyed by package name.
+    assert.ok(output !== null && typeof output === "object",
+      "npm pack JSON must be an array or a package-name keyed object.");
+    assert.deepEqual(Object.keys(output), [expectedPackageName],
+      "npm pack must report exactly the current package.");
+    manifest = output[expectedPackageName];
+  }
+
+  assert.ok(manifest !== null && typeof manifest === "object",
+    "npm pack must return a package manifest.");
+  assert.equal(manifest.name, expectedPackageName,
+    "npm pack returned a manifest for an unexpected package.");
+  assert.ok(Array.isArray(manifest.files),
+    "npm pack manifest must include a files array.");
+
+  return manifest;
+}
+
+// Keep the supported npm CLI output variants covered even when running on
+// only one npm major version.
+const compatibilityFixture = { name: packageJson.name, files: [] };
+assert.equal(
+  getSinglePackedManifest([compatibilityFixture], packageJson.name),
+  compatibilityFixture,
+  "The npm 11-and-earlier pack output shape must be supported.",
+);
+assert.equal(
+  getSinglePackedManifest({ [packageJson.name]: compatibilityFixture }, packageJson.name),
+  compatibilityFixture,
+  "The npm 12 pack output shape must be supported.",
+);
+
+const packedManifest = getSinglePackedManifest(packedOutput, packageJson.name);
+const packedFiles = new Set(packedManifest.files.map((file) => file.path));
 
 for (const requiredFile of [
   "dist/index.js",

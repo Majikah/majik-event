@@ -143,3 +143,10 @@ Phase 8 verification remains pending until the complete Windows `npm run check` 
 ## PR #10 verification follow-up — static factory wrapper (2026-12-24)
 
 The first reported Windows Phase 8 test run passed 221 assertions and failed one root-export test because it compared `MajikEvent.create` by reference to `createMajikEvent`. The static class method is a wrapper that delegates to the same async factory implementation; it is not the same JavaScript function object. The direct alias `createEvent` remains reference-identical to `createMajikEvent`. The root export test and package self-import verifier now assert that the static method is callable, while the existing factory test exercises its behavior. The updated Windows `npm run check` remains pending.
+
+
+## PR #10 verification follow-up — npm 12 pack JSON output (2026-12-25)
+
+The supplied Node 26.15.1 run completed the test phase and package build, then failed when the package verifier assumed `npm pack --dry-run --json` always returned a one-element array. npm 12 changed this output to an object keyed by package name; npm 11 and earlier retain the array form.
+
+The verifier now normalizes both formats, requires exactly one manifest matching `@majikah/majik-event`, validates the manifest's files array, and includes compatibility assertions for both shapes. The Windows `npm run check` must be rerun against the updated PR head. Phase 8 remains unverified until that complete run succeeds.

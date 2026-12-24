@@ -252,3 +252,11 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Check `MajikEvent.create` as a callable static convenience wrapper, not as the same function object as the free factory.
 - [x] Apply the same correction to the built-package verification script.
 - [ ] Rerun `npm run check` on Windows after this assertion-only correction; the submitted run had 221 passing tests and one failing root-export assertion.
+
+
+### PR #10 verification follow-up — npm 12 pack JSON output (2026-12-25)
+
+- [x] Normalize `npm pack --dry-run --json` output from both npm 11-and-earlier arrays and npm 12 package-name keyed objects.
+- [x] Require exactly one manifest for `@majikah/majik-event`, with a matching package name and a files array.
+- [x] Add regression assertions for both supported npm output shapes.
+- [ ] Rerun the complete Windows `npm run check`; the supplied run reached package verification and failed only because the verifier assumed the pre-npm-12 JSON shape. Phase 8 remains unverified until the updated full check succeeds.
