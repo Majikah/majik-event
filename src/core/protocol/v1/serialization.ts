@@ -137,6 +137,9 @@ function encodeWireValue(
     }
     const output: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     const keys = Reflect.ownKeys(value);
+    if (keys.includes(WIRE_TAG)) {
+      throw new InvalidEventProtocolError("Event snapshot objects cannot use the reserved V1 wire-tag property.");
+    }
     for (const key of keys) {
       if (typeof key !== "string" || key === "__proto__" || key === "prototype" || key === "constructor") {
         throw new InvalidEventProtocolError("Event snapshot contains an unsafe object key.");

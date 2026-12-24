@@ -94,6 +94,33 @@ describe("MajikEvent V1 persistence", () => {
     previousKey.lock();
   });
 
+  it("rejects an event snapshot whose lifecycle summary diverges from its replayable history", async () => {
+    const { event } = await createEvent("Tampered lifecycle persistence event");
+    const serialized = await event.serialize();
+    const envelope = JSON.parse(new TextDecoder().decode(serialized)) as {
+      snapshot: { lifecycle: { status: string; history: unknown[] } };
+    };
+    envelope.snapshot.lifecycle.status = "completed";
+    const tampered = new TextEncoder().encode(JSON.stringify(envelope));
+
+    await expect(MajikEvent.restore(tampered)).rejects.toThrow(/lifecycle summary|transition history/i);
+    event.authority.lock();
+  });
+
+  it("rejects a stored authority context fingerprint that no longer matches the signed context record", async () => {
+    const { event } = await createEvent("Tampered context fingerprint event");
+    await event.authority.createBootstrap(bootstrapInput());
+    const serialized = await event.serialize();
+    const envelope = JSON.parse(new TextDecoder().decode(serialized)) as {
+      snapshot: { authority: { contextFingerprint: string } };
+    };
+    envelope.snapshot.authority.contextFingerprint = "tampered-context-fingerprint";
+    const tampered = new TextEncoder().encode(JSON.stringify(envelope));
+
+    await expect(MajikEvent.restore(tampered)).rejects.toThrow(/fingerprint/i);
+    event.authority.lock();
+  });
+
   it("preserves a stale signed-context boundary rather than blessing changed state during restore", async () => {
     const { event, key } = await createEvent("Stale context persistence event");
     await event.authority.createBootstrap(bootstrapInput());

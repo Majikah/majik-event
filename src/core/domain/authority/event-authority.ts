@@ -883,6 +883,9 @@ function samePublicSigner(left: Record<string, unknown>, right: Record<string, u
     left.publicKeyFingerprint === right.publicKeyFingerprint &&
     left.principalId === right.principalId &&
     normalize(left.algorithmCapabilities) === normalize(right.algorithmCapabilities) &&
+    normalize(left.scopes) === normalize(right.scopes) &&
+    left.notBefore === right.notBefore &&
+    left.expiresAt === right.expiresAt &&
     keys(left.verificationKeys) === keys(right.verificationKeys);
 }
 
