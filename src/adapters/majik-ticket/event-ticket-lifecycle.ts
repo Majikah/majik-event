@@ -58,6 +58,14 @@ export interface EventTicketVerificationOptions extends EventTicketTrustMaterial
   readonly clockSkewToleranceMs?: number;
 }
 
+/** Options for a scanner-side service that verifies and redeems event tickets. */
+export interface EventTicketAdmissionOptions extends EventTicketVerificationOptions {
+  /** Application-owned atomic store for ticket-wide redemption. */
+  readonly redemptionStore: RedemptionStore;
+  /** Independent operator key used to sign redemption receipts. */
+  readonly receiptSigner: TicketRedemptionReceiptSigner;
+}
+
 /**
  * Independently supplied scan facts. expectedEventId must come from the
  * scanner's configured event/venue, never from the presented ticket.
@@ -134,7 +142,7 @@ export class EventTicketVerifier {
 export class EventTicketAdmissionService {
   readonly #ticket: MajikTicket;
   readonly #redeemer: MajikTicketRedeemer;
-  readonly #profiles?: TicketProfileRegistry;
+  readonly #profiles: TicketProfileRegistry | undefined;
   readonly #verificationToken: object = Object.freeze({});
   readonly authorityId: string;
   readonly verifierId: VerifierId;
@@ -211,7 +219,7 @@ export class EventTicketLifecycle<
   readonly #ticket: MajikTicket;
   readonly #verifier: EventTicketVerifier;
   readonly #redeemer: MajikTicketRedeemer;
-  readonly #profiles?: TicketProfileRegistry;
+  readonly #profiles: TicketProfileRegistry | undefined;
   readonly verifierId: VerifierId;
 
   /** @internal Construct through createEventTicketLifecycle. */
@@ -237,7 +245,17 @@ export class EventTicketLifecycle<
    */
   issue(input: Parameters<MajikEvent<TCustom>["issueTicket"]>[1]): Promise<PendingTicket> {
     const draft = this.#event.toTicketDraftInput(input);
-    const { attendanceMode, ...profileData } = draft.profileData;
+    const entitlementData = draft.profileData;
+    if (
+      entitlementData.attendanceMode === undefined ||
+      entitlementData.access === undefined ||
+      entitlementData.partySize === undefined
+    ) {
+      throw new TypeError(
+        "Event attendance helpers require complete event-entry attendance, access, and party-size entitlements.",
+      );
+    }
+    const { attendanceMode, ...profileData } = entitlementData;
     const attendanceDraft: EventAttendanceDraftInput<EventTicketMetadata<TCustom>> = {
       ...draft,
       profileData,
