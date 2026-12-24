@@ -32,3 +32,12 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - No database adapter is introduced without a consumer-defined transaction/durability contract.
 - Phase 6 composes MajikTicket's coordinator/issuer, verifier, and redeemer without duplicating ticket protocol logic.
 - No payment settlement, atomic seat inventory, distributed redemption coordination, or per-date/session/inclusion quota-consumption service is added.
+
+### Fixed
+
+- Define and export the scanner admission options contract and correctly type optional profile registries under strict exact-optional property checking.
+- Narrow event-entry entitlement data before passing it to MajikTicket's in-person, online, and hybrid attendance helpers.
+- Replace the lifecycle test's unsupported MajikTicket root import with a test-local Majik Signature-backed receipt signer using the declared public package API.
+- Derive lifecycle end-to-end test timestamps, delegation windows, and event dates from the runtime clock so issuer manifest revisions remain monotonic and the expiry/retry case remains within the trust window.
+
+
