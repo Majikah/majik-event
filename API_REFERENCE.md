@@ -119,16 +119,19 @@ if (verification.status !== "valid" || !verification.eligible) {
 
 const attempt = lifecycle.createRedemptionAttempt();
 // Persist this exact attempt in the host workflow and reuse it after uncertain responses.
-const redemption = await lifecycle.redeem(finalized, verification, attempt);
+const redemption = await lifecycle.redeem(finalized, {
+  expectedEventId: event.eventId,
+  calendarDate: "2027-04-01",
+}, attempt);
 ```
 
 Use `collectSignature(pending, signerId)` before finalization when explicit staff or bound-holder proofs remain outstanding. `createEventTicketLifecycle` validates the out-of-band root, current signed manifest/roster/context, configured signer descriptors, and bounded ticket-issuance delegation before returning the issuer-side composition.
 
-For a scanner that must not hold event or issuer private keys, use `createEventTicketAdmissionService({ trustAnchor, trustBundle, checkpoint, verifierId, redemptionStore, receiptSigner, ... })`. It exposes `parse`, `verify`, `createRedemptionAttempt`, and `redeem`. A verification-only deployment can use `createEventTicketVerifier({ trustAnchor, trustBundle, checkpoint, verifierId, ... })`.
+For a scanner that must not hold event or issuer private keys, use `createEventTicketAdmissionService({ trustAnchor, trustBundle, checkpoint, verifierId, redemptionStore, receiptSigner, ... })`. It exposes `parse`, `verify`, `createRedemptionAttempt`, and `redeem`; redemption re-verifies the finalized document against scanner context immediately before consumption. A verification-only deployment can use `createEventTicketVerifier({ trustAnchor, trustBundle, checkpoint, verifierId, ... })`.
 
 `EventTicketVerificationContext` requires an independently configured `expectedEventId`. Date-access tickets require the actual `calendarDate`; session-access tickets require the actual `sessionId`; an event configured with a gate requires the actual `gateId`. Missing context is indeterminate; mismatched event/date/session/gate context is denied. The optional holder-key fingerprint must come from the authenticated presenter, not the ticket.
 
-Parsing is not verification. Verification is not redemption. A successful ticket-wide redemption is not proof that host-owned seat inventory, payment settlement, or item fulfilment succeeded. Persist the same redemption attempt and let MajikTicket's atomic store return the original receipt for an exact retry.
+Parsing is not verification. Verification is not redemption. A successful ticket-wide redemption is not proof that host-owned seat inventory, payment settlement, or item fulfilment succeeded. Pass the same scanner context and persist/reuse the same redemption attempt; MajikTicket's atomic store returns the original receipt for an exact retry.
 
 ## Persistence and protocol
 

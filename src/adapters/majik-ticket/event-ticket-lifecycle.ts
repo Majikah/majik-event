@@ -26,7 +26,6 @@ import {
   type TicketRedemptionAttempt,
   type TicketRedemptionReceiptSigner,
   type TicketVerificationResult,
-  type ValidTicketVerificationResult,
   type VerifierId,
 } from "@majikah/majik-ticket";
 import type { MajikEvent } from "../../core/domain/event/majik-event.js";
@@ -263,8 +262,9 @@ export class EventTicketLifecycle<
   }
 
   /**
-   * Consume one ticket-wide use after successful verification. This does not
-   * allocate seats or enforce per-date/session/inclusion quotas.
+   * Re-verify the finalized ticket against independent scanner context, then
+   * consume one ticket-wide use. This does not allocate seats or enforce
+   * per-date/session/inclusion quotas.
    */
   async redeem(
     ticket: FinalizedTicket,
