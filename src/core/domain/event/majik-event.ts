@@ -1,5 +1,4 @@
 import { MajikKey } from "@majikah/majik-key";
-import type { EventMetadataExtensionParser } from "../metadata/event-metadata.js";
 import type { MajikEventSnapshot } from "./event-snapshot.js";
 import { restoreEventAuthority } from "../authority/event-authority.js";
 import { createEventAuthorityContext } from "../../services/event-context-service.js";
@@ -10,7 +9,7 @@ import {
 } from "../../protocol/v1/index.js";
 import { EVENT_PROTOCOL_V1 } from "../../protocol/types.js";
 import type { EventProtocolV1Document } from "../../protocol/v1/snapshot.js";
-import { parseMajikEventSnapshot } from "../../protocol/v1/snapshot.js";
+import { parseMajikEventSnapshot } from "../../protocol/v1/state-parser.js";
 import {
   CryptoIdentifierProvider,
   MajikKeySigningProvider,
@@ -26,7 +25,7 @@ import type { EventMetadata, EventMetadataExtension, EventMetadataExtensionParse
 import type { EventTicketDraftInput, EventTicketIssueInput } from "../ticketing/event-ticket-issue-input.js";
 import { toEventTicketDraftInput } from "../../../adapters/majik-ticket/event-ticket-mapper.js";
 import { issueEventTicket } from "../../../adapters/majik-ticket/event-ticket-issuer.js";
-import { createEventAuthorityContext } from "../../services/event-context-service.js";
+
 import { eventMetadataFromTicketMetadata, eventMetadataToTicketMetadata } from "../metadata/event-metadata-conversions.js";
 import { parseEventMetadata } from "../metadata/event-metadata-parser.js";
 import type { MajikEventKeySource } from "../authority/majik-event-key-source.js";

@@ -83,7 +83,7 @@ describe("MajikEvent V1 persistence", () => {
     expect(restored.authority.identity.keyFingerprint).toBe(replacementKey.fingerprint);
     expect(restored.authority.toSnapshot().trustAnchor).toEqual(bootstrap.trustAnchor);
     expect(restored.authority.toSnapshot().trustBundle?.manifests).toHaveLength(
-      event.authority.toSnapshot().trustBundle?.manifests.length,
+      event.authority.toSnapshot().trustBundle?.manifests.length ?? 0,
     );
     expect(restored.authority.state.lockState).toBe("locked");
     await restored.authority.unlock(PASSPHRASE);
