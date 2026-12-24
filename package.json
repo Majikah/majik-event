@@ -4,6 +4,33 @@
   "description": "Event-domain SDK with event-owned MajikKey authority and MajikTicket integration.",
   "license": "Apache-2.0",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "API_REFERENCE.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Majikah/majik-event.git"
+  },
+  "homepage": "https://github.com/Majikah/majik-event#readme",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -11,7 +38,9 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "check": "tsc && npm run typecheck && npm test && npm run build"
+    "docs:api": "node scripts/generate-api-reference.mjs",
+    "test:package": "npm run build && node scripts/verify-package.mjs",
+    "check": "tsc && npm run typecheck && npm test && npm run test:package"
   },
   "dependencies": {
     "@majikah/majik-key": "1.4.0",

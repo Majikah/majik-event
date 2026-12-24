@@ -6,7 +6,7 @@ MajikEvent is the domain model for representing one event as a durable, independ
 
 MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
 
-> **Project status (2026-12-24):** PRs #4–#8 are merged. The event aggregate, metadata/factory, MajikTicket event-entry@1 integration, and EventAuthority lifecycle are implemented. Consolidated Phase 7 PR #9 (`feat/event-persistence-v1`) adds strict MAJIKEVENT V1 snapshot serialization/restoration and the host-owned EventRepository contract; local verification is pending. Deliberate package-root exports and release hardening remain Phase 8 work. API examples below describe the intended public contract unless explicitly identified as implemented.
+> **Project status (2026-12-24):** PRs #4–#9 are merged. The event aggregate, metadata/factory, event-entry@1 mapping/authority/eligibility foundations, MAJIKEVENT V1 persistence, and the portable EventRepository contract are implemented. Consolidated Phase 8 release work is in PR #10: deliberate package exports, package-level verification, security/API documentation, and release notes. A public package release has not yet been cut.
 
 ## Core idea
 
@@ -240,3 +240,28 @@ Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https:/
 - **Business Email**: [business@majikah.solutions](mailto:business@majikah.solutions)
 - **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
 - **Majikah Ecosystem**: [https://majikah.solutions](https://majikah.solutions)
+
+## Package entry points
+
+The package is ESM and targets Node.js `>=22.12.0`.
+
+Use the package root for the event aggregate, domain types, protocol contracts, and portable repository interface:
+
+```ts
+import {
+  MajikEvent,
+  createMajikEvent,
+  createEvent,
+  EventRepository,
+} from "@majikah/majik-event";
+```
+
+The Node filesystem reference adapter is a separate entry point and is not loaded by the root API:
+
+```ts
+import {
+  NodeFileEventRepository,
+} from "@majikah/majik-event/node";
+```
+
+Do not import internal `src/core` or `src/adapters` paths from consumers. The supported export map is documented in [API_REFERENCE.md](API_REFERENCE.md). Security and operational limits are documented in [SECURITY.md](SECURITY.md). The package has not been published as a public release merely because the release files exist in the repository.
