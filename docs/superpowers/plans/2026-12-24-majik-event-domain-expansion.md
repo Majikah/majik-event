@@ -63,6 +63,7 @@ src/
         event-status.ts            # V1 status union.
         event-lifecycle.ts         # Current lifecycle state and immutable history.
         event-lifecycle-transition.ts
+        event-capabilities.ts
         event-snapshot.ts          # Safe, key-free event snapshot model.
       identity/
         index.ts
@@ -220,33 +221,31 @@ test/
 - Public API tests import from the package root, never from internal paths. Internal unit tests may import a subsystem barrel or its implementation file.
 - Node-only persistence or redemption implementations, if ever required, belong in a future explicit `./node` subpath. They are not part of this portable-core plan.
 
-## Task 1: Public package foundation, protocol contracts and root facade
+## Task 1: Package and protocol foundation
 
 **Files**
 - Modify: package.json
-- Create: src/index.ts
-- Create: src/majik-event.ts
-- Create: src/core/domain/event/majik-event.ts
 - Create: src/core/index.ts
 - Create: src/core/protocol/types.ts
+- Create: src/core/protocol/errors.ts
 - Create: src/core/protocol/registry.ts
 - Create: src/core/protocol/dispatcher.ts
 - Create: src/core/protocol/index.ts
 - Create: src/utils/index.ts
-- Test: test/public-api/root-exports.test.ts
 - Test: test/protocol/dispatcher.test.ts
 
 **Interfaces**
-- Produces EventProtocolDescriptor, EventProtocolHandler, EventProtocolRegistry and EventProtocolDispatcher.
-- Produces MajikEvent public facade, static create, createMajikEvent and createEvent quick alias.
-- Event protocol descriptor identifies an explicit format and version. Select the final format identifier during implementation based on the event snapshot contract; do not reuse MJKTIX.
+- Produces EventProtocolDescriptor, EventProtocolHandler, EventProtocolRegistry, EventProtocolDispatcher and EventProtocolParseResult.
+- Produces the typed unsupported-version and invalid-protocol errors.
+- The exact V1 descriptor is `{ readonly format: "MAJIKEVENT"; readonly version: 1 }`; it is never reused for MJKTIX.
+- The root facade and `MajikEvent` factory are exposed only after their domain contracts exist; Task 7 owns package-root exports.
 
 Steps:
-1. Write failing tests for intended root imports and strict protocol dispatch. Unknown versions must return a typed unsupported-version result and must not be retried through V1.
+1. Write failing tests for exact format/version registration, unknown format, unknown version and malformed descriptor.
 2. Run the tests and observe failure.
-3. Implement the facade, aliases and protocol contracts. createEvent and createMajikEvent must call the same factory implementation; aliases must not fork behavior.
-4. Add only the initial V1 handler registration. Do not create a speculative V2 handler.
-5. Verify package dependency and root/subpath export configuration against the actual MajikTicket version selected.
+3. Implement protocol contracts, registry and dispatcher. Unknown versions return the typed unsupported-version result and are never retried through V1.
+4. Create only the initial V1 registration contract. Do not create a speculative V2 handler.
+5. Verify the package dependency and ESM/build conventions against the current repository requirements and exact MajikTicket version selected for implementation.
 6. Run targeted tests and typecheck; commit the task.
 
 ## Task 2: Generic EventMetadata and pure TicketMetadata conversions
@@ -254,7 +253,8 @@ Steps:
 **Files**
 - Create: src/core/domain/metadata/event-metadata.ts
 - Create: src/core/domain/metadata/index.ts
-- Create: src/core/domain/metadata/conversions.ts
+- Create: src/core/domain/metadata/event-metadata-parser.ts
+- Create: src/core/domain/metadata/event-metadata-conversions.ts
 - Create: src/core/validation/event-metadata.ts
 - Test: test/domain/event-metadata.test.ts
 - Test: test/domain/event-metadata-types.test.ts
@@ -264,7 +264,7 @@ Steps:
 - EventMetadataOptionalFields includes optional category, startsAt, endsAt, timeZone, color, price, venue, image, displayReference, websiteUrl, description and public organizer display fields.
 - EventMetadataExtension is a readonly custom-field record whose values conform to MajikTicket's exported TicketMetadataValue.
 - EventMetadata<TCustom> is readonly composition of required fields, optional fields and caller-typed custom fields. Custom keys cannot shadow reserved built-in keys.
-- Export eventMetadataToTicketMetadata(metadata), parseEventMetadata(input: unknown, extensionParser?), and eventMetadataFromTicketMetadata(metadata, extensionParser?).
+- Export eventMetadataToTicketMetadata(metadata), parseEventMetadata(input: unknown, extensionParser?), and eventMetadataFromTicketMetadata(metadata, extensionParser?). Task 4 adds the static `MajikEvent.parseMetadata()`, `MajikEvent.fromTicketMetadata()` and instance `toTicketMetadata()` methods once the aggregate root exists.
 
 Steps:
 1. Write failing tests for required name, unscheduled draft metadata without startsAt, optional fields, custom field round-tripping, reserved-key collision and TicketMetadata compatibility.
@@ -272,19 +272,31 @@ Steps:
 3. Implement explicit required/optional interfaces and the generic extension type. Use the public TicketMetadataValue and TicketMetadata types from MajikTicket; do not use MajikTicket's EventMetadata alias.
 4. Implement safe parsing from unknown: validate plain objects, field formats, nested values, supported byte/money values where accepted, prototypes/accessors/cycles, secret-bearing property names and reserved-key collisions. Use an explicit extension parser when custom application fields need stronger validation.
 5. Implement detached pure conversions. Preserve valid custom display fields without converting them into signed claims.
-6. Add event instance toTicketMetadata() and static parseMetadata()/fromTicketMetadata() tests when the aggregate is available; run runtime and type-level tests; commit.
+6. Keep this task focused on pure metadata functions and parser tests. Task 4 wires these functions into the aggregate root and verifies the static/instance convenience methods; run runtime and type-level tests; commit.
 
 ## Task 3: Explicit lifecycle state machine and append-only history
 
 **Files**
+- Create: src/core/domain/event/majik-event.ts
 - Create: src/core/domain/event/event-status.ts
 - Create: src/core/domain/event/event-lifecycle.ts
 - Create: src/core/domain/event/event-lifecycle-transition.ts
+- Create: src/core/domain/event/event-snapshot.ts
+- Create: src/core/domain/authority/event-authority.ts
+- Create: src/core/domain/authority/event-authority-identity.ts
+- Create: src/core/domain/authority/event-authority-state.ts
+- Create: src/core/domain/authority/majik-event-key-source.ts
 - Create: src/core/validation/event-lifecycle.ts
+- Create: src/core/validation/event-authority.ts
+- Create: src/core/services/event-lifecycle-service.ts
 - Test: test/domain/event-lifecycle.test.ts
+- Test: test/domain/event-authority.test.ts
+- Test: test/domain/event-key-source.test.ts
 
-**Interface**
-EventStatus is exactly draft | scheduled | ongoing | postponed | moved | cancelled | completed.
+**Interfaces**
+- EventStatus is exactly draft | scheduled | ongoing | postponed | moved | cancelled | completed.
+- Produces the `MajikEvent` aggregate-root shell and the safe `EventAuthority` component with private MajikKey custody, public identity/state, `lock()` and `unlock(vaultPassphrase)`.
+- Produces the `MajikEventKeySource` discriminated union (generate, mnemonic, instance, dangerous-json). The factory is completed in Task 4 after all create-input domain types exist.
 
 **Transition matrix**
 - draft -> scheduled or cancelled
@@ -305,15 +317,58 @@ Steps:
 ## Task 4: Event categories and composable schedule, seating, party and benefit capabilities
 
 **Files**
-- Modify: src/core/domain/event/event-category.ts
+- Create: src/core/domain/event/event-details.ts
+- Create: src/core/domain/event/event-category.ts
+- Create: src/core/domain/event/event-visibility.ts
 - Create: src/core/domain/event/event-capabilities.ts
-- Modify: src/core/domain/schedule/event-schedule.ts
-- Modify: src/core/domain/schedule/event-session.ts
+- Create: src/core/domain/schedule/index.ts
+- Create: src/core/domain/schedule/event-schedule.ts
+- Create: src/core/domain/schedule/event-date.ts
+- Create: src/core/domain/schedule/event-session.ts
+- Create: src/core/domain/schedule/schedule-revision.ts
+- Create: src/core/domain/schedule/schedule-amendment.ts
+- Create: src/core/domain/venue/index.ts
+- Create: src/core/domain/venue/event-venue.ts
+- Create: src/core/domain/venue/physical-venue.ts
+- Create: src/core/domain/venue/online-venue.ts
+- Create: src/core/domain/venue/hybrid-venue.ts
+- Create: src/core/domain/seating/index.ts
 - Create: src/core/domain/seating/event-seating-plan.ts
+- Create: src/core/domain/seating/event-seat.ts
 - Create: src/core/domain/seating/seat-assignment.ts
+- Create: src/core/domain/admission/index.ts
+- Create: src/core/domain/admission/event-admission.ts
+- Create: src/core/domain/admission/event-attendance-mode.ts
+- Create: src/core/domain/admission/event-access.ts
+- Create: src/core/domain/admission/event-party-size.ts
+- Create: src/core/domain/benefits/index.ts
 - Create: src/core/domain/benefits/event-benefit.ts
-- Create: src/core/validation/event-entitlements.ts
+- Create: src/core/domain/content/index.ts
+- Create: src/core/domain/content/event-content.ts
+- Create: src/core/domain/content/event-organizer.ts
+- Create: src/core/domain/content/event-host.ts
+- Create: src/core/domain/content/event-sponsor.ts
+- Create: src/core/domain/content/event-tag.ts
+- Create: src/core/domain/content/event-image.ts
+- Create: src/core/domain/content/event-social-link.ts
+- Create: src/core/validation/event-details.ts
+- Create: src/core/validation/event-schedule.ts
+- Create: src/core/validation/event-venue.ts
+- Create: src/core/validation/event-seating.ts
+- Create: src/core/validation/event-admission.ts
+- Create: src/core/validation/event-benefits.ts
+- Create: src/core/services/event-schedule-service.ts
+- Create: src/core/services/event-admission-service.ts
+- Modify: src/core/domain/event/majik-event.ts
+- Test: test/domain/event-details.test.ts
 - Test: test/domain/event-formats.test.ts
+- Test: test/domain/event-schedule.test.ts
+- Test: test/domain/event-venue.test.ts
+- Test: test/domain/event-seating.test.ts
+- Test: test/domain/event-admission.test.ts
+- Test: test/domain/event-benefits.test.ts
+- Test: test/domain/event-content.test.ts
+- Test: test/public-api/majik-event-orchestrator.test.ts
 - Test: test/domain/event-seating.test.ts
 - Test: test/domain/event-benefits.test.ts
 
@@ -323,6 +378,8 @@ Steps:
 - EventSeatAssignment is a stable event-owned seat reference; it does not reserve inventory.
 - EventBenefit is a typed benefit/inclusion definition that can be projected to MajikTicket's public EventTicketInclusion.
 - Event capabilities are composable and are not selected or excluded by the category.
+- Produces `MajikEventCreateInput<TCustom>`, `MajikEventCreationResult<TCustom>`, `MajikEvent.create()`, `createMajikEvent()` and `createEvent` as one implementation path.
+- Completes the root read-only state surface, `updateDetails()`, `updateContent()`, `transitionLifecycle()`, `amendSchedule()`, `amendVenue()`, `amendAdmission()`, and metadata convenience methods.
 
 Steps:
 1. Write use-case matrix tests exercising every requested format through the same event shape and mapper.
@@ -354,9 +411,19 @@ Tests must include combinations, not only isolated rows; for example a multi-day
 ## Task 5: MajikTicket mapper and both high-level/low-level issuance surfaces
 
 **Files**
+- Create: src/adapters/majik-ticket/index.ts
 - Create: src/adapters/majik-ticket/event-ticket-mapper.ts
 - Create: src/adapters/majik-ticket/event-ticket-issuer.ts
-- Create: src/adapters/majik-ticket/index.ts
+- Create: src/adapters/majik-ticket/event-ticket-authority.ts
+- Create: src/adapters/majik-ticket/event-ticket-trust.ts
+- Create: src/adapters/majik-ticket/event-ticket-context.ts
+- Create: src/adapters/majik-ticket/event-ticket-eligibility.ts
+- Create: src/adapters/majik-ticket/event-ticket-roster.ts
+- Create: src/core/domain/authority/event-authority-bootstrap.ts
+- Create: src/core/domain/authority/event-issuer-delegation.ts
+- Create: src/core/domain/authority/event-authority-key-rotation.ts
+- Create: src/core/services/event-authority-service.ts
+- Create: src/core/services/event-context-service.ts
 - Modify: src/core/domain/event/majik-event.ts
 - Modify: src/majik-event.ts
 - Test: test/adapters/majik-ticket/event-ticket-mapper.test.ts
@@ -365,6 +432,7 @@ Tests must include combinations, not only isolated rows; for example a multi-day
 
 **Interfaces**
 - EventTicketIssueInput<TCustom> is the event-specific request type.
+- Produces EventAuthority bootstrap, issuer delegation/revocation and key-rotation contracts using MajikTicket's exported record types.
 - MajikEvent.toTicketDraftInput(input) returns the exact public TicketProfileDraftInput<"event-entry", EventTicketMetadata> accepted by MajikTicket.createEventDraft() and issueEvent().
 - MajikEvent.issueTicket(ticket: MajikTicket, input: EventTicketIssueInput) returns Promise<PendingTicket>.
 
@@ -387,26 +455,38 @@ Steps:
 ## Task 6: Event-domain V1 protocol handler and exact version dispatch
 
 **Files**
-- Create: src/core/protocol/v1/handler.ts
-- Create: src/core/protocol/v1/serialization.ts
 - Create: src/core/protocol/v1/index.ts
+- Create: src/core/protocol/v1/handler.ts
+- Create: src/core/protocol/v1/snapshot.ts
+- Create: src/core/protocol/v1/serialization.ts
+- Modify: src/core/domain/event/event-snapshot.ts
+- Modify: src/core/domain/event/majik-event.ts
 - Modify: src/core/protocol/registry.ts
 - Modify: src/core/protocol/dispatcher.ts
 - Test: test/protocol/v1/serialization.test.ts
 - Test: test/protocol/version-dispatch.test.ts
+- Test: test/public-api/majik-event-orchestrator.test.ts
 
 Steps:
 1. Write failing tests for V1 round-trip, explicit format/version tuple, unknown future version, malformed descriptor, truncated input, duplicate fields and unsafe nested data.
 2. Run tests and observe failures.
 3. Implement only the event protocol V1 handler and exact registry/dispatcher selection. Select an explicit stable event-domain format identifier; do not reuse MJKTIX.
 4. Reject unknown/malformed versions without fallback or inference. Do not add V2 placeholder code.
-5. Keep event protocol serialization independent from MajikTicket protocol serialization, schemas and profile validation. Run tests and commit.
+5. Keep event protocol serialization independent from MajikTicket protocol serialization, schemas and profile validation. Add `MajikEvent.serialize()` and static `MajikEvent.restore()`; serialize only encrypted MajikKeyJSON and restore the authority locked. Run tests and commit.
 
 ## Task 7: Public API, package exports, examples and cross-boundary verification
 
 **Files**
-- Modify: src/index.ts
-- Modify: src/majik-event.ts
+- Create: src/index.ts
+- Create: src/majik-event.ts
+- Create: src/core/domain/index.ts
+- Create: src/core/domain/event/index.ts
+- Create: src/core/domain/identity/index.ts
+- Create: src/core/domain/authority/index.ts
+- Create: src/core/domain/metadata/index.ts
+- Create: src/core/domain/ticketing/index.ts
+- Create: src/adapters/majik-ticket/index.ts
+- Create: src/utils/index.ts
 - Modify: package.json
 - Modify: README.md
 - Create: API_REFERENCE.md
@@ -415,15 +495,17 @@ Steps:
 - Test: test/public-api/factory-aliases.test.ts
 - Test: test/public-api/ticket-input-compatibility.test.ts
 - Test: test/integration/event-use-case-matrix.test.ts
+- Test: test/integration/authority-ticket-lifecycle.test.ts
 
 Steps:
 1. Write failing root-import and type-level tests for MajikEvent, createMajikEvent, createEvent, EventMetadata, conversion functions, protocol types and typed ticket projection.
 2. Run tests and observe missing/incorrect exports.
-3. Expose deliberate public APIs via src/majik-event.ts and src/index.ts. Ensure static create, createMajikEvent and createEvent share one implementation. Do not export internal implementation helpers accidentally.
-4. Document both issuance surfaces and all event scenario examples; distinguish PendingTicket from finalization.
-5. Verify that MajikEvent imports only MajikTicket root public exports and that MajikTicket contains no MajikEvent dependency.
-6. Run npm run typecheck, npm test, npm run build and npm run test:package. Run npm run test:integration for cross-package integration. Record exact command results; do not claim unrun checks.
-7. Review strict TS options including noImplicitAny and exactOptionalPropertyTypes, then commit.
+3. Expose deliberate public APIs via src/majik-event.ts and src/index.ts. Ensure all root methods/types from the locked contract are present, static create, createMajikEvent and createEvent share one implementation, and subsystem barrels are internal only. Do not export internal implementation helpers accidentally.
+4. Verify the full root orchestrator method list: create, restore, parseMetadata, fromTicketMetadata, updateDetails, updateContent, transitionLifecycle, amendSchedule, amendVenue, amendAdmission, toTicketMetadata, toTicketDraftInput, issueTicket, toSnapshot and serialize. Verify the safe EventAuthority API and key boundary.
+5. Document both issuance surfaces and all event scenario examples; distinguish PendingTicket from finalization.
+6. Verify that MajikEvent imports only MajikTicket root public exports and that MajikTicket contains no MajikEvent dependency.
+7. Run npm run typecheck, npm test, npm run build and npm run test:package. Run npm run test:integration for cross-package integration. Record exact command results; do not claim unrun checks.
+8. Review strict TS options including noImplicitAny and exactOptionalPropertyTypes, then commit.
 
 ## Completion gate
 
