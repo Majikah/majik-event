@@ -768,7 +768,8 @@ function validateEventAuthoritySnapshot(
     const previousDigest = payload.previousDigest;
     if (index === 0) {
       if (previousDigest !== undefined) throw new TypeError("The initial authority manifest cannot have a predecessor digest.");
-    } else if (!isTicketDigest(previousDigest) || !previousDigest.equals(previousManifestDigest)) {
+    } else if (!isTicketDigest(previousDigest) || previousManifestDigest === undefined ||
+        !previousDigest.equals(previousManifestDigest)) {
       throw new TypeError("Persisted authority manifest predecessor digest does not match its previous revision.");
     }
     previousManifestDigest = digestSignedAuthorityManifest(entry as never);
@@ -797,7 +798,8 @@ function validateEventAuthoritySnapshot(
       latestManifest.payload.authority?.publicKeyFingerprint !== activeIdentity.keyFingerprint) {
     throw new TypeError("EventAuthority snapshot active identity does not match its latest signed manifest.");
   }
-  const firstPayload = requireDataObject(bundle.manifests[0]!.payload, "Initial authority manifest payload");
+  const firstManifestRecord = bundle.manifests[0] as { readonly payload?: unknown };
+  const firstPayload = requireDataObject(firstManifestRecord.payload, "Initial authority manifest payload");
   const firstSigner = requireDataObject(requiredValue(firstPayload, "signer"), "Initial authority manifest signer");
   const firstAuthority = requireDataObject(requiredValue(firstPayload, "authority"), "Initial authority manifest authority");
   if (!samePublicSigner(rootSigner, firstSigner) ||
@@ -840,7 +842,8 @@ function validateEventAuthoritySnapshot(
   if (typeof fingerprintValue !== "string" || fingerprintValue.length === 0 || fingerprintValue.length > 32 * 1024 * 1024) {
     throw new TypeError("EventAuthority snapshot context fingerprint is malformed.");
   }
-  const matchedPayload = requireDataObject(matchingContext.payload, "Signed event authority context payload");
+  const matchedContextRecord = requireDataObject(matchingContext, "Signed event authority context update");
+  const matchedPayload = requireDataObject(requiredValue(matchedContextRecord, "payload"), "Signed event authority context payload");
   const expectedFingerprint = JSON.stringify({
     state: matchedPayload.state,
     payload: JSON.parse(canonicalEventContext(matchedPayload.payload as TicketJsonValue)) as unknown,
