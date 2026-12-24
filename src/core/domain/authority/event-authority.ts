@@ -249,7 +249,11 @@ class EventAuthorityImpl implements EventAuthority {
       key: this.#majikKey,
       identity: this.#identity,
       bundle,
-      rosterSigners: roster.signers.filter((entry) => entry.signerId !== this.#identity.signerId),
+      // Remove the revoked signer from the current roster as well as removing
+      // its delegation. Historical manifests retain the prior signed roster.
+      rosterSigners: roster.signers.filter((entry) =>
+        entry.signerId !== this.#identity.signerId && entry.signerId !== signerId
+      ),
       delegations,
       issuedAt: revokedAt,
     });

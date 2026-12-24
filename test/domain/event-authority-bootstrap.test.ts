@@ -204,6 +204,7 @@ describe("EventAuthority MajikTicket V1 records", () => {
       reason: "Issuer access withdrawn",
     });
     expect(revoked.manifest.payload.issuerDelegations).toHaveLength(0);
+    expect(revoked.manifest.payload.roster.signers.some((entry) => entry.signerId === signerId)).toBe(false);
     expect(() => setup.authority.assertIssuerDelegated(issuerId, signingPolicy)).toThrow(/roster|delegation/i);
     const revokedTrust = createEventTicketTrustService({
       anchor: bootstrap.trustAnchor,
@@ -214,6 +215,18 @@ describe("EventAuthority MajikTicket V1 records", () => {
     await expect(revokedTrust.authorizeIssuer(issuerId, TICKET_ISSUANCE_SCOPE)).resolves.toMatchObject({
       status: "unauthorized",
     });
+
+    // A revoked signer can be deliberately enrolled again in a later signed revision.
+    const reDelegated = await setup.authority.delegateIssuer({
+      issuerId,
+      signerId,
+      scopes: [TICKET_ISSUANCE_SCOPE],
+      notBefore: new Date(Date.now() - 60_000).toISOString(),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      signer,
+    });
+    expect(reDelegated.roster.signers.some((entry) => entry.signerId === signerId)).toBe(true);
+    expect(reDelegated.manifest.payload.issuerDelegations).toHaveLength(1);
 
     setup.authority.lock();
     issuerKey.lock();
