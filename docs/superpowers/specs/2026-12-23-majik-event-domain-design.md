@@ -260,3 +260,72 @@ MajikTicket V1 redemption tracks the ticket-wide usage allowance only. Signed da
 ### Event updates, verification, and admission
 
 Use current authenticated context to evaluate event state, event identity, attendance mode, date/session, gate, and other admission rules. Expected EventId and scanner settings come from authenticated scanner/application configuration, never the presented ticket. A valid verification result is separate from redemption. Report admission success only after redemption and any required application transaction succeeds. Cancellation uses signed event context; ticket revocation uses ticket-status updates. Schedule amendments are append-only, keep EventId/AuthorityId stable, and cannot extend a ticket's signed expiry. A new schedule beyond expiresAt requires a replacement ticket and signed supersession reference.
+
+
+## 15. Expanded event-domain coverage and direct ticketing design
+
+### 15.1 One composable event model
+
+One MajikEvent aggregate represents one event occurrence. Event category is descriptive classification, not a protocol selector or class hierarchy. Built-in categories are concert, theater, movie-house, club, seminar, contest, conference, festival, workshop, meetup and other; custom categories use a validated namespaced identifier.
+
+The same event model supports reserved seating and general admission, online/hybrid attendance, multiple days, stable sessions/tracks, party admission, and optional benefits/freebies. These capabilities are composable. A multi-day concert may have seats in one session, general admission in another and a giveaway inclusion. Do not create category-specific MajikEvent subclasses or event-specific ticket profiles.
+
+The required acceptance matrix is in the follow-up implementation plan. It covers seat-based events, concerts, online events, multi-day events, freebies/giveaways, plus-one/two/more, theater, movie houses, clubs, seminars and contests.
+
+### 15.2 Event-domain boundaries
+
+MajikEvent may model seat maps, sections, rows, seat labels and validate seat claims. It does not own inventory holds, booking, sale, seat locking or double-allocation prevention; those remain host application responsibilities. A signed seat assignment is an entitlement statement, not an inventory transaction.
+
+Event benefits/freebies map to MajikTicket's existing signed inclusions. MajikTicket V1 does not provide independent per-inclusion consumption counters or fulfillment. The host application owns atomic quota enforcement and item fulfillment. A paid-add-on purchase reference is not payment evidence; confirm settlement before granting it.
+
+Contest events may issue admission or participant-access tickets. Submissions, judging, scoring, voting and prize adjudication are separate contest/application capabilities, not the MajikEvent aggregate.
+
+### 15.3 Party-size semantics
+
+MajikTicket's event-entry partySize is the total admitted attendee count, including the primary holder. MajikEvent accepts either partySize (total count) or additionalGuests (count excluding the primary holder), never both. additionalGuests is normalized to partySize = additionalGuests + 1. Validate positivity, integer/safe-number bounds, MajikTicket profile bounds and seat-assignment count. Party count does not imply separate authenticated holder identities.
+
+### 15.4 Lifecycle state machine
+
+V1 EventStatus is the discriminated union: draft, scheduled, ongoing, postponed, moved, cancelled and completed.
+
+Allowed transitions:
+- draft -> scheduled or cancelled
+- scheduled -> ongoing, postponed, moved or cancelled
+- postponed -> moved, scheduled or cancelled
+- moved -> scheduled, ongoing or cancelled
+- ongoing -> postponed, moved, completed or cancelled
+- cancelled and completed are terminal in V1.
+
+Every transition is explicit and append-only, recording prior/next status, timestamp, actor/reference, reason and relevant schedule/venue revision. moved identifies whether date/time, venue or both changed and references the new revision. A moved event returns to scheduled only after the new revision is confirmed and published. Never infer lifecycle changes from a device clock.
+
+Only scheduled and ongoing events may issue new tickets. Draft, postponed, moved-pending-confirmation, cancelled and completed events reject new issuance. Cancellation is reflected in signed authority context; ticket revocation remains a separate MajikTicket status update. No transition rewrites issued tickets or extends signed expiry.
+
+### 15.5 Extensible EventMetadata and TicketMetadata projection
+
+MajikEvent owns EventMetadata<TCustom>, distinct from MajikTicket's own event-specific display alias. It composes EventMetadataRequiredFields (required name), EventMetadataOptionalFields (optional category, schedule and presentation fields), and a caller-typed EventMetadataExtension using MajikTicket's public TicketMetadataValue contract. startsAt remains optional so an unscheduled draft is representable. Custom fields may not shadow reserved fields.
+
+Export pure eventMetadataToTicketMetadata, parseEventMetadata and eventMetadataFromTicketMetadata functions. Also expose event.toTicketMetadata(), MajikEvent.parseMetadata() and MajikEvent.fromTicketMetadata(). Conversions are detached and preserve safe custom display fields. Parsing takes unknown and validates before narrowing; unsafe prototypes/accessors/cycles, unsupported values, secret-bearing keys and reserved-key collisions are rejected. Extension-specific parsing may be injected explicitly.
+
+EventMetadata and the resulting TicketMetadata remain unsigned display metadata. They never establish admission, schedule authorization, payment, ownership, cancellation or online access. Those facts come from signed MajikTicket claims, authenticated event context or the host application.
+
+### 15.6 Two MajikTicket issuance surfaces
+
+MajikEvent directly depends on @majikah/majik-ticket and imports its root public API. EventAuthority's MajikKey signs only as authority; issuer principal, signer, key ID and MajikKey account are separate and explicitly delegated.
+
+The high-level API is event.issueTicket(ticketSdk, input). It validates event lifecycle and schedule, maps event-owned identity/context into event-entry@1 and delegates to MajikTicket.issueEvent(), returning MajikTicket's PendingTicket. PendingTicket is not a finalized ticket. Additional proofs and finalization remain MajikTicket operations.
+
+The low-level API is event.toTicketDraftInput(input), which returns MajikTicket's exact public TicketProfileDraftInput<"event-entry", EventTicketMetadata>. Callers may pass that result to MajikTicket.createEventDraft() or issueEvent() and continue with MajikTicket directly. The event supplies EventId, scheduleRevisionAtIssue, event authority/context and display metadata; the caller supplies the separate delegated issuer, validity, usage, signing policy, attendance mode, date/session access, party size/additional guests and optional seats/inclusions. Both paths must produce equivalent validated event-entry@1 inputs. MajikEvent must not duplicate MajikTicket's profile validator or wire format.
+
+### 15.7 Future MajikEventManager boundary
+
+MajikEventManager is a future application orchestration/ownership layer that may own and coordinate both MajikEvent and MajikTicket instances or collections. It is not the MajikEvent aggregate and is not implemented or exported in the foundation scope. MajikEvent represents one event and may call MajikTicket for its own ticket issuance; it is not a multi-event manager, ticket repository, marketplace, order system or global inventory.
+
+Dependency direction: MajikEvent -> MajikTicket. MajikTicket must never import MajikEvent. The future manager may compose both SDKs without either SDK depending on the manager.
+
+### 15.8 Protocol versioning, source layout and type safety
+
+MajikEvent uses an event-domain protocol for its own versioned event snapshots/records, independent of MJKTIX. Implement exact V1 dispatch and reject unknown versions; do not infer or fallback parse and do not add a speculative V2 handler.
+
+Required source organization: src/core owns domain, identity, ports, protocol/v1, services and validation; src/utils is the single home for shared pure helpers; src/adapters/majik-ticket integrates against MajikTicket public root exports; src/majik-event.ts exposes the public facade, factories and quick aliases; src/index.ts is the root public barrel. Avoid duplicate utility implementations under src/core.
+
+Enable strict TypeScript, noImplicitAny and exactOptionalPropertyTypes. No explicit or inferred any is permitted. Untrusted values enter as unknown and are validated before narrowing. Public snapshots and inputs are readonly and discriminated.

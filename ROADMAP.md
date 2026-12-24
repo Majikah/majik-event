@@ -66,3 +66,14 @@ Phase 5 includes separate authority/issuer enrollment, authenticated signer-rost
 Phase 6 includes MajikTicket's complete issuance, verification, eligibility, and redemption lifecycle. It must compose MajikTicketIssuanceCoordinator/MajikTicketIssuer, MajikTicketVerificationService/MajikTicketVerifier, and MajikTicketRedeemer through public exports. The event-owned MajikKey is authority-only; the issuer key is supplied separately by the application.
 
 The event-entry@1 date/session allowlist and inclusion redemption schedule do not provide scoped consumption counters in MJKTIX V1. Application-owned atomic storage is required for per-date, per-session, or per-inclusion quotas. A successful verification is not a completed redemption/admission.
+
+
+## Expanded domain and public API coverage (2026-12-24)
+
+- **Phase 2 — Event core:** implement the explicit V1 lifecycle state machine and append-only transitions; add generic EventMetadata and pure TicketMetadata conversions.
+- **Phase 4 — Event information domains:** support composable seat, general admission, online/hybrid, multi-day, stable session, party and benefit capabilities. Run the complete scenario matrix for concert, theater, movie-house, club, seminar, contest and the other requested formats.
+- **Phase 6 — Ticket compatibility:** provide high-level event.issueTicket(ticketSdk, input) and low-level event.toTicketDraftInput(input), using MajikTicket's existing event-entry@1 public types.
+- **Phase 7 — Persistence and runtime adapters:** implement an independent event-domain protocol registry/dispatcher with strict V1 selection; shared pure helpers live under src/utils.
+- **Phase 8 — Release:** expose src/majik-event.ts and src/index.ts public entry points, factories and quick aliases; verify strict type-level compatibility and package exports.
+
+See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md. This is a planning update, not a claim that runtime code or the milestones have shipped.

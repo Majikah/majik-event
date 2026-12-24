@@ -113,3 +113,57 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [ ] V1 date/session/inclusion quota limitations are documented; per-date, per-session, or per-inclusion usage is enforced only by an application-owned atomic transaction/store.
 - [ ] Paid-add-on purchaseRef is not treated as payment proof; settlement is verified before granting the inclusion.
 - [ ] Node FileRedemptionStore, if used, is documented as same-host only, not global/distributed coordination.
+
+
+## Expanded event-use-case acceptance
+
+- [ ] One MajikEvent aggregate models seat-based events, concerts, online/hybrid events, multi-day events, freebies/giveaways, plus-one/two/more, theater, movie-house screenings, clubs, seminars and contests without per-category subclasses.
+- [ ] One event composes reserved seating, general admission, attendance mode, dates/sessions, party admission and benefits.
+- [ ] Seat assignments are consistent with partySize; seat claims do not imply inventory locks, booking or prevention of host-side double allocation.
+- [ ] Movie screenings, theater performances, club nights and seminar tracks use stable session IDs.
+- [ ] partySize includes the primary attendee; additionalGuests is mutually exclusive and normalizes to additionalGuests + 1.
+- [ ] Benefits/freebies map to existing MajikTicket signed inclusions and do not claim V1 per-inclusion atomic consumption.
+- [ ] Contest admission/participant access is supported; contest submission, judging, scoring, voting and prize operations remain separate.
+
+## Lifecycle acceptance
+
+- [ ] EventStatus is draft | scheduled | ongoing | postponed | moved | cancelled | completed.
+- [ ] Every transition is checked against the allowed transition matrix and appended to lifecycle history.
+- [ ] moved identifies schedule, venue or combined movement and links to the replacement revision.
+- [ ] cancelled and completed are terminal in V1.
+- [ ] Local clock passage does not silently mutate status.
+- [ ] Draft, postponed, pending moved, cancelled and completed events reject new ticket issuance.
+- [ ] Cancelled event context is signed; ticket revocation remains a separate status update.
+
+## EventMetadata acceptance
+
+- [ ] EventMetadata<TCustom> separates required/optional fields and supports caller-typed safe extensions.
+- [ ] name is required; startsAt and other schedule fields remain optional for unscheduled drafts.
+- [ ] eventMetadataToTicketMetadata, parseEventMetadata and eventMetadataFromTicketMetadata are pure and public.
+- [ ] event.toTicketMetadata(), MajikEvent.parseMetadata() and MajikEvent.fromTicketMetadata() are public.
+- [ ] Conversions return detached snapshots and preserve safe custom values.
+- [ ] Parsing rejects reserved-key collisions, unsafe prototypes/accessors/cycles, unsupported values and secret-bearing property names.
+- [ ] Metadata never authorizes admission, payment, ownership, cancellation, schedule state or online access.
+
+## Ticketing and manager boundary
+
+- [ ] MajikEvent has a direct @majikah/majik-ticket dependency and imports only its public root API.
+- [ ] event.issueTicket(ticketSdk, input) delegates to MajikTicket.issueEvent() and returns PendingTicket.
+- [ ] event.toTicketDraftInput(input) returns the exact TicketProfileDraftInput<"event-entry", EventTicketMetadata> public input type.
+- [ ] High-level and low-level paths produce equivalent event-entry@1 draft inputs.
+- [ ] Event-owned authority key and delegated issuer identity/key remain distinct.
+- [ ] Additional proofs and finalization remain MajikTicket responsibilities.
+- [ ] No MajikEventManager class or placeholder export is included in this scope.
+
+## Protocol, layout and type-safety acceptance
+
+- [ ] Event-domain protocol is independent of MJKTIX and implements explicit V1 dispatch only.
+- [ ] Unknown versions and malformed descriptors fail without fallback parsing.
+- [ ] src/core owns domain, identity, ports, protocol, services and validation.
+- [ ] src/utils is the single home for shared pure helpers.
+- [ ] src/adapters/majik-ticket uses MajikTicket public root exports.
+- [ ] src/majik-event.ts exposes facade, factories and quick aliases; src/index.ts is the root public barrel.
+- [ ] strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are enabled.
+- [ ] No explicit or inferred any is introduced; untrusted data is unknown until validated.
+- [ ] Type-level tests cover metadata extensions, mutually exclusive party inputs, ticket input compatibility and root imports.
+- [ ] Integration tests cover the required event-use-case matrix and combined capabilities.
