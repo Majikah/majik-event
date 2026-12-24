@@ -371,28 +371,48 @@ interface IndependentScanContext {
 
 function parseIndependentScanContext(input: unknown): IndependentScanContext | undefined {
   if (input === null || typeof input !== "object" || Array.isArray(input)) return undefined;
+  const prototype = Object.getPrototypeOf(input);
+  if (prototype !== Object.prototype && prototype !== null) return undefined;
+  const keys = Reflect.ownKeys(input);
+  if (keys.some((key) =>
+    typeof key !== "string" ||
+    !["expectedEventId", "calendarDate", "sessionId", "gateId"].includes(key),
+  )) return undefined;
+
   const record = input as Record<string, unknown>;
+  const readOwnData = (field: string): { readonly present: boolean; readonly value?: unknown } => {
+    const descriptor = Object.getOwnPropertyDescriptor(record, field);
+    if (!descriptor) return { present: false };
+    if (!("value" in descriptor)) return { present: true, value: ACCESSOR_SENTINEL };
+    return { present: true, value: descriptor.value };
+  };
+
+  const expected = readOwnData("expectedEventId");
+  if (!expected.present || typeof expected.value !== "string") return undefined;
   let expectedEventId: string;
   try {
-    if (typeof record.expectedEventId !== "string") return undefined;
-    expectedEventId = parseEventId(record.expectedEventId);
+    expectedEventId = parseEventId(expected.value);
   } catch {
     return undefined;
   }
+
   const optional: Record<string, string> = {};
   for (const field of ["calendarDate", "sessionId", "gateId"] as const) {
-    const value = record[field];
-    if (value !== undefined) {
-      if (typeof value !== "string" || value.length === 0 || value.trim() !== value || value.length > 256) {
-        return undefined;
-      }
-      optional[field] = value;
-    }
+    const entry = readOwnData(field);
+    if (!entry.present) continue;
+    if (entry.value === ACCESSOR_SENTINEL ||
+        typeof entry.value !== "string" ||
+        entry.value.length === 0 ||
+        entry.value.trim() !== entry.value ||
+        entry.value.length > 256) return undefined;
+    optional[field] = entry.value;
   }
   if (optional.calendarDate !== undefined && !isCalendarDate(optional.calendarDate)) return undefined;
   if (optional.calendarDate !== undefined && optional.sessionId !== undefined) return undefined;
   return Object.freeze({ expectedEventId, ...optional });
 }
+
+const ACCESSOR_SENTINEL = Symbol("accessor");
 
 function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

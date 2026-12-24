@@ -46,6 +46,8 @@ export interface EventTicketTrustMaterial {
 export interface EventTicketVerificationOptions extends EventTicketTrustMaterial {
   /** Stable identity of this verifier/operator; not read from the ticket. */
   readonly verifierId: string | VerifierId;
+  /** Optional independently provisioned holder-key resolver for bound-holder tickets. */
+  readonly holderSignerResolver?: HolderSignerResolver;
   readonly clock?: ClockProvider;
   readonly profiles?: TicketProfileRegistry;
   readonly clockSkewToleranceMs?: number;
@@ -304,6 +306,14 @@ export async function createEventTicketVerifier(
       authenticated.reason,
     );
   }
+  if (
+    options.receiptSigner.identity.keyFingerprint === authenticated.manifest.authority.publicKeyFingerprint ||
+    authenticated.roster.signers.some(
+      (signer) => signer.publicKeyFingerprint === options.receiptSigner.identity.keyFingerprint,
+    )
+  ) {
+    throw new TypeError("The redemption receipt signer must use a key independent from every authority/issuer/staff/holder signer in the authenticated roster.");
+  }
   const verificationService = new MajikTicketVerificationService({
     trustResolver: trustService,
     rosterResolver: trustService,
@@ -470,6 +480,9 @@ export async function createEventTicketLifecycle<
   const signerProvider = event.authority.createTicketSigningProvider(options.signerBindings);
   const issuerBindings = options.signerBindings.filter((binding) => binding.role === "issuer");
   if (options.receiptSigner.identity.keyFingerprint === authorityIdentity.keyFingerprint ||
+      authenticated.roster.signers.some(
+        (signer) => signer.publicKeyFingerprint === options.receiptSigner.identity.keyFingerprint,
+      ) ||
       options.signerBindings.some((binding) =>
         binding.key.fingerprint === authorityIdentity.keyFingerprint ||
         binding.key.fingerprint === options.receiptSigner.identity.keyFingerprint
@@ -552,16 +565,13 @@ export async function createEventTicketLifecycle<
 }
 
 function parseScanContext(context: EventTicketVerificationContext): Readonly<Record<string, unknown>> {
-  if (!context || typeof context !== "object") {
-    throw new TypeError("An independent event ticket scan context is required.");
+  if (!isPlainDataRecord(context)) {
+    throw new TypeError("Scan context must be a plain data object without accessors.");
   }
-  const expectedEventId = parseEventId(context.expectedEventId);
+  const expectedEventId = parseEventId(readRequiredDataProperty(context, "expectedEventId"));
   const result: Record<string, unknown> = { expectedEventId };
-  for (const [field, value] of [
-    ["calendarDate", context.calendarDate],
-    ["sessionId", context.sessionId],
-    ["gateId", context.gateId],
-  ] as const) {
+  for (const field of ["calendarDate", "sessionId", "gateId"] as const) {
+    const value = readOptionalDataProperty(context, field);
     if (value !== undefined) {
       if (typeof value !== "string" || value.length === 0 || value.trim() !== value || value.length > 256) {
         throw new TypeError("Scan context " + field + " must be a non-empty bounded string.");
@@ -569,13 +579,44 @@ function parseScanContext(context: EventTicketVerificationContext): Readonly<Rec
       result[field] = value;
     }
   }
-  if (context.calendarDate !== undefined && !isCalendarDate(context.calendarDate)) {
+  const calendarDate = result.calendarDate;
+  const sessionId = result.sessionId;
+  if (calendarDate !== undefined && !isCalendarDate(calendarDate as string)) {
     throw new TypeError("Scan context calendarDate must be a real YYYY-MM-DD calendar date.");
   }
-  if (context.calendarDate !== undefined && context.sessionId !== undefined) {
-    throw new TypeError("Supply calendarDate for date access or sessionId for session access, not both.");
+  if (calendarDate !== undefined && sessionId !== undefined) {
+    throw new TypeError("Supply calendarDate for date access or session access, not both.");
   }
   return Object.freeze(result);
+}
+
+function isPlainDataRecord(input: unknown): input is Record<string, unknown> {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) return false;
+  const prototype = Object.getPrototypeOf(input);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  return Reflect.ownKeys(input).every((key) =>
+    typeof key === "string" &&
+    ["expectedEventId", "calendarDate", "sessionId", "gateId", "holderPublicKeyFingerprint"].includes(key) &&
+    Object.getOwnPropertyDescriptor(input, key) !== undefined &&
+    "value" in Object.getOwnPropertyDescriptor(input, key)!,
+  );
+}
+
+function readRequiredDataProperty(record: Record<string, unknown>, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(record, key);
+  if (!descriptor || !("value" in descriptor)) {
+    throw new TypeError("Scan context requires an own data property named " + key + ".");
+  }
+  return descriptor.value;
+}
+
+function readOptionalDataProperty(record: Record<string, unknown>, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(record, key);
+  if (!descriptor) return undefined;
+  if (!("value" in descriptor)) {
+    throw new TypeError("Scan context properties must not use getters or setters.");
+  }
+  return descriptor.value;
 }
 
 function isCalendarDate(value: string): boolean {
