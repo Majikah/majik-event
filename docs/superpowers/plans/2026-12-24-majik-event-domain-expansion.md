@@ -512,7 +512,7 @@ Steps:
 4. Reject unknown/malformed versions without fallback or inference. Do not add V2 placeholder code.
 5. Keep event protocol serialization independent from MajikTicket protocol serialization, schemas and profile validation. Add `MajikEvent.toSnapshot()`, `serialize()` and static `restore()`; serialize only registry-only encrypted MajikKeyJSON and restore the authority locked.
 6. Revalidate lifecycle transitions by replay, schedule revision continuity, all event domain values, authority identity, trust-anchor/manifest root consistency, context references and the saved context fingerprint before returning a restored aggregate.
-7. Add the portable `EventRepository` port with EventId and authority-key-fingerprint lookups and an explicit atomic uniqueness contract. Do not add an adapter whose storage/concurrency guarantees have no concrete consumer.
+7. Add the portable `EventRepository` port with EventId and authority-key-fingerprint lookups and an explicit atomic uniqueness contract. Include a Node filesystem adapter with cross-process exclusive locking, atomic manifest commit, immutable payload files and SHA-256 integrity checks. Keep browser and database adapters consumer-specific.
 8. Record the exact verification result; local Windows verification remains pending until the developer reports the complete check.
 
 ## Task 7: Public API, package exports, examples and cross-boundary verification
@@ -1213,4 +1213,4 @@ The test fixture now retains the main event's full two-date access allowlist and
 
 The Phase 7 consolidation is one cohesive change set: exact MAJIKEVENT V1 protocol dispatch; deterministic strict JSON envelope encoding/decoding; preservation of byte strings and MajikTicket digest values; bounded parsing with duplicate-member, malformed UTF-8, accessors, unsafe-key, cycle and structural-limit rejection; key-free event snapshots; lifecycle history replay and schedule revision continuity checks; registry-only encrypted MajikKey JSON; locked restore; authority root/checkpoint/context continuity checks; and a host-owned EventRepository interface documenting atomic EventId and authority-key-fingerprint uniqueness.
 
-Concrete platform adapters are intentionally not fabricated in the core SDK. A Node filesystem/database or browser storage implementation must be designed against an actual host consumer's durability, concurrency, transaction and deployment requirements. No clock abstraction is added until behavior requires it. Public package root/facade exports and release hardening remain Task 7 / Phase 8.
+The Node filesystem adapter is included as the Phase 7 runtime reference implementation. Browser and database adapters remain consumer-specific because their durability, transaction and concurrency guarantees depend on the host environment. No clock abstraction is added until behavior requires it. Public package root/facade exports and release hardening remain Task 7 / Phase 8.

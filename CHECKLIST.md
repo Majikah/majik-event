@@ -23,10 +23,10 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 5 verification follow-up: capture and narrow optional holder/transfer/supersession policy values before constructing exact-optional draft fields; correct the access-boundary test fixture so its two-date request exceeds the one-date event allowlist.
 - [x] Task 5 test-fixture follow-up: preserve the two-date shared event/inclusion fixture for inclusion projection coverage, and isolate the one-date access-boundary case in a separate event with a matching one-date benefit scope.
 - [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after the isolated restricted-access fixture correction; TypeScript/typecheck reached Vitest, but the previous run failed during mapper-suite fixture setup and the build step did not run.
-- [x] Phase 7 implementation: strict MAJIKEVENT V1 envelope, deterministic serialization, key-free snapshots, replay-validated restore, registry-only encrypted MajikKey persistence, and EventRepository contract are implemented in consolidated PR #9.
+- [x] Phase 7 implementation: strict MAJIKEVENT V1 envelope, deterministic serialization, key-free snapshots, replay-validated restore, registry-only encrypted MajikKey persistence, EventRepository contract, and Node filesystem repository adapter are implemented in consolidated PR #9.
 - [ ] Phase 6 remaining integration gate: full issuance-coordinator and MajikTicket verification/redemption lifecycle with real providers and an application-owned atomic RedemptionStore.
 - [ ] Phase 7 verification: run `npm run check` on the consolidated PR #9 branch and resolve all reported failures.
-- [ ] Phase 8: root public API, concrete platform adapters when backed by a consumer, release hardening, security docs and packaging remain open.
+- [ ] Phase 8: root public API, browser/database adapters when backed by a consumer, release hardening, security docs and packaging remain open.
 
 ## Phase 7 — persistence and repository contract
 
@@ -37,7 +37,10 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] MajikEvent snapshots exclude live key objects, mnemonics, passphrases and raw private material.
 - [x] Restore reparses domain values, replays lifecycle history, checks schedule revision continuity, validates authority snapshot references, and reconstructs the MajikKey locked.
 - [x] EventRepository contract documents atomic uniqueness for EventId and authority-key fingerprint, detached byte arrays, and conflict handling.
-- [ ] Concrete platform storage adapters: defer until a consumer establishes database/filesystem/browser persistence and concurrency requirements.
+- [x] NodeFileEventRepository validates serialized event identity before indexing, serializes operations with an exclusive cross-process lock, commits through an atomic canonical manifest, verifies SHA-256 payload integrity, and supports same-event key rotation.
+- [x] Node repository recovery removes unreferenced payloads and interrupted manifest temporary files while holding the repository lock.
+- [ ] Browser/database storage adapters: defer until a consumer defines transaction, durability and concurrency requirements.
+- [ ] Browser/database storage adapters: defer until a consumer establishes platform-specific persistence and concurrency requirements.
 - [ ] Local `npm run check` verification for the consolidated PR #9.
 
 ## Repository foundation

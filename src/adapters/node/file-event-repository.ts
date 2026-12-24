@@ -323,7 +323,7 @@ export class NodeFileEventRepository implements EventRepository {
     }
     const rootFiles = await readdir(this.#directory);
     for (const filename of rootFiles) {
-      if (/^manifest\\.json\\.[0-9a-f-]{36}\\.tmp$/.test(filename)) {
+      if (filename.startsWith("manifest.json.") && filename.endsWith(".tmp")) {
         await rm(join(this.#directory, filename), { force: true }).catch(() => undefined);
       }
     }
