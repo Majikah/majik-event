@@ -9,7 +9,7 @@ import {
 } from "@majikah/majik-ticket";
 import { createEventSchedule } from "../../../src/core/services/event-schedule-service.js";
 import { createInitialEventLifecycle, transitionEventLifecycle } from "../../../src/core/services/event-lifecycle-service.js";
-import { parseEventAdmission, parseEventAccess } from "../../../src/core/validation/event-admission.js";
+import { parseEventAdmission, eventAccessFromSchedule, parseEventAccess } from "../../../src/core/validation/event-admission.js";
 import { parseEventVenue } from "../../../src/core/validation/event-venue.js";
 import type { EventPartySizeInput } from "../../../src/core/domain/admission/event-party-size.js";
 import type { EventTicketDraftInput, EventTicketIssueInput } from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
@@ -30,7 +30,8 @@ const schedule = createEventSchedule({
     endsAt: "2027-04-02T13:00:00.000Z",
   }],
 });
-const configuredAccess = parseEventAccess({
+const configuredAccess = eventAccessFromSchedule(schedule, "dates");
+const restrictedAccess = parseEventAccess({
   mode: "dates",
   timeZone: "Asia/Manila",
   dates: ["2027-04-01"],
@@ -90,9 +91,32 @@ const event = createTestEvent({
   benefits: [includedBenefit, paidBenefit],
 });
 
+const restrictedAdmission = parseEventAdmission({
+  attendanceMode: "in-person",
+  mode: "general-admission",
+  minPartySize: 1,
+  maxPartySize: 10,
+  access: restrictedAccess,
+});
+const restrictedIncludedBenefit = {
+  ...includedBenefit,
+  inclusion: {
+    ...includedBenefit.inclusion,
+    redemption: { mode: "per-date" as const, dates: ["2027-04-01"] },
+  },
+};
+const restrictedEvent = createTestEvent({
+  schedule,
+  venue,
+  admission: restrictedAdmission,
+  lifecycle,
+  benefits: [restrictedIncludedBenefit, paidBenefit],
+});
+
 function createIssueInput(
   party: EventPartySizeInput = { partySize: 2 },
   access: EventTicketIssueInput["access"] = configuredAccess,
+  targetEvent: typeof event = event,
 ): EventTicketIssueInput {
   return {
     ...party,
@@ -102,9 +126,9 @@ function createIssueInput(
     validity: { expiresAt: "2027-04-01T13:00:00.000Z" },
     usage: { mode: "single" },
     signingPolicy: {
-      authoritySignerId: event.authority.identity.signerId,
+      authoritySignerId: targetEvent.authority.identity.signerId,
       issuerSignerId: parseSignerId("box-office-signer"),
-      authorityKeyId: event.authority.identity.authorityKeyId,
+      authorityKeyId: targetEvent.authority.identity.authorityKeyId,
       issuerKeyId: parseAuthorityKeyId("box-office-key"),
       requiredAlgorithms: [],
       roster: { version: "1", digest: createTicketDigest("test-roster") },
@@ -142,14 +166,11 @@ describe("MajikTicket event-entry mapper", () => {
   });
 
   it("rejects ticket access broader than the event's configured allowlist", () => {
-    expect(() => toEventTicketDraftInput(event, {
-      ...createIssueInput(),
-      access: {
-        mode: "dates",
-        timeZone: "Asia/Manila",
-        dates: ["2027-04-01", "2027-04-02"],
-      },
-    })).toThrow(/subset|configured access/i);
+    const broaderAccess = eventAccessFromSchedule(schedule, "dates");
+    expect(() => toEventTicketDraftInput(
+      restrictedEvent,
+      createIssueInput({ partySize: 2 }, broaderAccess, restrictedEvent),
+    )).toThrow(/subset|configured access/i);
   });
 
   it("does not treat a paid-add-on purchase reference as proof of settlement", () => {

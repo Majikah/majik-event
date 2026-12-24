@@ -21,7 +21,8 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 5 implementation: event-entry@1 draft mapping, high-level `issueTicket()`, signed authority bootstrap/context, issuer delegation/revocation, dual-control key rotation, trust/roster/context adapters and fail-closed eligibility are implemented on the PR #8 branch.
 - [x] Task 5 verification follow-up fixes: resolve the first reported mapper type/import errors, exact-optional context provider assignment, canonicalizer object indexing, incomplete lifecycle authority test double, and missing physical venue in mapper fixtures (PR #8 commit `2c910d1`).
 - [x] Task 5 verification follow-up: capture and narrow optional holder/transfer/supersession policy values before constructing exact-optional draft fields; correct the access-boundary test fixture so its two-date request exceeds the one-date event allowlist.
-- [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after the latest PR #8 follow-up; the fixes have not yet been re-tested locally.
+- [x] Task 5 test-fixture follow-up: preserve the two-date shared event/inclusion fixture for inclusion projection coverage, and isolate the one-date access-boundary case in a separate event with a matching one-date benefit scope.
+- [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after the isolated restricted-access fixture correction; TypeScript/typecheck reached Vitest, but the previous run failed during mapper-suite fixture setup and the build step did not run.
 - [ ] Task 6+ V1 persistence/serialization, root public API, and release hardening remain open.
 
 ## Repository foundation

@@ -110,3 +110,8 @@ The first reported Windows `npm run check` run found mapper metadata/type infere
 ## Task 5 verification follow-up — exact optional fields and access boundary (2026-12-24)
 
 The next Windows `npm run check` run reported an exact-optional-property mismatch while assembling optional ticket holder, transfer and supersession policies, plus a negative test that did not actually request broader access. The mapper now reads each optional value once, narrows away `undefined`, and only then includes the property in the MajikTicket draft. The mapper test now configures the event allowlist for April 1 only while retaining both dates in the event schedule; its April 1–2 ticket request therefore exercises a genuine access expansion and must be rejected. The fix is committed to PR #8, but the complete Windows check has not yet been rerun.
+
+
+## Task 5 verification follow-up — isolated restricted-access fixture (2026-12-24)
+
+The latest Windows run reached Vitest with 193 tests passing but the mapper test suite failed during module setup: the shared event fixture had been narrowed to April 1 while its included benefit still declared per-date redemption on April 1 and April 2. The domain correctly rejects benefits that exceed the event's own allowlist. The fixture has been corrected without weakening validation: the shared event again uses both scheduled dates so the inclusion-projection test retains its two-date-to-one-date narrowing case, while the access-expansion test now uses a separate one-date event whose included benefit is also limited to April 1. Its attempted two-date ticket request is genuinely outside that event's configured access. The next local run is still required; the earlier `npm test` failure prevented the package build step from running.

@@ -1193,3 +1193,10 @@ The exact public package version must be checked when implementation starts. If 
 The latest local check reported that optional policy properties were read twice from untrusted input, so TypeScript could not prove the second read was defined under `exactOptionalPropertyTypes`. The mapper now captures each of `holderPolicy`, `transferPolicy` and `supersedes` once using the precise draft property type, and conditional spreads include only narrowed, defined values.
 
 The access-boundary regression test previously built its configured allowlist from every date in the schedule, then requested exactly those same dates. The fixture now configures only April 1 as ticketable while the schedule still contains April 1 and April 2; the two-date request is genuinely broader and must fail. The local Windows `npm run check` remains pending after this follow-up.
+
+
+### Task 5 verification retry — restricted event fixture consistency (2026-12-24)
+
+The restricted-access negative case must not narrow the shared event fixture used by unrelated mapper coverage. Doing so also narrowed the shared included benefit's event-level per-date redemption scope, causing the domain validator to reject event construction before the tests could run.
+
+The test fixture now retains the main event's full two-date access allowlist and two-date included benefit. The access-expansion test uses a dedicated event configured for April 1 only, with its included benefit also scoped to April 1; the test then requests access to both scheduled dates and expects the mapper to reject the expansion. This keeps the domain invariant intact and preserves the independent test of ticket-level inclusion narrowing. The local test/build verification remains pending.
