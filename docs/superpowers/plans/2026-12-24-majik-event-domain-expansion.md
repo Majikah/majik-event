@@ -1,3 +1,226 @@
+# MajikEvent Domain Expansion and Direct Ticketing Implementation Plan
+
+> For agentic workers: use Superpowers subagent-driven development or executing-plans to implement this plan task by task. Follow test-first development and verification-before-completion.
+
+**Goal:** Complete the MajikEvent domain model so one event aggregate supports the required event formats, typed lifecycle, extensible metadata projection, versioned V1 event protocol, and high-level and low-level MajikTicket issuance.
+
+**Architecture:** Keep one composable MajikEvent aggregate rather than category-specific subclasses. MajikEvent directly depends on MajikTicket's public root API for high-level issuance and exposes an exact typed event-entry@1 input projection for low-level callers. MajikEventManager remains a separate future orchestration layer that may compose both SDKs.
+
+**Tech Stack:** TypeScript ESM, @majikah/majik-key, @majikah/majik-ticket, Vitest, strict TypeScript. Verify the exact compatible published MajikTicket version when implementation begins; a repository manifest alone does not prove registry availability.
+
+**Spec:** docs/superpowers/specs/2026-12-23-majik-event-domain-design.md §15 and MASTERPLAN.md §§13–17.
+
+## Global Constraints
+
+- Reuse MajikTicket's public EventId, AuthorityId, IssuerId, signer, policy, event-entry@1, TicketMetadata and protocol contracts where applicable.
+- MajikEvent directly depends on @majikah/majik-ticket; MajikTicket must never import MajikEvent.
+- The event-owned MajikKey is authority-only. Issuer principal, signer ID, key ID and MajikKey account/fingerprint are separate and explicitly delegated.
+- Keep one aggregate for all categories; do not add category-specific event subclasses or event-specific ticket profiles.
+- Preserve MajikTicket's event-entry@1 schema and canonicalization. Do not copy protocol types, validators, records, transcripts or wire formats.
+- partySize is the total attendee count, including the primary attendee. additionalGuests is normalized by adding one.
+- MajikTicket V1 redemption is ticket-wide. Date/session/inclusion quota guarantees require application-owned atomic storage.
+- Event metadata and ticket outer metadata are display-only and unsigned.
+- Event lifecycle changes are explicit, validated and append-only. Never mutate state merely because a local clock crosses a boundary.
+- cancelled and completed are terminal in V1. New ticket issuance is allowed only for scheduled or ongoing events.
+- The event-domain protocol is independent from MJKTIX. Implement explicit V1 dispatch only; reject unknown versions and never guess or fallback parse.
+- Put core domain, ports, protocol, services and validation under src/core; put shared pure helpers under src/utils.
+- Expose the public facade from src/majik-event.ts and the root barrel from src/index.ts.
+- Use strict TypeScript, noImplicitAny and exactOptionalPropertyTypes. No explicit or inferred any; validate unknown before narrowing.
+- Do not implement MajikEventManager in this scope.
+
+## Review Focus
+
+- Unscheduled draft metadata is accepted without inventing a start date; conversion to TicketMetadata remains display-only.
+- partySize and additionalGuests cannot both be supplied; fractional, negative, unsafe and out-of-profile values fail.
+- Seat-assignment count is checked against party size and does not create a seat-inventory guarantee.
+- A moved, postponed or cancelled transition cannot accidentally leave an event eligible for new ticket issuance.
+- Equivalent high-level and low-level issue paths produce equivalent event-entry@1 inputs and do not merge authority and issuer roles.
+- Unknown event protocol versions fail directly without V1 fallback; MajikTicket protocol dispatch remains untouched.
+- Custom metadata cannot shadow built-in fields or carry unsupported/secret-bearing values.
+- Ticket metadata parsing cannot convert display fields into trusted admission, payment or cancellation facts.
+
+---
+
+## Target file structure
+
+This is the committed target layout for the implementation. File names are stable implementation targets; a file may be omitted only when its responsibility is genuinely unnecessary and the plan is amended before implementation. Do not create empty placeholder files or duplicate a responsibility under another directory.
+
+~~~text
+src/
+  index.ts                         # Deliberate package-root exports only.
+  majik-event.ts                   # Public re-export facade; no domain implementation.
+
+  core/
+    index.ts                       # Internal core barrel; not a package entry point.
+    domain/
+      index.ts
+      event/
+        index.ts
+        majik-event.ts             # Aggregate root and orchestration of domain services.
+        event-details.ts           # Required name and descriptive event fields.
+        event-category.ts          # Built-in/custom category values.
+        event-visibility.ts        # Public/private/unlisted visibility.
+        event-status.ts            # V1 status union.
+        event-lifecycle.ts         # Current lifecycle state and immutable history.
+        event-lifecycle-transition.ts
+        event-capabilities.ts
+        event-snapshot.ts          # Safe, key-free event snapshot model.
+      identity/
+        index.ts
+        event-identifiers.ts       # Type-only imports/re-exports; no competing ID brands.
+      authority/
+        index.ts
+        event-authority.ts         # Safe authority component; privately owns MajikKey.
+        event-authority-identity.ts
+        event-authority-state.ts
+        majik-event-key-source.ts  # generate | mnemonic | instance | dangerous-json.
+        event-authority-bootstrap.ts
+        event-issuer-delegation.ts
+        event-authority-key-rotation.ts
+      schedule/
+        index.ts
+        event-schedule.ts
+        event-date.ts
+        event-session.ts
+        schedule-revision.ts
+        schedule-amendment.ts
+      venue/
+        index.ts
+        event-venue.ts             # Physical | online | hybrid discriminated union.
+        physical-venue.ts
+        online-venue.ts
+        hybrid-venue.ts
+      seating/
+        index.ts
+        event-seating-plan.ts
+        event-seat.ts
+        seat-assignment.ts
+      admission/
+        index.ts
+        event-admission.ts
+        event-attendance-mode.ts
+        event-party-size.ts
+        event-access.ts
+      benefits/
+        index.ts
+        event-benefit.ts           # Event benefit to MajikTicket inclusion projection.
+      content/
+        index.ts
+        event-content.ts
+        event-organizer.ts
+        event-host.ts
+        event-sponsor.ts
+        event-tag.ts
+        event-image.ts               # Type alias to MajikTicket's public EventImage shape.
+        event-social-link.ts
+      metadata/
+        index.ts
+        event-metadata.ts
+        event-metadata-parser.ts
+        event-metadata-conversions.ts
+      ticketing/
+        index.ts
+        event-ticket-issue-input.ts
+        event-ticket-metadata.ts
+    protocol/
+      index.ts
+      types.ts                     # Descriptor, handler, registry and dispatcher contracts.
+      errors.ts
+      registry.ts
+      dispatcher.ts
+      v1/
+        index.ts
+        handler.ts
+        snapshot.ts
+        serialization.ts
+    services/
+      index.ts
+      event-lifecycle-service.ts
+      event-schedule-service.ts
+      event-admission-service.ts
+      event-authority-service.ts
+      event-context-service.ts
+    validation/
+      index.ts
+      event-details.ts
+      event-lifecycle.ts
+      event-schedule.ts
+      event-venue.ts
+      event-seating.ts
+      event-admission.ts
+      event-benefits.ts
+      event-metadata.ts
+      event-authority.ts
+
+  adapters/
+    majik-ticket/
+      index.ts
+      event-ticket-mapper.ts       # MajikEvent -> event-entry@1 projection.
+      event-ticket-issuer.ts       # Validated delegation to MajikTicket.issueEvent().
+      event-ticket-authority.ts    # MajikKey-backed public authority adapters.
+      event-ticket-trust.ts        # Trust/roster composition using public contracts.
+      event-ticket-context.ts      # Authenticated event context composition.
+      event-ticket-eligibility.ts  # Event eligibility adapter.
+      event-ticket-roster.ts       # Authenticated signer-roster adapter.
+
+  utils/
+    index.ts
+    json.ts                        # Safe plain-object and JSON-value helpers.
+    objects.ts                     # Shared object/prototype/accessor helpers.
+    timestamps.ts                  # Pure timestamp and time-zone helpers.
+
+test/
+  public-api/
+    root-exports.test.ts
+    majik-event-orchestrator.test.ts
+    metadata-conversions.test.ts
+    factory-aliases.test.ts
+    ticket-input-compatibility.test.ts
+  domain/
+    event-details.test.ts
+    event-lifecycle.test.ts
+    event-schedule.test.ts
+    event-venue.test.ts
+    event-seating.test.ts
+    event-admission.test.ts
+    event-benefits.test.ts
+    event-content.test.ts
+    event-metadata.test.ts
+    event-metadata-types.test.ts
+    event-authority.test.ts
+    event-key-source.test.ts
+  adapters/
+    majik-ticket/
+      event-ticket-mapper.test.ts
+      event-ticket-issuer.test.ts
+      issuance-parity.test.ts
+      authority-adapter.test.ts
+      trust-adapter.test.ts
+  protocol/
+    dispatcher.test.ts
+    version-dispatch.test.ts
+    v1/
+      serialization.test.ts
+  integration/
+    event-use-case-matrix.test.ts
+    authority-ticket-lifecycle.test.ts
+~~~
+
+### Folder ownership rules
+
+- `src/index.ts` is the only package-root barrel. It explicitly re-exports the approved public facade, factories and public types; it does not use wildcard exports from internal implementation folders.
+- `src/core/domain/event/majik-event.ts` owns the aggregate-root implementation. `src/majik-event.ts` only re-exports the stable public facade, factories and public types; it contains no domain logic.
+- `src/core/domain/**` contains event-owned concepts and their value types. It must not import Node APIs, storage SDKs, network clients or MajikTicket internal paths.
+- `src/core/identity/event-identifiers.ts` imports/re-exports the canonical MajikTicket identity types. It must not create replacement brands for EventId, AuthorityId, AuthorityKeyId, SignerId or IssuerId.
+- `src/core/domain/authority/**` owns the safe EventAuthority boundary. The MajikKey instance is private to EventAuthority and never appears in a public snapshot.
+- Cross-event key-fingerprint uniqueness is an application/repository responsibility. Do not create an unused port or claim that one in-memory MajikEvent instance can enforce uniqueness across independently persisted events.
+- `src/core/protocol/**` owns only the MajikEvent snapshot format and strict version dispatch. It must not reuse MJKTIX serialization or fall back to V1 for an unknown version.
+- `src/core/services/**` coordinates domain behavior; `src/core/validation/**` owns runtime validation from `unknown`.
+- `src/adapters/majik-ticket/**` is the only location that translates event-domain objects into MajikTicket contracts. Import only MajikTicket's public package root.
+- `src/utils/**` is the single home for shared pure helpers. Do not add `src/core/utils` or protocol-specific copies of these helpers.
+- Public API tests import from the package root, never from internal paths. Internal unit tests may import a subsystem barrel or its implementation file.
+- Node-only persistence or redemption implementations, if ever required, belong in a future explicit `./node` subpath. They are not part of this portable-core plan.
+
 ## Task 1: Package and protocol foundation
 
 **Files**
@@ -8,6 +231,7 @@
 - Create: src/core/protocol/registry.ts
 - Create: src/core/protocol/dispatcher.ts
 - Create: src/core/protocol/index.ts
+- Create: src/utils/index.ts
 - Test: test/protocol/dispatcher.test.ts
 
 **Interfaces**
@@ -154,24 +378,6 @@ Steps:
 
 Tests must include combinations, not only isolated rows; for example a multi-day concert with reserved seats for one session and a giveaway inclusion.
 
-## Required scenario matrix
-
-| Scenario | Required coverage |
-| --- | --- |
-| Seat-based event | Reserved seat, section/row references, party size and assignment-count validation |
-| Concert | Venue, stage/section, reserved or general admission, schedule/session |
-| Online event | Online attendance and post-verification join-secret resolution boundary |
-| Multi-day event | Several event dates and/or stable sessions; date/session access projection |
-| Freebies/giveaway | Optional benefit, giveaway source, quantity and redemption scope mapping |
-| Plus-one/two/more | Total-party and additional-guest inputs normalize correctly |
-| Theater | Performance sessions, optional section and seat assignments |
-| Movie house | Each screening/showtime has a stable session identifier |
-| Club | Event nights, admission class and gate references |
-| Seminar | Tracks, dates and selectable sessions |
-| Contest | Event/participant admission; contest operations remain outside this aggregate |
-
-Tests must include combinations, not only isolated rows; for example a multi-day concert with reserved seats for one session and a giveaway inclusion.
-
 ## Task 4: Generic EventMetadata, creation factory and pure TicketMetadata conversions
 
 **Files**
@@ -201,482 +407,6 @@ Steps:
 4. Implement safe parsing from unknown: validate plain objects, field formats, nested values, supported byte/money values where accepted, prototypes/accessors/cycles, secret-bearing property names and reserved-key collisions. Use an explicit extension parser when custom application fields need stronger validation.
 5. Implement detached pure conversions. Preserve valid custom display fields without converting them into signed claims.
 6. Wire the pure conversion/parser functions into `MajikEvent` and implement the typed create input/result and factory aliases. Ensure create, createMajikEvent and createEvent use one factory implementation; run runtime and type-level tests; commit.
-
-# MajikEvent Domain Expansion and Direct Ticketing Implementation Plan
-
-> For agentic workers: use Superpowers subagent-driven development or executing-plans to implement this plan task by task. Follow test-first development and verification-before-completion.
-
-**Goal:** Complete the MajikEvent domain model so one event aggregate supports the required event formats, typed lifecycle, extensible metadata projection, versioned V1 event protocol, and high-level and low-level MajikTicket issuance.
-
-**Architecture:** Keep one composable MajikEvent aggregate rather than category-specific subclasses. MajikEvent directly depends on MajikTicket's public root API for high-level issuance and exposes an exact typed event-entry@1 input projection for low-level callers. MajikEventManager remains a separate future orchestration layer that may compose both SDKs.
-
-**Tech Stack:** TypeScript ESM, @majikah/majik-key, @majikah/majik-ticket, Vitest, strict TypeScript. Verify the exact compatible published MajikTicket version when implementation begins; a repository manifest alone does not prove registry availability.
-
-**Spec:** docs/superpowers/specs/2026-12-23-majik-event-domain-design.md §15 and MASTERPLAN.md §§13–17.
-
-## Global Constraints
-
-- Reuse MajikTicket's public EventId, AuthorityId, IssuerId, signer, policy, event-entry@1, TicketMetadata and protocol contracts where applicable.
-- MajikEvent directly depends on @majikah/majik-ticket; MajikTicket must never import MajikEvent.
-- The event-owned MajikKey is authority-only. Issuer principal, signer ID, key ID and MajikKey account/fingerprint are separate and explicitly delegated.
-- Keep one aggregate for all categories; do not add category-specific event subclasses or event-specific ticket profiles.
-- Preserve MajikTicket's event-entry@1 schema and canonicalization. Do not copy protocol types, validators, records, transcripts or wire formats.
-- partySize is the total attendee count, including the primary attendee. additionalGuests is normalized by adding one.
-- MajikTicket V1 redemption is ticket-wide. Date/session/inclusion quota guarantees require application-owned atomic storage.
-- Event metadata and ticket outer metadata are display-only and unsigned.
-- Event lifecycle changes are explicit, validated and append-only. Never mutate state merely because a local clock crosses a boundary.
-- cancelled and completed are terminal in V1. New ticket issuance is allowed only for scheduled or ongoing events.
-- The event-domain protocol is independent from MJKTIX. Implement explicit V1 dispatch only; reject unknown versions and never guess or fallback parse.
-- Put core domain, ports, protocol, services and validation under src/core; put shared pure helpers under src/utils.
-- Expose the public facade from src/majik-event.ts and the root barrel from src/index.ts.
-- Use strict TypeScript, noImplicitAny and exactOptionalPropertyTypes. No explicit or inferred any; validate unknown before narrowing.
-- Do not implement MajikEventManager in this scope.
-
-## Review Focus
-
-- Unscheduled draft metadata is accepted without inventing a start date; conversion to TicketMetadata remains display-only.
-- partySize and additionalGuests cannot both be supplied; fractional, negative, unsafe and out-of-profile values fail.
-- Seat-assignment count is checked against party size and does not create a seat-inventory guarantee.
-- A moved, postponed or cancelled transition cannot accidentally leave an event eligible for new ticket issuance.
-- Equivalent high-level and low-level issue paths produce equivalent event-entry@1 inputs and do not merge authority and issuer roles.
-- Unknown event protocol versions fail directly without V1 fallback; MajikTicket protocol dispatch remains untouched.
-- Custom metadata cannot shadow built-in fields or carry unsupported/secret-bearing values.
-- Ticket metadata parsing cannot convert display fields into trusted admission, payment or cancellation facts.
-
----
-
-## Target file structure
-
-This is the committed target layout for the implementation. File names are stable implementation targets; a file may be omitted only when its responsibility is genuinely unnecessary and the plan is amended before implementation. Do not create empty placeholder files or duplicate a responsibility under another directory.
-
-~~~text
-src/
-  index.ts                         # Deliberate package-root exports only.
-  majik-event.ts                   # Public re-export facade; no domain implementation.
-
-  core/
-    index.ts                       # Internal core barrel; not a package entry point.
-    domain/
-      index.ts
-      event/
-        index.ts
-        majik-event.ts             # Aggregate root and orchestration of domain services.
-        event-details.ts           # Required name and descriptive event fields.
-        event-category.ts          # Built-in/custom category values.
-        event-visibility.ts        # Public/private/unlisted visibility.
-        event-status.ts            # V1 status union.
-        event-lifecycle.ts         # Current lifecycle state and immutable history.
-        event-lifecycle-transition.ts
-        event-capabilities.ts
-        event-snapshot.ts          # Safe, key-free event snapshot model.
-      identity/
-        index.ts
-        event-identifiers.ts       # Type-only imports/re-exports; no competing ID brands.
-      authority/
-        index.ts
-        event-authority.ts         # Safe authority component; privately owns MajikKey.
-        event-authority-identity.ts
-        event-authority-state.ts
-        majik-event-key-source.ts  # generate | mnemonic | instance | dangerous-json.
-        event-authority-bootstrap.ts
-        event-issuer-delegation.ts
-        event-authority-key-rotation.ts
-      schedule/
-        index.ts
-        event-schedule.ts
-        event-date.ts
-        event-session.ts
-        schedule-revision.ts
-        schedule-amendment.ts
-      venue/
-        index.ts
-        event-venue.ts             # Physical | online | hybrid discriminated union.
-        physical-venue.ts
-        online-venue.ts
-        hybrid-venue.ts
-      seating/
-        index.ts
-        event-seating-plan.ts
-        event-seat.ts
-        seat-assignment.ts
-      admission/
-        index.ts
-        event-admission.ts
-        event-attendance-mode.ts
-        event-party-size.ts
-        event-access.ts
-      benefits/
-        index.ts
-        event-benefit.ts           # Event benefit to MajikTicket inclusion projection.
-      content/
-        index.ts
-        event-content.ts
-        event-organizer.ts
-        event-host.ts
-        event-sponsor.ts
-        event-tag.ts
-        event-image.ts               # Type alias to MajikTicket's public EventImage shape.
-        event-social-link.ts
-      metadata/
-        index.ts
-        event-metadata.ts
-        event-metadata-parser.ts
-        event-metadata-conversions.ts
-      ticketing/
-        index.ts
-        event-ticket-issue-input.ts
-        event-ticket-metadata.ts
-    protocol/
-      index.ts
-      types.ts                     # Descriptor, handler, registry and dispatcher contracts.
-      errors.ts
-      registry.ts
-      dispatcher.ts
-      v1/
-        index.ts
-        handler.ts
-        snapshot.ts
-        serialization.ts
-    services/
-      index.ts
-      event-lifecycle-service.ts
-      event-schedule-service.ts
-      event-admission-service.ts
-      event-authority-service.ts
-      event-context-service.ts
-    validation/
-      index.ts
-      event-details.ts
-      event-lifecycle.ts
-      event-schedule.ts
-      event-venue.ts
-      event-seating.ts
-      event-admission.ts
-      event-benefits.ts
-      event-metadata.ts
-      event-authority.ts
-
-  adapters/
-    majik-ticket/
-      index.ts
-      event-ticket-mapper.ts       # MajikEvent -> event-entry@1 projection.
-      event-ticket-issuer.ts       # Validated delegation to MajikTicket.issueEvent().
-      event-ticket-authority.ts    # MajikKey-backed public authority adapters.
-      event-ticket-trust.ts        # Trust/roster composition using public contracts.
-      event-ticket-context.ts      # Authenticated event context composition.
-      event-ticket-eligibility.ts  # Event eligibility adapter.
-      event-ticket-roster.ts       # Authenticated signer-roster adapter.
-
-  utils/
-    index.ts
-    json.ts                        # Safe plain-object and JSON-value helpers.
-    objects.ts                     # Shared object/prototype/accessor helpers.
-    timestamps.ts                  # Pure timestamp and time-zone helpers.
-
-test/
-  public-api/
-    root-exports.test.ts
-    majik-event-orchestrator.test.ts
-    metadata-conversions.test.ts
-    factory-aliases.test.ts
-    ticket-input-compatibility.test.ts
-  domain/
-    event-details.test.ts
-    event-lifecycle.test.ts
-    event-schedule.test.ts
-    event-venue.test.ts
-    event-seating.test.ts
-    event-admission.test.ts
-    event-benefits.test.ts
-    event-content.test.ts
-    event-metadata.test.ts
-    event-metadata-types.test.ts
-    event-authority.test.ts
-    event-key-source.test.ts
-  adapters/
-    majik-ticket/
-      event-ticket-mapper.test.ts
-      event-ticket-issuer.test.ts
-      issuance-parity.test.ts
-      authority-adapter.test.ts
-      trust-adapter.test.ts
-  protocol/
-    dispatcher.test.ts
-    version-dispatch.test.ts
-    v1/
-      serialization.test.ts
-  integration/
-    event-use-case-matrix.test.ts
-    authority-ticket-lifecycle.test.ts
-~~~
-
-### Folder ownership rules
-
-- `src/index.ts` is the only package-root barrel. It explicitly re-exports the approved public facade, factories and public types; it does not use wildcard exports from internal implementation folders.
-- `src/core/domain/event/majik-event.ts` owns the aggregate-root implementation. `src/majik-event.ts` only re-exports the stable public facade, factories and public types; it contains no domain logic.
-- `src/core/domain/**` contains event-owned concepts and their value types. It must not import Node APIs, storage SDKs, network clients or MajikTicket internal paths.
-- `src/core/identity/event-identifiers.ts` imports/re-exports the canonical MajikTicket identity types. It must not create replacement brands for EventId, AuthorityId, AuthorityKeyId, SignerId or IssuerId.
-- `src/core/domain/authority/**` owns the safe EventAuthority boundary. The MajikKey instance is private to EventAuthority and never appears in a public snapshot.
-- Cross-event key-fingerprint uniqueness is an application/repository responsibility. Do not create an unused port or claim that one in-memory MajikEvent instance can enforce uniqueness across independently persisted events.
-- `src/core/protocol/**` owns only the MajikEvent snapshot format and strict version dispatch. It must not reuse MJKTIX serialization or fall back to V1 for an unknown version.
-- `src/core/services/**` coordinates domain behavior; `src/core/validation/**` owns runtime validation from `unknown`.
-- `src/adapters/majik-ticket/**` is the only location that translates event-domain objects into MajikTicket contracts. Import only MajikTicket's public package root.
-- `src/utils/**` is the single home for shared pure helpers. Do not add `src/core/utils` or protocol-specific copies of these helpers.
-- Public API tests import from the package root, never from internal paths. Internal unit tests may import a subsystem barrel or its implementation file.
-- Node-only persistence or redemption implementations, if ever required, belong in a future explicit `./node` subpath. They are not part of this portable-core plan.
-
-## Task 4: Generic EventMetadata, creation factory and pure TicketMetadata conversions
-
-**Files**
-- Create: src/core/domain/metadata/index.ts
-- Create: src/core/domain/metadata/event-metadata.ts
-- Create: src/core/domain/metadata/event-metadata-parser.ts
-- Create: src/core/domain/metadata/event-metadata-conversions.ts
-- Create: src/core/validation/event-metadata.ts
-- Modify: src/core/domain/event/majik-event.ts
-- Test: test/domain/event-metadata.test.ts
-- Test: test/domain/event-metadata-types.test.ts
-- Modify: test/public-api/majik-event-orchestrator.test.ts
-- Create: test/public-api/factory-aliases.test.ts
-- Create: test/public-api/metadata-conversions.test.ts
-
-**Interfaces**
-- EventMetadataRequiredFields has required name.
-- EventMetadataOptionalFields includes optional category, startsAt, endsAt, timeZone, color, price, venue, image, displayReference, websiteUrl, description and public organizer display fields.
-- EventMetadataExtension is a readonly custom-field record whose values conform to MajikTicket's exported TicketMetadataValue.
-- EventMetadata<TCustom> is readonly composition of required fields, optional fields and caller-typed custom fields. Custom keys cannot shadow reserved built-in keys.
-- Export eventMetadataToTicketMetadata(metadata), parseEventMetadata(input: unknown, extensionParser?), and eventMetadataFromTicketMetadata(metadata, extensionParser?). This task adds the static `MajikEvent.create()`, `MajikEvent.parseMetadata()`, `MajikEvent.fromTicketMetadata()`, instance `toTicketMetadata()`, `createMajikEvent()` and `createEvent` factory aliases once the aggregate root and domain inputs exist.
-
-Steps:
-1. Write failing tests for required name, unscheduled draft metadata without startsAt, optional fields, custom field round-tripping, reserved-key collision and TicketMetadata compatibility.
-2. Run the tests and observe failure.
-3. Implement explicit required/optional interfaces and the generic extension type. Use the public TicketMetadataValue and TicketMetadata types from MajikTicket; do not use MajikTicket's EventMetadata alias.
-4. Implement safe parsing from unknown: validate plain objects, field formats, nested values, supported byte/money values where accepted, prototypes/accessors/cycles, secret-bearing property names and reserved-key collisions. Use an explicit extension parser when custom application fields need stronger validation.
-5. Implement detached pure conversions. Preserve valid custom display fields without converting them into signed claims.
-6. Wire the pure conversion/parser functions into `MajikEvent` and implement the typed create input/result and factory aliases. Ensure create, createMajikEvent and createEvent use one factory implementation; run runtime and type-level tests; commit.
-
-# MajikEvent Domain Expansion and Direct Ticketing Implementation Plan
-
-> For agentic workers: use Superpowers subagent-driven development or executing-plans to implement this plan task by task. Follow test-first development and verification-before-completion.
-
-**Goal:** Complete the MajikEvent domain model so one event aggregate supports the required event formats, typed lifecycle, extensible metadata projection, versioned V1 event protocol, and high-level and low-level MajikTicket issuance.
-
-**Architecture:** Keep one composable MajikEvent aggregate rather than category-specific subclasses. MajikEvent directly depends on MajikTicket's public root API for high-level issuance and exposes an exact typed event-entry@1 input projection for low-level callers. MajikEventManager remains a separate future orchestration layer that may compose both SDKs.
-
-**Tech Stack:** TypeScript ESM, @majikah/majik-key, @majikah/majik-ticket, Vitest, strict TypeScript. Verify the exact compatible published MajikTicket version when implementation begins; a repository manifest alone does not prove registry availability.
-
-**Spec:** docs/superpowers/specs/2026-12-23-majik-event-domain-design.md §15 and MASTERPLAN.md §§13–17.
-
-## Global Constraints
-
-- Reuse MajikTicket's public EventId, AuthorityId, IssuerId, signer, policy, event-entry@1, TicketMetadata and protocol contracts where applicable.
-- MajikEvent directly depends on @majikah/majik-ticket; MajikTicket must never import MajikEvent.
-- The event-owned MajikKey is authority-only. Issuer principal, signer ID, key ID and MajikKey account/fingerprint are separate and explicitly delegated.
-- Keep one aggregate for all categories; do not add category-specific event subclasses or event-specific ticket profiles.
-- Preserve MajikTicket's event-entry@1 schema and canonicalization. Do not copy protocol types, validators, records, transcripts or wire formats.
-- partySize is the total attendee count, including the primary attendee. additionalGuests is normalized by adding one.
-- MajikTicket V1 redemption is ticket-wide. Date/session/inclusion quota guarantees require application-owned atomic storage.
-- Event metadata and ticket outer metadata are display-only and unsigned.
-- Event lifecycle changes are explicit, validated and append-only. Never mutate state merely because a local clock crosses a boundary.
-- cancelled and completed are terminal in V1. New ticket issuance is allowed only for scheduled or ongoing events.
-- The event-domain protocol is independent from MJKTIX. Implement explicit V1 dispatch only; reject unknown versions and never guess or fallback parse.
-- Put core domain, ports, protocol, services and validation under src/core; put shared pure helpers under src/utils.
-- Expose the public facade from src/majik-event.ts and the root barrel from src/index.ts.
-- Use strict TypeScript, noImplicitAny and exactOptionalPropertyTypes. No explicit or inferred any; validate unknown before narrowing.
-- Do not implement MajikEventManager in this scope.
-
-## Review Focus
-
-- Unscheduled draft metadata is accepted without inventing a start date; conversion to TicketMetadata remains display-only.
-- partySize and additionalGuests cannot both be supplied; fractional, negative, unsafe and out-of-profile values fail.
-- Seat-assignment count is checked against party size and does not create a seat-inventory guarantee.
-- A moved, postponed or cancelled transition cannot accidentally leave an event eligible for new ticket issuance.
-- Equivalent high-level and low-level issue paths produce equivalent event-entry@1 inputs and do not merge authority and issuer roles.
-- Unknown event protocol versions fail directly without V1 fallback; MajikTicket protocol dispatch remains untouched.
-- Custom metadata cannot shadow built-in fields or carry unsupported/secret-bearing values.
-- Ticket metadata parsing cannot convert display fields into trusted admission, payment or cancellation facts.
-
----
-
-## Target file structure
-
-This is the committed target layout for the implementation. File names are stable implementation targets; a file may be omitted only when its responsibility is genuinely unnecessary and the plan is amended before implementation. Do not create empty placeholder files or duplicate a responsibility under another directory.
-
-~~~text
-src/
-  index.ts                         # Deliberate package-root exports only.
-  majik-event.ts                   # Public re-export facade; no domain implementation.
-
-  core/
-    index.ts                       # Internal core barrel; not a package entry point.
-    domain/
-      index.ts
-      event/
-        index.ts
-        majik-event.ts             # Aggregate root and orchestration of domain services.
-        event-details.ts           # Required name and descriptive event fields.
-        event-category.ts          # Built-in/custom category values.
-        event-visibility.ts        # Public/private/unlisted visibility.
-        event-status.ts            # V1 status union.
-        event-lifecycle.ts         # Current lifecycle state and immutable history.
-        event-lifecycle-transition.ts
-        event-capabilities.ts
-        event-snapshot.ts          # Safe, key-free event snapshot model.
-      identity/
-        index.ts
-        event-identifiers.ts       # Type-only imports/re-exports; no competing ID brands.
-      authority/
-        index.ts
-        event-authority.ts         # Safe authority component; privately owns MajikKey.
-        event-authority-identity.ts
-        event-authority-state.ts
-        majik-event-key-source.ts  # generate | mnemonic | instance | dangerous-json.
-        event-authority-bootstrap.ts
-        event-issuer-delegation.ts
-        event-authority-key-rotation.ts
-      schedule/
-        index.ts
-        event-schedule.ts
-        event-date.ts
-        event-session.ts
-        schedule-revision.ts
-        schedule-amendment.ts
-      venue/
-        index.ts
-        event-venue.ts             # Physical | online | hybrid discriminated union.
-        physical-venue.ts
-        online-venue.ts
-        hybrid-venue.ts
-      seating/
-        index.ts
-        event-seating-plan.ts
-        event-seat.ts
-        seat-assignment.ts
-      admission/
-        index.ts
-        event-admission.ts
-        event-attendance-mode.ts
-        event-party-size.ts
-        event-access.ts
-      benefits/
-        index.ts
-        event-benefit.ts           # Event benefit to MajikTicket inclusion projection.
-      content/
-        index.ts
-        event-content.ts
-        event-organizer.ts
-        event-host.ts
-        event-sponsor.ts
-        event-tag.ts
-        event-image.ts               # Type alias to MajikTicket's public EventImage shape.
-        event-social-link.ts
-      metadata/
-        index.ts
-        event-metadata.ts
-        event-metadata-parser.ts
-        event-metadata-conversions.ts
-      ticketing/
-        index.ts
-        event-ticket-issue-input.ts
-        event-ticket-metadata.ts
-    protocol/
-      index.ts
-      types.ts                     # Descriptor, handler, registry and dispatcher contracts.
-      errors.ts
-      registry.ts
-      dispatcher.ts
-      v1/
-        index.ts
-        handler.ts
-        snapshot.ts
-        serialization.ts
-    services/
-      index.ts
-      event-lifecycle-service.ts
-      event-schedule-service.ts
-      event-admission-service.ts
-      event-authority-service.ts
-      event-context-service.ts
-    validation/
-      index.ts
-      event-details.ts
-      event-lifecycle.ts
-      event-schedule.ts
-      event-venue.ts
-      event-seating.ts
-      event-admission.ts
-      event-benefits.ts
-      event-metadata.ts
-      event-authority.ts
-
-  adapters/
-    majik-ticket/
-      index.ts
-      event-ticket-mapper.ts       # MajikEvent -> event-entry@1 projection.
-      event-ticket-issuer.ts       # Validated delegation to MajikTicket.issueEvent().
-      event-ticket-authority.ts    # MajikKey-backed public authority adapters.
-      event-ticket-trust.ts        # Trust/roster composition using public contracts.
-      event-ticket-context.ts      # Authenticated event context composition.
-      event-ticket-eligibility.ts  # Event eligibility adapter.
-      event-ticket-roster.ts       # Authenticated signer-roster adapter.
-
-  utils/
-    index.ts
-    json.ts                        # Safe plain-object and JSON-value helpers.
-    objects.ts                     # Shared object/prototype/accessor helpers.
-    timestamps.ts                  # Pure timestamp and time-zone helpers.
-
-test/
-  public-api/
-    root-exports.test.ts
-    majik-event-orchestrator.test.ts
-    metadata-conversions.test.ts
-    factory-aliases.test.ts
-    ticket-input-compatibility.test.ts
-  domain/
-    event-details.test.ts
-    event-lifecycle.test.ts
-    event-schedule.test.ts
-    event-venue.test.ts
-    event-seating.test.ts
-    event-admission.test.ts
-    event-benefits.test.ts
-    event-content.test.ts
-    event-metadata.test.ts
-    event-metadata-types.test.ts
-    event-authority.test.ts
-    event-key-source.test.ts
-  adapters/
-    majik-ticket/
-      event-ticket-mapper.test.ts
-      event-ticket-issuer.test.ts
-      issuance-parity.test.ts
-      authority-adapter.test.ts
-      trust-adapter.test.ts
-  protocol/
-    dispatcher.test.ts
-    version-dispatch.test.ts
-    v1/
-      serialization.test.ts
-  integration/
-    event-use-case-matrix.test.ts
-    authority-ticket-lifecycle.test.ts
-~~~
-
-### Folder ownership rules
-
-- `src/index.ts` is the only package-root barrel. It explicitly re-exports the approved public facade, factories and public types; it does not use wildcard exports from internal implementation folders.
-- `src/core/domain/event/majik-event.ts` owns the aggregate-root implementation. `src/majik-event.ts` only re-exports the stable public facade, factories and public types; it contains no domain logic.
-- `src/core/domain/**` contains event-owned concepts and their value types. It must not import Node APIs, storage SDKs, network clients or MajikTicket internal paths.
-- `src/core/identity/event-identifiers.ts` imports/re-exports the canonical MajikTicket identity types. It must not create replacement brands for EventId, AuthorityId, AuthorityKeyId, SignerId or IssuerId.
-- `src/core/domain/authority/**` owns the safe EventAuthority boundary. The MajikKey instance is private to EventAuthority and never appears in a public snapshot.
-- Cross-event key-fingerprint uniqueness is an application/repository responsibility. Do not create an unused port or claim that one in-memory MajikEvent instance can enforce uniqueness across independently persisted events.
-- `src/core/protocol/**` owns only the MajikEvent snapshot format and strict version dispatch. It must not reuse MJKTIX serialization or fall back to V1 for an unknown version.
-- `src/core/services/**` coordinates domain behavior; `src/core/validation/**` owns runtime validation from `unknown`.
-- `src/adapters/majik-ticket/**` is the only location that translates event-domain objects into MajikTicket contracts. Import only MajikTicket's public package root.
-- `src/utils/**` is the single home for shared pure helpers. Do not add `src/core/utils` or protocol-specific copies of these helpers.
-- Public API tests import from the package root, never from internal paths. Internal unit tests may import a subsystem barrel or its implementation file.
-- Node-only persistence or redemption implementations, if ever required, belong in a future explicit `./node` subpath. They are not part of this portable-core plan.
 
 ## Task 5: MajikTicket mapper and both high-level/low-level issuance surfaces
 
