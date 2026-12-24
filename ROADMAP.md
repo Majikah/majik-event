@@ -1,16 +1,16 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** PRs #4–#6 are merged. Task 3's composable event-domain foundation is complete. Task 4 (EventMetadata, safe metadata conversions and the MajikKey-backed creation factory) is under PR #7 (`feat/event-metadata-factory`); local verification is pending.
+**Current status (2026-12-24):** PRs #4–#7 are merged. Tasks 1–4 are implemented; Task 4's local verification result has not been reported. Task 5 (MajikTicket event-entry@1 mapping/issuance and EventAuthority bootstrap, delegation, revocation, context publication and key rotation) is implemented on `feat/event-ticket-issuance` for PR #8; Windows verification is pending.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
 | 0 | Repository initialization, domain design, masterplan, checklist, roadmap | Completed |
 | 1 | TypeScript package foundation and shared identity contracts | Completed (PR #4) |
-| 2 | MajikEvent aggregate, lifecycle and metadata/factory | In progress (Task 4, PR #7) |
-| 3 | EventAuthority composed with a dedicated MajikKey | Foundation completed (PR #5); factory in Task 4 |
+| 2 | MajikEvent aggregate, lifecycle and metadata/factory | Implemented through Task 4 (PR #7); Task 5 ticket surfaces build on it |
+| 3 | EventAuthority composed with a dedicated MajikKey | Key ownership (PR #5), factory (PR #7), signed authority lifecycle (Task 5, PR #8 in progress) |
 | 4 | Schedule, sessions, venue, and event content | Completed (PR #6) |
-| 5 | Signed authority context, schedule amendments, and key transitions | Planned |
-| 6 | MajikTicket authority and event-entry@1 integration | Planned |
+| 5 | Signed authority context, schedule amendments, and key transitions | In progress (Task 5, PR #8) |
+| 6 | MajikTicket authority and event-entry@1 integration | In progress (Task 5, PR #8) |
 | 7 | Safe serialization, persistence ports, and runtime adapters | Planned |
 | 8 | Security hardening, compatibility tests, documentation, and release | Planned |
 
@@ -76,7 +76,7 @@ The event-entry@1 date/session allowlist and inclusion redemption schedule do no
 - **Phase 7 — Persistence and runtime adapters:** implement an independent event-domain protocol registry/dispatcher with strict V1 selection; shared pure helpers live under src/utils.
 - **Phase 8 — Release:** expose src/majik-event.ts and src/index.ts public entry points, factories and quick aliases; verify strict type-level compatibility and package exports.
 
-Progress record (2026-12-24): PRs #4–#6 are merged. Task 3 domain models, validators, aggregate operations, and scenario coverage are complete in PR #6. Task 4 metadata/factory implementation is under PR #7 (`feat/event-metadata-factory`); local verification remains pending. Task 5 ticket issuance, Task 6 serialization, Task 7 public exports/integration, and Task 8 release hardening remain open. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md.
+Progress record (2026-12-24): PRs #4–#7 are merged. Task 3 domain models and scenario coverage are complete in PR #6; Task 4 metadata/factory is implemented in PR #7, with local verification still unreported. Task 5 is implemented on `feat/event-ticket-issuance` for PR #8; local Windows verification is pending. Task 6 serialization, Task 7 root public exports/integration, and Task 8 release hardening remain open. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md.
 
 
 ## Task 4 compatibility note (2026-12-24)
@@ -87,3 +87,16 @@ MajikEvent draft metadata requires only a name and may omit `startsAt`. MajikTic
 ## Task 4 verification follow-up (2026-12-24)
 
 The first local `npm run check` run exposed three type mismatches and a Vitest runtime class-identity failure. PR #7 now constrains lifecycle result generics to `EventMetadataExtension`, preserves the aggregate's generic explicitly in the TicketMetadata conversion call, and returns the immutable MajikMoney value without wrapping it in TypeScript's `Readonly<T>` freeze overload. The first test-runner fix (key deduplication alone) was insufficient: Vitest externalized the published `@majikah/majik-ticket` package while transforming the direct MajikKey import, so the factory and Ticket adapter could evaluate separate runtime constructors. The configuration now inlines Ticket itself together with `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-contact`, while retaining MajikKey deduplication. This follows the dependency-inlining pattern used by MajikTicket's own test suite and keeps the adapter's strict `instanceof MajikKey` guard on the same runtime class as the factory. Rerun `npm run check`; verification remains pending until the local result is reported.
+
+
+## Task 5 — MajikTicket V1 integration (2026-12-24)
+
+The Task 5 branch implements MajikTicket 1.0.0 integration through its public package-root contracts only. `MajikEvent.toTicketDraftInput()` creates the typed `event-entry@1` draft; `MajikEvent.issueTicket()` delegates that draft to `MajikTicket.issueEvent()` and returns a `PendingTicket`. Ticket finalization, proof collection, verification orchestration and redemption remain MajikTicket/application responsibilities.
+
+EventAuthority now bootstraps an out-of-band trust anchor, signed manifest, initial status update and signed event-entry context. Issuer enrollment appends an authenticated roster and bounded `ticket.issue` delegation; revocation appends a new manifest without mutating earlier bundle snapshots. Key rotation uses a new key's proof of possession, an old-key transition manifest and a new-key activation manifest, then locks the prior key. Context updates append signed revisions, and ticket mapping rejects issuance while the live event differs from its last signed context.
+
+The mapper enforces event lifecycle, current context, event/schedule access bounds, party size, seat assignment count/identity, issuer-role and key separation, current roster pinning, signed delegation, and detached display metadata. Date/session inclusion redemption scopes are intersected with each ticket's access. Paid add-ons are not granted by a purchase reference: the host must independently verify settlement before any future paid-inclusion flow. The eligibility evaluator reads MajikTicket's authenticated context envelope and fails closed for stale/missing context, incompatible lifecycle/admission, out-of-scope access, seating or inclusions. It does not perform atomic quota consumption, seat locking or redemption.
+
+`EventAuthority.createTicketSigningProvider()` composes the event's private authority key with separately supplied application signer bindings without returning the underlying event key. The host supplies the same provider to MajikTicket's signer and authority ports and independently provisions the trust anchor/bundle to its verifier/scanner side.
+
+Regression coverage added for mapper/issue parity, paid add-on rejection, access narrowing, malformed context envelopes, signed bootstrap, issuer delegation/revocation and dual-control key rotation. Run `npm run check` locally before considering Task 5 verified; no CI/workflow changes are part of this task.

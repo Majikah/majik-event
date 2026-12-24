@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-24):** PRs #4–#6 are merged. Task 3 domain implementation is complete. Task 4 metadata, pure conversions and the key-backed creation factory are under PR #7 (`feat/event-metadata-factory`); local verification remains pending. Checkboxes below reflect implemented evidence, not assumed test success.
+**Status (2026-12-24):** PRs #4–#7 are merged. Tasks 1–4 are implemented; Task 4 local verification remains unreported. Task 5 implementation is on `feat/event-ticket-issuance` for PR #8, with local verification pending. Checkboxes reflect implementation evidence, not assumed test success.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
@@ -17,7 +17,10 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 4: session-only schedule timestamps contribute to event-level metadata; unsupported Ticket-reserved `metadataRefreshUrl` is rejected.
 - [x] Task 3: Domain models, validators, aggregate operations and requested event scenario matrix merged in PR #6.
 - [x] Task 4 implementation: generic EventMetadata, safe custom extensions, detached TicketMetadata conversions, derived metadata projection and MajikKey-backed factory are implemented in PR #7.
-- [ ] Task 4 verification: rerun `npm run check` after the generic, MajikMoney typing and Vitest dependency-inlining fixes; Task 5+ ticket issuance, V1 persistence/serialization, root public API and release remain open.
+- [ ] Task 4 verification: local `npm run check` result after the generic, MajikMoney typing and Vitest dependency-inlining fixes has not been reported.
+- [x] Task 5 implementation: event-entry@1 draft mapping, high-level `issueTicket()`, signed authority bootstrap/context, issuer delegation/revocation, dual-control key rotation, trust/roster/context adapters and fail-closed eligibility are implemented on the PR #8 branch.
+- [ ] Task 5 verification: run `npm run check` in the Windows development environment; new Task 5 tests have not been executed here.
+- [ ] Task 6+ V1 persistence/serialization, root public API, and release hardening remain open.
 
 ## Repository foundation
 
@@ -66,19 +69,26 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 
 ## MajikTicket compatibility
 
-- [ ] MajikEvent depends on MajikTicket; MajikTicket does not depend on MajikEvent.
-- [ ] Integration uses MajikTicket public exports, not copied or internal protocol code.
-- [ ] Event authority signing uses MajikTicket's MajikKeySigningProvider.
-- [ ] Public authority identity uses createTicketAuthorityIdentity.
-- [ ] Authority records use MajikKeyAuthorityRecordCrypto and MajikTicket's purpose-separated format.
-- [ ] Authority signer roster is independently authenticated.
-- [ ] TrustResolver never trusts keys from presented ticket bytes.
-- [ ] AuthorityContextResolver preserves current/stale/missing/incomplete/forked/invalid results.
-- [ ] TicketEligibilityEvaluator compares the signed eventId with independently trusted target event context.
-- [ ] Existing event-entry@1 is used without inventing an event-entry@2 profile.
-- [ ] Signed event claims and unsigned display metadata remain separate.
-- [ ] Ticket expiry is never extended by an event schedule update.
-- [ ] Replacement tickets use MajikTicket's supersession relationship when required.
+- [x] MajikEvent depends directly on MajikTicket; MajikTicket does not depend on MajikEvent.
+- [x] Integration code imports MajikTicket contracts through public package-root exports; no internal package paths or copied protocol schemas are used.
+- [x] EventAuthority composes its private MajikKey with MajikTicket's MajikKeySigningProvider without exposing the raw event key handle.
+- [ ] Public authority identity construction is consolidated through MajikTicket's `createTicketAuthorityIdentity` helper; current factory identity resolution uses the signing provider's public authority resolver.
+- [x] Authority records use MajikTicket's MajikKeyAuthorityRecordCrypto and purpose-separated signed record helpers.
+- [x] The authority signer roster is included in signed manifests and authenticated by MajikTicket's AuthorityTrustService.
+- [x] Trust resolution is delegated to MajikTicket's AuthorityTrustService; presented ticket bytes do not supply the trust root.
+- [x] Context and roster adapters preserve MajikTicket's typed resolution results by delegating to the public resolver interfaces.
+- [x] TicketEligibilityEvaluator compares the signed eventId with independently resolved current event context and fails closed when context is missing or stale.
+- [x] Existing event-entry@1 is used; no event-entry@2 profile is introduced.
+- [x] Signed event claims and unsigned display metadata remain separate; online join credentials are excluded from the context projection.
+- [x] Ticket validity is caller-supplied and is not extended by schedule/context publication.
+- [x] Ticket supersession references are passed through to MajikTicket unchanged.
+- [x] Bootstrap creates an out-of-band trust anchor, signed manifest, initial status record and event-entry context.
+- [x] Issuer delegation binds the issuer principal to a distinct issuer-role signer and bounded `ticket.issue` scope; revocation appends a new signed manifest.
+- [x] Key rotation uses old-key transition authorization plus new-key proof/activation, rejects key reuse, and locks the prior key.
+- [x] Ticket mapping constrains party size, seat assignments, date/session access and inclusion redemption scopes.
+- [x] Paid add-ons are not included without separately verified settlement; purchase references are not payment proof.
+- [ ] Full issuance-coordinator integration against real issuer/authority providers and a complete finalized-ticket flow remain a later compatibility verification gate.
+- [ ] Atomic seat/inclusion quotas and redemption remain application/MajikTicket responsibilities, not implemented by this mapper/evaluator.
 
 ## Security and adversarial tests
 

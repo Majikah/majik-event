@@ -48,8 +48,8 @@
 | 1 | Package/protocol foundation | Completed and merged in PR #4 |
 | 2 | Lifecycle, EventAuthority and key-source foundation | Completed and merged in PR #5 |
 | 3 | Composable event-domain models, validation, aggregate operations and scenario tests | Merged (PR #6) |
-| 4 | EventMetadata, conversions and public factory | Not started |
-| 5 | MajikTicket ticket issuance and authority operations | Not started |
+| 4 | EventMetadata, conversions and public factory | Implemented and merged in PR #7; local verification result unreported |
+| 5 | MajikTicket ticket issuance and authority operations | Implemented on `feat/event-ticket-issuance` for PR #8; local verification pending |
 | 6 | Event-domain V1 snapshot and serialization | Not started |
 | 7 | Root exports, public facade, examples and integration matrix | Not started |
 
@@ -448,10 +448,9 @@ Steps:
 - Create: src/core/services/event-context-service.ts
 - Modify: src/core/domain/event/majik-event.ts
 - Test: test/adapters/majik-ticket/event-ticket-mapper.test.ts
-- Test: test/adapters/majik-ticket/event-ticket-issuer.test.ts
-- Test: test/adapters/majik-ticket/issuance-parity.test.ts
-- Test: test/adapters/majik-ticket/authority-adapter.test.ts
-- Test: test/adapters/majik-ticket/trust-adapter.test.ts
+- Test: test/adapters/majik-ticket/event-ticket-eligibility.test.ts
+- Test: test/domain/event-authority-bootstrap.test.ts
+- Test: test/domain/event-fixtures.ts
 
 **Interfaces**
 - EventTicketIssueInput<TCustom> is the event-specific request type.
@@ -474,6 +473,16 @@ Steps:
 - The signed authority manifest must explicitly delegate issuer for ticket-issuance scope and bounded effective time.
 - A signer merely present in the roster is not sufficient.
 - A pending issue result is not a finalized ticket. Do not hide MajikTicket's proof/finalization lifecycle inside an event boolean.
+
+**Current implementation record (2026-12-24; PR #8 branch)**
+
+- Signed bootstrap creates the initial authority anchor, manifest, empty revoked-ticket status update, authenticated signer roster, and event-entry@1 authority context through MajikTicket's public signed-record helpers.
+- Issuer enrollment requires a public issuer-role signer descriptor matching the issuer principal and signer IDs. The delegation must include `ticket.issue`, and its validity interval must fit any signer-declared active interval. Revocation appends a new manifest revision; prior trust-bundle snapshots remain immutable.
+- Key rotation is dual-control: the replacement key proves possession, the previous key signs the transition manifest, and the new key signs activation/context records. The old private key is locked after successful activation; the event's AuthorityId and EventId remain stable.
+- `EventAuthority.createTicketSigningProvider(additionalSigners)` returns MajikTicket's signer/authority adapter while keeping the event's private key inside EventAuthority/provider state.
+- `event.toTicketDraftInput()` and `event.issueTicket()` share one mapper. The latter returns MajikTicket's PendingTicket. Access and inclusion redemption are narrowed to the ticket's selected dates/sessions; paid add-ons remain blocked until a host independently verifies settlement.
+- The context/roster adapters delegate to MajikTicket's AuthorityTrustService contract. The eligibility evaluator checks the authenticated context envelope, event identity/lifecycle, attendance mode, party-size bounds, access subset, seats and inclusions. It does not redeem tickets, lock seats, or enforce atomic quotas.
+- Regression tests cover mapping/issue parity, paid add-on and access-boundary failures, malformed context envelopes, signed bootstrap/context publication, issuer authorization/revocation, and dual-control key rotation. These tests have not been run in the local Windows environment; run `npm run check` before marking Task 5 verified.
 
 ## Task 6: Event-domain V1 protocol handler and exact version dispatch
 
