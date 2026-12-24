@@ -252,6 +252,38 @@ describe("EventTicketEligibilityEvaluator", () => {
     ).resolves.toMatchObject({ status: "indeterminate" });
   });
 
+
+  it("rejects accessor-backed or custom-prototype scan context without evaluating getters", async () => {
+    const evaluator = new EventTicketEligibilityEvaluator();
+    let getterCalled = false;
+    const accessorContext = Object.defineProperty({}, "expectedEventId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return eventId;
+      },
+    });
+
+    await expect(
+      evaluator.evaluate(createTicket(), {
+        ...createContext(),
+        callerContext: accessorContext,
+      } as TicketEligibilityContext),
+    ).resolves.toMatchObject({ status: "indeterminate" });
+    expect(getterCalled).toBe(false);
+
+    const inheritedContext = Object.assign(Object.create({ inherited: true }), {
+      expectedEventId: eventId,
+      calendarDate: "2027-04-01",
+    });
+    await expect(
+      evaluator.evaluate(createTicket(), {
+        ...createContext(),
+        callerContext: inheritedContext,
+      } as TicketEligibilityContext),
+    ).resolves.toMatchObject({ status: "indeterminate" });
+  });
+
   it("denies ticket access broader than the authenticated admission allowlist", async () => {
     const result = await new EventTicketEligibilityEvaluator().evaluate(
       createTicket(["2027-04-01", "2027-04-02"]),
