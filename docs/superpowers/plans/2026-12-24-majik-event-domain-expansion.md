@@ -1186,3 +1186,10 @@ The exact public package version must be checked when implementation starts. If 
 - Task 6 defines the V1 snapshot envelope, `serialize()` and `restore()`, with exact format/version selection and safe encrypted key persistence.
 - Task 7 creates the public facade/root barrels, verifies every root method/type, generic type preservation, package-root imports and the whole event-use-case matrix.
 
+
+
+### Task 5 verification retry — optional ticket policies and access-boundary fixture (2026-12-24)
+
+The latest local check reported that optional policy properties were read twice from untrusted input, so TypeScript could not prove the second read was defined under `exactOptionalPropertyTypes`. The mapper now captures each of `holderPolicy`, `transferPolicy` and `supersedes` once using the precise draft property type, and conditional spreads include only narrowed, defined values.
+
+The access-boundary regression test previously built its configured allowlist from every date in the schedule, then requested exactly those same dates. The fixture now configures only April 1 as ticketable while the schedule still contains April 1 and April 2; the two-date request is genuinely broader and must fail. The local Windows `npm run check` remains pending after this follow-up.

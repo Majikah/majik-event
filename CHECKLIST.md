@@ -20,7 +20,8 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [ ] Task 4 verification: local `npm run check` result after the generic, MajikMoney typing and Vitest dependency-inlining fixes has not been reported.
 - [x] Task 5 implementation: event-entry@1 draft mapping, high-level `issueTicket()`, signed authority bootstrap/context, issuer delegation/revocation, dual-control key rotation, trust/roster/context adapters and fail-closed eligibility are implemented on the PR #8 branch.
 - [x] Task 5 verification follow-up fixes: resolve the first reported mapper type/import errors, exact-optional context provider assignment, canonicalizer object indexing, incomplete lifecycle authority test double, and missing physical venue in mapper fixtures (PR #8 commit `2c910d1`).
-- [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after commit `2c910d1`; the fixes have not yet been re-tested locally.
+- [x] Task 5 verification follow-up: capture and narrow optional holder/transfer/supersession policy values before constructing exact-optional draft fields; correct the access-boundary test fixture so its two-date request exceeds the one-date event allowlist.
+- [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after the latest PR #8 follow-up; the fixes have not yet been re-tested locally.
 - [ ] Task 6+ V1 persistence/serialization, root public API, and release hardening remain open.
 
 ## Repository foundation

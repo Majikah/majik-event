@@ -9,7 +9,7 @@ import {
 } from "@majikah/majik-ticket";
 import { createEventSchedule } from "../../../src/core/services/event-schedule-service.js";
 import { createInitialEventLifecycle, transitionEventLifecycle } from "../../../src/core/services/event-lifecycle-service.js";
-import { parseEventAdmission, eventAccessFromSchedule } from "../../../src/core/validation/event-admission.js";
+import { parseEventAdmission, parseEventAccess } from "../../../src/core/validation/event-admission.js";
 import { parseEventVenue } from "../../../src/core/validation/event-venue.js";
 import type { EventPartySizeInput } from "../../../src/core/domain/admission/event-party-size.js";
 import type { EventTicketDraftInput, EventTicketIssueInput } from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
@@ -30,7 +30,11 @@ const schedule = createEventSchedule({
     endsAt: "2027-04-02T13:00:00.000Z",
   }],
 });
-const configuredAccess = eventAccessFromSchedule(schedule, "dates");
+const configuredAccess = parseEventAccess({
+  mode: "dates",
+  timeZone: "Asia/Manila",
+  dates: ["2027-04-01"],
+});
 const venue = parseEventVenue({
   type: "physical",
   venueId: "test-venue",

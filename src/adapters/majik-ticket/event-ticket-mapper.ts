@@ -121,18 +121,23 @@ export function toEventTicketDraftInput<
     ...(inclusions.length === 0 ? {} : { inclusions }),
   });
 
-  const result: TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>> = {
+  type TicketDraft = TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>;
+  const holderPolicy = optionalValue(source, "holderPolicy") as TicketDraft["holderPolicy"];
+  const transferPolicy = optionalValue(source, "transferPolicy") as TicketDraft["transferPolicy"];
+  const supersedes = optionalValue(source, "supersedes") as TicketDraft["supersedes"];
+
+  const result: TicketDraft = {
     authorityId: event.authorityId,
     issuerId,
     profileData,
-    validity: validity as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["validity"],
-    usage: usage as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["usage"],
-    signingPolicy: signingPolicy as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["signingPolicy"],
+    validity: validity as TicketDraft["validity"],
+    usage: usage as TicketDraft["usage"],
+    signingPolicy: signingPolicy as TicketDraft["signingPolicy"],
     metadata: ticketMetadata,
     authorityContext,
-    ...(optionalValue(source, "holderPolicy") === undefined ? {} : { holderPolicy: optionalValue(source, "holderPolicy") as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["holderPolicy"] }),
-    ...(optionalValue(source, "transferPolicy") === undefined ? {} : { transferPolicy: optionalValue(source, "transferPolicy") as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["transferPolicy"] }),
-    ...(optionalValue(source, "supersedes") === undefined ? {} : { supersedes: optionalValue(source, "supersedes") as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["supersedes"] }),
+    ...(holderPolicy === undefined ? {} : { holderPolicy }),
+    ...(transferPolicy === undefined ? {} : { transferPolicy }),
+    ...(supersedes === undefined ? {} : { supersedes }),
   };
   return Object.freeze(result) as EventTicketDraftInput<TCustom>;
 }
