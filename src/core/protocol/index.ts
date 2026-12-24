@@ -16,3 +16,4 @@ export type {
   EventProtocolRegistry,
   RegisteredEventProtocolHandler
 } from "./types.js";
+export * from "./v1/index.js";
