@@ -205,12 +205,18 @@ class EventAuthorityImpl implements EventAuthority {
     const issuerId = parseIssuerId(input.issuerId);
     const signerId = parseSignerId(input.signerId);
     const revokedAt = canonicalTimestamp(input.revokedAt, "revokedAt");
+    const maxClockSkewMs = bundle.manifests.at(-1)!.payload.policy.maxClockSkewMs;
+    if (Date.parse(revokedAt) > Date.now() + maxClockSkewMs) {
+      throw new RangeError("Issuer revocation cannot be future-dated beyond the authority policy clock skew.");
+    }
     if (typeof input.reason !== "string" || input.reason.trim().length === 0 || input.reason.length > 512) {
       throw new TypeError("Issuer revocation reason must be a non-empty string of at most 512 characters.");
     }
     const existing = this.issuerDelegations.find((entry) => entry.issuerId === issuerId && entry.signerId === signerId);
     if (!existing) throw new TypeError("No active issuer delegation matches issuerId and signerId.");
-    const delegations = this.issuerDelegations.filter((entry) => entry !== existing);
+    const delegations = this.issuerDelegations.filter((entry) =>
+      entry.issuerId !== issuerId || entry.signerId !== signerId
+    );
     const result = await appendAuthorityManifest({
       key: this.#majikKey,
       identity: this.#identity,
