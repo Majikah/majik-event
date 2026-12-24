@@ -168,6 +168,22 @@ describe("EventAuthority MajikTicket V1 records", () => {
       expiresAt,
       signer,
     });
+    const roster = setup.authority.state.signerRoster;
+    if (!roster) throw new Error("Delegation must publish an authenticated signer roster.");
+    const requiredAlgorithms = setup.identity.signer.algorithmCapabilities.filter((algorithm) =>
+      signer.algorithmCapabilities.includes(algorithm)
+    );
+    const signingPolicy = {
+      authoritySignerId: setup.identity.signerId,
+      issuerSignerId: signerId,
+      authorityKeyId: setup.identity.authorityKeyId,
+      issuerKeyId: keyId,
+      requiredAlgorithms,
+      roster,
+      staff: { mode: "none" as const },
+    };
+    expect(() => setup.authority.assertIssuerDelegated(issuerId, signingPolicy)).not.toThrow();
+
     const delegatedTrust = createEventTicketTrustService({
       anchor: bootstrap.trustAnchor,
       bundle: delegated.trustBundle,
@@ -188,6 +204,7 @@ describe("EventAuthority MajikTicket V1 records", () => {
       reason: "Issuer access withdrawn",
     });
     expect(revoked.manifest.payload.issuerDelegations).toHaveLength(0);
+    expect(() => setup.authority.assertIssuerDelegated(issuerId, signingPolicy)).toThrow(/roster|delegation/i);
     const revokedTrust = createEventTicketTrustService({
       anchor: bootstrap.trustAnchor,
       bundle: revoked.trustBundle,
