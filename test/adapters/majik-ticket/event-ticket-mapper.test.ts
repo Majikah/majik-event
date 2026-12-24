@@ -11,7 +11,7 @@ import { createEventSchedule } from "../../../src/core/services/event-schedule-s
 import { createInitialEventLifecycle, transitionEventLifecycle } from "../../../src/core/services/event-lifecycle-service.js";
 import { parseEventAdmission, eventAccessFromSchedule } from "../../../src/core/validation/event-admission.js";
 import type { EventPartySizeInput } from "../../../src/core/domain/admission/event-party-size.js";
-import type { EventTicketIssueInput } from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
+import type { EventTicketDraftInput, EventTicketIssueInput } from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
 import { toEventTicketDraftInput } from "../../../src/adapters/majik-ticket/event-ticket-mapper.js";
 import { createTestEvent } from "../../domain/event-fixtures.js";
 
@@ -151,7 +151,7 @@ describe("MajikTicket event-entry mapper", () => {
     const input = createIssueInput();
     const expectedDraft = event.toTicketDraftInput(input);
     const pending = { ticketId: "pending-ticket" } as unknown as PendingTicket;
-    const issueEvent = vi.fn(async () => pending);
+    const issueEvent = vi.fn(async (_input: EventTicketDraftInput) => pending);
     const ticket = { issueEvent } as unknown as MajikTicket;
 
     await expect(event.issueTicket(ticket, input)).resolves.toBe(pending);
