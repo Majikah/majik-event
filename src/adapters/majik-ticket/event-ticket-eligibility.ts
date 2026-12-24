@@ -159,7 +159,7 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
     for (const inclusion of profileData.inclusions ?? []) {
       const current = currentInclusions.get(inclusion.inclusionId);
       if (seenInclusions.has(inclusion.inclusionId) || !current ||
-          current.source.mode === "paid-addon" || canonicalJson(current) !== canonicalJson(inclusion)) {
+          current.source.mode === "paid-addon" || !isInclusionSubset(inclusion, current, access)) {
         return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
           "Ticket inclusion is no longer configured or is not eligible for this ticket.");
       }
@@ -224,4 +224,33 @@ function canonicalJson(value: unknown): string {
     ).join(",") + "}";
   }
   return JSON.stringify(value) ?? "null";
+}
+
+function isInclusionSubset(
+  ticketInclusion: EventTicketInclusion,
+  configured: EventTicketInclusion,
+  access: EventAccessShape,
+): boolean {
+  if (ticketInclusion.inclusionId !== configured.inclusionId ||
+      ticketInclusion.itemRef !== configured.itemRef ||
+      ticketInclusion.quantity !== configured.quantity ||
+      canonicalJson(ticketInclusion.source) !== canonicalJson(configured.source)) {
+    return false;
+  }
+  if (configured.redemption.mode === "once") return ticketInclusion.redemption.mode === "once";
+  if (configured.redemption.mode === "per-date" &&
+      ticketInclusion.redemption.mode === "per-date" && access.mode === "dates") {
+    const allowed = new Set(configured.redemption.dates);
+    const ticketAllowed = new Set(access.dates ?? []);
+    return ticketInclusion.redemption.dates.length > 0 &&
+      ticketInclusion.redemption.dates.every((date) => allowed.has(date) && ticketAllowed.has(date));
+  }
+  if (configured.redemption.mode === "per-session" &&
+      ticketInclusion.redemption.mode === "per-session" && access.mode === "sessions") {
+    const allowed = new Set(configured.redemption.sessionIds);
+    const ticketAllowed = new Set(access.sessionIds ?? []);
+    return ticketInclusion.redemption.sessionIds.length > 0 &&
+      ticketInclusion.redemption.sessionIds.every((sessionId) => allowed.has(sessionId) && ticketAllowed.has(sessionId));
+  }
+  return false;
 }

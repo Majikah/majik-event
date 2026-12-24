@@ -22,6 +22,11 @@ const schedule = createEventSchedule({
     calendarDate: "2027-04-01",
     startsAt: "2027-04-01T01:00:00.000Z",
     endsAt: "2027-04-01T13:00:00.000Z",
+  }, {
+    dateId: "day-two",
+    calendarDate: "2027-04-02",
+    startsAt: "2027-04-02T01:00:00.000Z",
+    endsAt: "2027-04-02T13:00:00.000Z",
   }],
 });
 const configuredAccess = eventAccessFromSchedule(schedule, "dates");
@@ -51,7 +56,7 @@ const includedBenefit = {
     itemRef: "catalogue/welcome-kit",
     quantity: 1,
     source: { mode: "included" as const },
-    redemption: { mode: "once" as const },
+    redemption: { mode: "per-date" as const, dates: ["2027-04-01", "2027-04-02"] },
   },
 };
 const paidBenefit = {
@@ -73,12 +78,15 @@ const event = createTestEvent({
   benefits: [includedBenefit, paidBenefit],
 });
 
-function createIssueInput(party: EventPartySizeInput = { partySize: 2 }): EventTicketIssueInput {
+function createIssueInput(
+  party: EventPartySizeInput = { partySize: 2 },
+  access: EventTicketIssueInput["access"] = configuredAccess,
+): EventTicketIssueInput {
   return {
     ...party,
     issuerId: parseIssuerId("box-office"),
     attendanceMode: "in-person",
-    access: configuredAccess,
+    access,
     validity: { expiresAt: "2027-04-01T13:00:00.000Z" },
     usage: { mode: "single" },
     signingPolicy: {
@@ -95,21 +103,29 @@ function createIssueInput(party: EventPartySizeInput = { partySize: 2 }): EventT
 
 describe("MajikTicket event-entry mapper", () => {
   it("normalizes party size and defaults only guaranteed included benefits", () => {
-    const input = createIssueInput({ additionalGuests: 2 });
+    const ticketAccess = {
+      mode: "dates" as const,
+      timeZone: "Asia/Manila",
+      dates: ["2027-04-01"],
+    };
+    const input = createIssueInput({ additionalGuests: 2 }, ticketAccess);
     const draft = toEventTicketDraftInput(event, input);
 
     expect(draft.profileData).toMatchObject({
       eventId: event.eventId,
       scheduleRevisionAtIssue: 1,
       attendanceMode: "in-person",
-      access: configuredAccess,
+      access: ticketAccess,
       partySize: 3,
     });
-    expect(draft.profileData.inclusions).toEqual([includedBenefit.inclusion]);
+    expect(draft.profileData.inclusions).toEqual([{
+      ...includedBenefit.inclusion,
+      redemption: { mode: "per-date", dates: ["2027-04-01"] },
+    }]);
     expect(draft.metadata).toMatchObject({
       name: "Test event",
       startsAt: "2027-04-01T01:00:00.000Z",
-      endsAt: "2027-04-01T13:00:00.000Z",
+      endsAt: "2027-04-02T13:00:00.000Z",
     });
   });
 

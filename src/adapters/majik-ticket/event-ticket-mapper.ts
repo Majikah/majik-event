@@ -42,7 +42,7 @@ export function toEventTicketDraftInput<
 
   const issuerId = requiredValue(source, "issuerId");
   const attendanceMode = requiredValue(source, "attendanceMode");
-  const access = parseEventAccess(requiredValue(source, "access"));
+  const access = canonicalizeTicketAccess(parseEventAccess(requiredValue(source, "access")));
   const validity = requiredValue(source, "validity");
   const usage = requiredValue(source, "usage");
   const signingPolicy = requiredValue(source, "signingPolicy");
@@ -96,8 +96,8 @@ export function toEventTicketDraftInput<
   const eventInclusions = event.benefits.map(eventBenefitToTicketInclusion);
   const requestedInclusions = optionalValue(source, "inclusions") as readonly EventTicketInclusion[] | undefined;
   const inclusions = requestedInclusions === undefined
-    ? Object.freeze(eventInclusions.filter((item) => item.source.mode === "included"))
-    : validateInclusions(requestedInclusions, eventInclusions);
+    ? projectDefaultInclusions(eventInclusions, access)
+    : validateInclusions(requestedInclusions, eventInclusions, access);
 
   event.authority.assertIssuerDelegated(issuerId, signingPolicy);
 
@@ -139,10 +139,15 @@ export function toEventTicketDraftInput<
   return Object.freeze(result) as EventTicketDraftInput<TCustom>;
 }
 
-function validateInclusions(requested: readonly EventTicketInclusion[], allowed: readonly EventTicketInclusion[]): readonly EventTicketInclusion[] {
+function validateInclusions(
+  requested: readonly EventTicketInclusion[],
+  allowed: readonly EventTicketInclusion[],
+  access: EventAccess,
+): readonly EventTicketInclusion[] {
   if (!Array.isArray(requested)) throw new TypeError("inclusions must be an array.");
   const byId = new Map(allowed.map((item) => [item.inclusionId, item]));
   const seen = new Set<string>();
+  const projected: EventTicketInclusion[] = [];
   for (const item of requested) {
     if (!item || typeof item.inclusionId !== "string" || seen.has(item.inclusionId)) {
       throw new TypeError("Ticket inclusions must have unique, known inclusion IDs.");
@@ -154,9 +159,73 @@ function validateInclusions(requested: readonly EventTicketInclusion[], allowed:
     if (expected.source.mode === "paid-addon") {
       throw new TypeError("Paid add-on inclusion cannot be issued until the host application verifies settlement; purchaseRef is not payment proof.");
     }
+    const scoped = projectInclusionToAccess(expected, access);
+    if (scoped === undefined) {
+      throw new TypeError("The requested inclusion has no redemption dates or sessions within this ticket's access.");
+    }
+    projected.push(scoped);
     seen.add(item.inclusionId);
   }
-  return Object.freeze(requested.map((item) => Object.freeze({ ...item })));
+  return Object.freeze(projected);
+}
+
+function projectDefaultInclusions(
+  configured: readonly EventTicketInclusion[],
+  access: EventAccess,
+): readonly EventTicketInclusion[] {
+  const projected: EventTicketInclusion[] = [];
+  for (const inclusion of configured) {
+    if (inclusion.source.mode !== "included") continue;
+    const scoped = projectInclusionToAccess(inclusion, access);
+    if (scoped !== undefined) projected.push(scoped);
+  }
+  return Object.freeze(projected);
+}
+
+function projectInclusionToAccess(
+  inclusion: EventTicketInclusion,
+  access: EventAccess,
+): EventTicketInclusion | undefined {
+  if (inclusion.redemption.mode === "once") return Object.freeze({ ...inclusion });
+  if (inclusion.redemption.mode === "per-date" && access.mode === "dates") {
+    const dates = inclusion.redemption.dates
+      .filter((date) => access.dates.includes(date))
+      .sort(compareUtf8);
+    if (dates.length === 0) return undefined;
+    return Object.freeze({
+      ...inclusion,
+      redemption: Object.freeze({ mode: "per-date", dates: Object.freeze(dates) }),
+    });
+  }
+  if (inclusion.redemption.mode === "per-session" && access.mode === "sessions") {
+    const sessionIds = inclusion.redemption.sessionIds
+      .filter((sessionId) => access.sessionIds.includes(sessionId))
+      .sort(compareUtf8);
+    if (sessionIds.length === 0) return undefined;
+    return Object.freeze({
+      ...inclusion,
+      redemption: Object.freeze({ mode: "per-session", sessionIds: Object.freeze(sessionIds) }),
+    });
+  }
+  throw new TypeError("Inclusion redemption mode must match the event ticket access mode.");
+}
+
+function canonicalizeTicketAccess(access: EventAccess): EventAccess {
+  if (access.mode === "dates") {
+    return Object.freeze({ ...access, dates: Object.freeze([...access.dates].sort(compareUtf8)) });
+  }
+  return Object.freeze({ ...access, sessionIds: Object.freeze([...access.sessionIds].sort(compareUtf8)) });
+}
+
+function compareUtf8(left: string, right: string): number {
+  const encoder = new TextEncoder();
+  const a = encoder.encode(left);
+  const b = encoder.encode(right);
+  const length = Math.min(a.length, b.length);
+  for (let index = 0; index < length; index += 1) {
+    if (a[index] !== b[index]) return a[index]! - b[index]!;
+  }
+  return a.length - b.length;
 }
 
 function mergeTicketMetadata<TCustom extends EventMetadataExtension>(
