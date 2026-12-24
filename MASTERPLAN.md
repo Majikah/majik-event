@@ -384,3 +384,10 @@ MajikEvent's ticket lifecycle adapter is an orchestration boundary, not a second
 The issuer composition requires an unlocked event authority and a separate issuer signer whose current descriptor and ticket-issuance delegation match the authenticated signer roster. The scanner composition uses out-of-band trust and a host-provided atomic store/receipt signer without private event/issuer keys. Scanner input must independently identify the expected event and actual date/session/gate. The application must persist the monotonic authority checkpoint and exact redemption attempt as required by its deployment.
 
 MajikTicket V1 provides a ticket-wide usage counter only. Seat inventory, per-date/session/inclusion counts, paid add-on settlement, and fulfilment remain host-application transactions. The reference FileRedemptionStore is a same-host Node adapter, not distributed coordination.
+
+## Phase 6 verification follow-up — Windows report (2026-12-25)
+
+The first reported Windows `npm run check` identified exact-optional profile-field typing, a missing exported `EventTicketAdmissionOptions` contract, the required event-entry attendance entitlement shape, a test import of a non-exported MajikTicket 1.0.0 adapter, and a bootstrap timestamp later than the system clock used by `delegateIssuer()`. The follow-up fixes those type boundaries, uses Majik Signature's public signing API for the test receipt signer, and derives event/delegation/trust timestamps from the runtime clock.
+
+This commit does not constitute verification. The complete Windows `npm run check` and generated API inventory remain outstanding until independently rerun.
+
