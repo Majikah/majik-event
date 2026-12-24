@@ -14,6 +14,7 @@ import {
   type ClockProvider,
   type EventId,
   type FinalizedTicket,
+  type HolderSignerResolver,
   type MajikKeySignerBinding,
   type MajikTicketDocument,
   type PendingTicket,
@@ -113,6 +114,78 @@ export class EventTicketVerifier {
         ? {}
         : { holderPublicKeyFingerprint: context.holderPublicKeyFingerprint }),
     });
+  }
+}
+
+/**
+ * Scanner-side verification and atomic redemption service. It requires only
+ * out-of-band public trust, an application store, and a receipt signer; it
+ * never receives the event authority or issuer private keys.
+ */
+export class EventTicketAdmissionService {
+  readonly #ticket: MajikTicket;
+  readonly #redeemer: MajikTicketRedeemer;
+  readonly authorityId: string;
+  readonly verifierId: VerifierId;
+
+  /** @internal Construct through createEventTicketAdmissionService. */
+  constructor(
+    ticket: MajikTicket,
+    redeemer: MajikTicketRedeemer,
+    authorityId: string,
+    verifierId: VerifierId,
+  ) {
+    this.#ticket = ticket;
+    this.#redeemer = redeemer;
+    this.authorityId = authorityId;
+    this.verifierId = verifierId;
+  }
+
+  /** Parse MJKTIX bytes; parsing alone never establishes trust or eligibility. */
+  parse(input: Uint8Array | ArrayBuffer): Promise<MajikTicketDocument> {
+    return this.#ticket.parse(input);
+  }
+
+  /** Independently verify a ticket for this verifier's scan context. */
+  async verify(
+    input: MajikTicketDocument | Uint8Array | ArrayBuffer,
+    context: EventTicketVerificationContext,
+  ): Promise<TicketVerificationResult> {
+    const document = isBinary(input) ? await this.#ticket.parse(input) : input;
+    const scanContext = parseScanContext(context);
+    return this.#ticket.verifier.verify(document, {
+      verifierId: this.verifierId,
+      profileContext: scanContext,
+      ...(context.holderPublicKeyFingerprint === undefined
+        ? {}
+        : { holderPublicKeyFingerprint: context.holderPublicKeyFingerprint }),
+    });
+  }
+
+  /** Create an attempt once, persist it in the host workflow, and reuse it for exact retries. */
+  createRedemptionAttempt(): TicketRedemptionAttempt {
+    return this.#redeemer.createAttempt();
+  }
+
+  /** Redeem only a finalized event-entry ticket for this authority after current verification. */
+  redeem(
+    ticket: FinalizedTicket,
+    verification: TicketVerificationResult,
+    attempt?: TicketRedemptionAttempt,
+  ): Promise<RedemptionResult> {
+    if (ticket.authorityId !== this.authorityId || ticket.profile.id !== "event-entry") {
+      throw new TypeError("Redemption accepts only finalized event-entry tickets for this authority.");
+    }
+    if (verification.status !== "valid" || verification.eligible !== true ||
+        verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
+      throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
+    }
+    return this.#redeemer.redeem(
+      ticket,
+      verification as ValidTicketVerificationResult,
+      this.verifierId,
+      attempt,
+    );
   }
 }
 
@@ -236,6 +309,9 @@ export async function createEventTicketVerifier(
     rosterResolver: trustService,
     statusResolver: trustService,
     authorityContextResolver: trustService,
+    ...(options.holderSignerResolver === undefined
+      ? {}
+      : { holderSignerResolver: options.holderSignerResolver }),
     eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
@@ -248,6 +324,62 @@ export async function createEventTicketVerifier(
     verifier: new MajikTicketVerifier(verificationService),
   });
   return new EventTicketVerifier(ticket, verifierId);
+}
+
+/**
+ * Create a portable scanner-side admission service. Its trust root and
+ * rollback checkpoint must be provisioned independently, and its redemption
+ * store must provide the deployment's required atomicity.
+ */
+export async function createEventTicketAdmissionService(
+  options: EventTicketAdmissionOptions,
+): Promise<EventTicketAdmissionService> {
+  const verifierId = parseVerifierId(options.verifierId);
+  const trustService = createEventTicketTrustService({
+    anchor: options.trustAnchor,
+    bundle: options.trustBundle,
+    checkpoint: options.checkpoint,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+  });
+  const authenticated = await trustService.verifyBundle();
+  if (authenticated.status !== "authenticated") {
+    throw new TypeError(
+      "Event ticket admission requires an authenticated, current trust bundle: " +
+      authenticated.reason,
+    );
+  }
+  const verificationService = new MajikTicketVerificationService({
+    trustResolver: trustService,
+    rosterResolver: trustService,
+    statusResolver: trustService,
+    authorityContextResolver: trustService,
+    ...(options.holderSignerResolver === undefined
+      ? {}
+      : { holderSignerResolver: options.holderSignerResolver }),
+    eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
+    ...(options.clockSkewToleranceMs === undefined
+      ? {}
+      : { clockSkewToleranceMs: options.clockSkewToleranceMs }),
+  });
+  const redeemer = new MajikTicketRedeemer({
+    store: options.redemptionStore,
+    receiptSigner: options.receiptSigner,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
+  });
+  const ticket = new MajikTicket({
+    ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
+    verifier: new MajikTicketVerifier(verificationService),
+    redeemer,
+  });
+  return new EventTicketAdmissionService(
+    ticket,
+    redeemer,
+    authenticated.authorityId,
+    verifierId,
+  );
 }
 
 /**

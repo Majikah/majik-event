@@ -185,6 +185,7 @@ export type {
   TicketRedemptionReceiptSignerIdentity,
   ClockProvider,
   TicketProfileRegistry,
+  HolderSignerResolver,
   AuthorityContextResolution,
   AuthoritySignerRosterResolver,
   TicketStatusResolver,
@@ -206,12 +207,15 @@ export type {
 export {
   EventTicketLifecycle,
   EventTicketVerifier,
+  EventTicketAdmissionService,
   createEventTicketLifecycle,
   createEventTicketVerifier,
+  createEventTicketAdmissionService,
 } from "./adapters/majik-ticket/event-ticket-lifecycle.js";
 export type {
   EventTicketTrustMaterial,
   EventTicketVerificationOptions,
   EventTicketVerificationContext,
   EventTicketLifecycleOptions,
+  EventTicketAdmissionOptions,
 } from "./adapters/majik-ticket/event-ticket-lifecycle.js";
