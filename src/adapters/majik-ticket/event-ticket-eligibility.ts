@@ -44,10 +44,20 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
       readonly seatAssignments?: readonly string[];
       readonly inclusions?: readonly EventTicketInclusion[];
     };
+    if (snapshot.payload === null || typeof snapshot.payload !== "object" ||
+        Array.isArray(snapshot.payload)) {
+      return outcome("indeterminate", ticketId, MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+        "Authenticated authority context has an invalid envelope.");
+    }
     const contextEnvelope = snapshot.payload as {
       readonly state?: unknown;
       readonly value?: unknown;
     };
+    if (contextEnvelope.value === null || typeof contextEnvelope.value !== "object" ||
+        Array.isArray(contextEnvelope.value)) {
+      return outcome("indeterminate", ticketId, MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+        "Authenticated authority context does not contain an event payload.");
+    }
     const payload = contextEnvelope.value as {
       readonly eventId?: unknown;
       readonly status?: unknown;

@@ -1,10 +1,8 @@
 import {
-  TICKET_ISSUANCE_SCOPE,
+  parseIssuerId,
   type EventTicketInclusion,
   type TicketMetadata,
   type TicketProfileDraftInput,
-  type TicketSignerIdentity,
-  type AuthorityIssuerDelegation,
   type EventAccess,
 } from "@majikah/majik-ticket";
 import type { EventMetadataExtension, EventMetadata } from "../../core/domain/metadata/event-metadata.js";
@@ -40,16 +38,13 @@ export function toEventTicketDraftInput<
   const source = requireDataObject(input, "Event ticket issue input");
   assertAllowedKeys(source, INPUT_KEYS, "Event ticket issue input");
 
-  const issuerId = requiredValue(source, "issuerId");
+  const issuerId = parseIssuerId(requiredValue(source, "issuerId"));
   const attendanceMode = requiredValue(source, "attendanceMode");
   const access = canonicalizeTicketAccess(parseEventAccess(requiredValue(source, "access")));
   const validity = requiredValue(source, "validity");
   const usage = requiredValue(source, "usage");
   const signingPolicy = requiredValue(source, "signingPolicy");
 
-  if (typeof issuerId !== "string" || issuerId.trim() !== issuerId || issuerId.length === 0) {
-    throw new TypeError("issuerId must be a non-empty opaque identifier.");
-  }
   if (attendanceMode !== event.admission.attendanceMode) {
     throw new TypeError("Ticket attendanceMode must match the event's configured admission mode.");
   }
@@ -74,8 +69,10 @@ export function toEventTicketDraftInput<
   const rawSeats = optionalValue(source, "seatAssignments");
   let seatAssignments: readonly string[] | undefined;
   if (rawSeats !== undefined) {
-    if (!Array.isArray(rawSeats) || !rawSeats.every((seat) => typeof seat === "string" && seat.length > 0)) {
-      throw new TypeError("seatAssignments must be an array of non-empty seat IDs.");
+    if (!Array.isArray(rawSeats) || !rawSeats.every((seat) =>
+      typeof seat === "string" && seat.trim() === seat && seat.length > 0 && seat.length <= 256
+    )) {
+      throw new TypeError("seatAssignments must be an array of non-empty seat IDs of at most 256 characters.");
     }
     const seats = [...rawSeats] as string[];
     if (seats.length !== partySize) throw new RangeError("seatAssignments count must equal normalized partySize.");
@@ -125,7 +122,7 @@ export function toEventTicketDraftInput<
 
   const result: TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>> = {
     authorityId: event.authorityId,
-    issuerId: issuerId as TicketProfileDraftInput<"event-entry", TicketMetadata>["issuerId"],
+    issuerId,
     profileData,
     validity: validity as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["validity"],
     usage: usage as TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>["usage"],
@@ -238,38 +235,6 @@ function mergeTicketMetadata<TCustom extends EventMetadataExtension>(
   assertAllowedKeys(source, [...METADATA_OVERRIDE_KEYS, ...customKeys], "Event ticket metadata override");
   return parseEventMetadata<TCustom>({ ...base, ...source });
 }
-
-/** Verify the required ticket.issuance grant and signer/key separation against the authenticated roster. */
-export function assertTicketIssuerBinding(
-  issuerId: string,
-  signingPolicy: unknown,
-  roster: { readonly signers: readonly TicketSignerIdentity[]; readonly delegations: readonly AuthorityIssuerDelegation[] },
-  issuedAt = new Date().toISOString(),
-): void {
-  const policy = requireDataObject(signingPolicy, "Ticket signing policy");
-  const signerId = requiredValue(policy, "issuerSignerId");
-  const issuerKeyId = requiredValue(policy, "issuerKeyId");
-  const authoritySignerId = requiredValue(policy, "authoritySignerId");
-  const authorityKeyId = requiredValue(policy, "authorityKeyId");
-  if (typeof signerId !== "string" || typeof issuerKeyId !== "string" ||
-      typeof authoritySignerId !== "string" || typeof authorityKeyId !== "string") {
-    throw new TypeError("Ticket signing policy must contain issuer and authority signer/key IDs.");
-  }
-  if (signerId === authoritySignerId || issuerKeyId === authorityKeyId) {
-    throw new TypeError("Event authority and issuer must use distinct signer and key IDs.");
-  }
-  const signer = roster.signers.find((item) => item.signerId === signerId);
-  if (!signer || signer.role !== "issuer" || signer.principalId !== issuerId || signer.keyId !== issuerKeyId) {
-    throw new TypeError("The configured issuer signer is not enrolled for this issuer principal in the event authority roster.");
-  }
-  const delegation = roster.delegations.find((item) => item.signerId === signerId && item.issuerId === issuerId);
-  if (!delegation || !delegation.scopes.includes(TICKET_ISSUANCE_SCOPE) ||
-      Date.parse(issuedAt) < Date.parse(delegation.notBefore) ||
-      Date.parse(issuedAt) >= Date.parse(delegation.expiresAt)) {
-    throw new TypeError("The issuer does not have an active authority-signed ticket.issue delegation.");
-  }
-}
-
 
 function assertAccessWithinConfiguredAdmission(
   requested: EventAccess,

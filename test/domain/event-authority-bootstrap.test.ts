@@ -178,6 +178,9 @@ describe("EventAuthority MajikTicket V1 records", () => {
       status: "authorized",
     });
 
+    // Prior bundle snapshots are immutable and continue to prove the historical delegation.
+    expect(delegated.trustBundle.manifests.at(-1)?.payload.issuerDelegations).toHaveLength(1);
+
     const revoked = await setup.authority.revokeIssuer({
       issuerId,
       signerId,

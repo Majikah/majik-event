@@ -148,12 +148,15 @@ describe("MajikTicket event-entry mapper", () => {
   });
 
   it("delegates the validated high-level issue request to MajikTicket.issueEvent", async () => {
+    const input = createIssueInput();
+    const expectedDraft = event.toTicketDraftInput(input);
     const pending = { ticketId: "pending-ticket" } as unknown as PendingTicket;
     const issueEvent = vi.fn(async () => pending);
     const ticket = { issueEvent } as unknown as MajikTicket;
 
-    await expect(event.issueTicket(ticket, createIssueInput())).resolves.toBe(pending);
+    await expect(event.issueTicket(ticket, input)).resolves.toBe(pending);
     expect(issueEvent).toHaveBeenCalledOnce();
+    expect(issueEvent.mock.calls[0]?.[0]).toEqual(expectedDraft);
     expect(issueEvent.mock.calls[0]?.[0]).toMatchObject({
       authorityId: event.authorityId,
       issuerId: "box-office",

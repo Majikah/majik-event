@@ -73,6 +73,22 @@ describe("EventTicketEligibilityEvaluator", () => {
     expect(result.status).toBe("authorized");
   });
 
+  it("returns indeterminate for malformed authenticated context envelopes", async () => {
+    const evaluator = new EventTicketEligibilityEvaluator();
+    const context = createContext();
+    const malformed = {
+      ...context,
+      authorityContext: {
+        ...context.authorityContext!,
+        payload: { state: "active", value: null },
+      },
+    } as TicketEligibilityContext;
+
+    await expect(evaluator.evaluate(createTicket(), malformed)).resolves.toMatchObject({
+      status: "indeterminate",
+    });
+  });
+
   it("denies admission while the event is postponed or moved", async () => {
     const evaluator = new EventTicketEligibilityEvaluator();
 

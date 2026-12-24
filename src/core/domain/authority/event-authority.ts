@@ -58,7 +58,7 @@ export interface EventAuthority {
   assertContextCurrent(): void;
   assertIssuerDelegated(issuerId: string, signingPolicy: unknown): void;
   /** Build MajikTicket's signing ports without exposing the private event key handle. */
-  createTicketSigningProvider(issuerSigners?: readonly MajikKeySignerBinding[]): MajikKeySigningProvider;
+  createTicketSigningProvider(additionalSigners?: readonly MajikKeySignerBinding[]): MajikKeySigningProvider;
 }
 
 export interface EventAuthorityCreationOptions {
@@ -151,14 +151,14 @@ class EventAuthorityImpl implements EventAuthority {
   }
 
   createTicketSigningProvider(
-    issuerSigners: readonly MajikKeySignerBinding[] = [],
+    additionalSigners: readonly MajikKeySignerBinding[] = [],
   ): MajikKeySigningProvider {
     this.#assertUnlocked();
-    if (!Array.isArray(issuerSigners)) {
+    if (!Array.isArray(additionalSigners)) {
       throw new TypeError("Issuer signer bindings must be an array.");
     }
-    if (issuerSigners.some((signer) => !signer || signer.role === "authority")) {
-      throw new TypeError("Only issuer, staff, and holder signers may be added beside the private event authority signer.");
+    if (additionalSigners.some((signer) => !signer || signer.role === "authority")) {
+      throw new TypeError("Additional signer bindings cannot introduce another authority role; the event key owns that role.");
     }
     return new MajikKeySigningProvider({
       signers: [{
@@ -167,7 +167,7 @@ class EventAuthorityImpl implements EventAuthority {
         role: "authority",
         key: this.#majikKey,
         principalId: this.authorityId,
-      }, ...issuerSigners],
+      }, ...additionalSigners],
       authorities: [{
         authorityId: this.authorityId,
         signerId: this.#identity.signerId,

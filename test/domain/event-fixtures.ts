@@ -16,7 +16,8 @@ const identity:EventAuthorityIdentity={
 export const testEventAuthority:EventAuthority={
  authorityId,identity,state:{lockState:"unlocked",activeAuthorityKeyId:authorityKeyId,rotationRevision:0,authorityContext:{authorityId,profile:{id:"event-entry",version:1},revision:1}},
  signerRoster:undefined,issuerDelegations:[],
- lock(){},async unlock(){},async createBootstrap(){throw new Error("Not configured in fixture.");},
+ lock(){},async unlock(){},createTicketSigningProvider(){throw new Error("Not configured in fixture.");},
+ async createBootstrap(){throw new Error("Not configured in fixture.");},
  async delegateIssuer(){throw new Error("Not configured in fixture.");},async revokeIssuer(){throw new Error("Not configured in fixture.");},
  async rotateKey(){throw new Error("Not configured in fixture.");},async publishContext(){throw new Error("Not configured in fixture.");},
  assertContextCurrent(){},assertIssuerDelegated(){}
