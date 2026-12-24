@@ -39,8 +39,10 @@ MajikEvent now composes MajikTicket 1.0.0's existing coordinator/issuer, verifie
 - Do not take expectedEventId, calendarDate, sessionId, gateId, or holder identity from the presented ticket as scanner facts. Missing context is indeterminate and mismatched context is denied.
 - Parsing only creates a structured ticket document. It does not authenticate signatures, trust, event context, eligibility, or redemption status.
 - Redemption requires the configured atomic RedemptionStore and a separate receipt signer. Keep the receipt-signing fingerprint distinct from the event authority and every issuer/staff/holder signer.
-- The public admission service re-verifies the finalized ticket against the current scanner context immediately before redemption; a caller-supplied verification result is not accepted as an admission capability.
-- Persist the exact redemption attempt before processing; reuse it unchanged after an uncertain result. MajikTicket's store resolves exact retries to the original signed receipt.
+- Redemption accepts only the original valid verification-result object issued by this adapter's verifier/admission service; caller-constructed or copied result objects are rejected.
+- The verifier-issued result is immutable and includes the MajikTicket payload digest; the redeemer validates that digest against the exact ticket document.
+- Keep the same verifier-issued result object and exact attempt for a retry. MajikTicket's atomic store resolves an existing attempt before enforcing a new ticket-use window, allowing exact replay after expiry.
+- Persist the exact redemption attempt before processing; reuse it unchanged with the original verifier-issued result after an uncertain response. MajikTicket's store resolves exact retries to the original signed receipt.
 
 ## Persistence and filesystem repository
 

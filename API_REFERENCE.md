@@ -118,20 +118,29 @@ if (verification.status !== "valid" || !verification.eligible) {
 }
 
 const attempt = lifecycle.createRedemptionAttempt();
-// Persist this exact attempt in the host workflow and reuse it after uncertain responses.
-const redemption = await lifecycle.redeem(finalized, {
-  expectedEventId: event.eventId,
-  calendarDate: "2027-04-01",
-}, attempt);
+// Keep the original verifier-issued result and exact attempt for retries.
+const redemption = await lifecycle.redeem(finalized, verification, attempt);
 ```
 
 Use `collectSignature(pending, signerId)` before finalization when explicit staff or bound-holder proofs remain outstanding. `createEventTicketLifecycle` validates the out-of-band root, current signed manifest/roster/context, configured signer descriptors, and bounded ticket-issuance delegation before returning the issuer-side composition.
 
-For a scanner that must not hold event or issuer private keys, use `createEventTicketAdmissionService({ trustAnchor, trustBundle, checkpoint, verifierId, redemptionStore, receiptSigner, ... })`. It exposes `parse`, `verify`, `createRedemptionAttempt`, and `redeem`; redemption re-verifies the finalized document against scanner context immediately before consumption. A verification-only deployment can use `createEventTicketVerifier({ trustAnchor, trustBundle, checkpoint, verifierId, ... })`.
+For a scanner that must not hold event or issuer private keys, use `createEventTicketAdmissionService({ trustAnchor, trustBundle, checkpoint, verifierId, redemptionStore, receiptSigner, ... })`. It exposes `parse`, `verify`, `createRedemptionAttempt`, and `redeem`:
+
+```ts
+const scanner = await createEventTicketAdmissionService(scannerOptions);
+const parsed = await scanner.parse(bytes);
+const scanContext = { expectedEventId, calendarDate: "2027-04-01" };
+const verified = await scanner.verify(parsed, scanContext);
+if (verified.status !== "valid") throw new Error("Ticket is not eligible.");
+const attempt = scanner.createRedemptionAttempt();
+await scanner.redeem(parsed, verified, attempt);
+```
+
+The redemption method accepts only the original valid result object issued by an `EventTicketVerifier` or `EventTicketAdmissionService` in this package. It does not accept caller-constructed verification objects. The adapter keeps that result immutable and tied to a MajikTicket digest; MajikTicket checks the digest against the ticket being redeemed. Reuse the same result object and exact attempt for retries so MajikTicket's store can return the original receipt even after the ticket's validity window has elapsed. A verification-only deployment can use `createEventTicketVerifier({ trustAnchor, trustBundle, checkpoint, verifierId, ... })`.
 
 `EventTicketVerificationContext` requires an independently configured `expectedEventId`. Date-access tickets require the actual `calendarDate`; session-access tickets require the actual `sessionId`; an event configured with a gate requires the actual `gateId`. Missing context is indeterminate; mismatched event/date/session/gate context is denied. The optional holder-key fingerprint must come from the authenticated presenter, not the ticket.
 
-Parsing is not verification. Verification is not redemption. A successful ticket-wide redemption is not proof that host-owned seat inventory, payment settlement, or item fulfilment succeeded. Pass the same scanner context and persist/reuse the same redemption attempt; MajikTicket's atomic store returns the original receipt for an exact retry.
+Parsing is not verification. Verification is not redemption. A successful ticket-wide redemption is not proof that host-owned seat inventory, payment settlement, or item fulfilment succeeded. Persist/reuse the same verifier-issued result object and redemption attempt; MajikTicket's atomic store returns the original receipt for an exact retry.
 
 ## Persistence and protocol
 

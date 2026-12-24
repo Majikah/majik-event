@@ -131,7 +131,7 @@ Use `createEventTicketLifecycle(event, options)` on the issuer side to validate 
 
 A scanner deployment can use `createEventTicketAdmissionService()` with out-of-band trust material, an application-provided `RedemptionStore`, and a separate receipt signer. The scanner does not need the event authority or issuer private keys.
 
-Scanner context is independent of ticket content: supply the expected EventId from the scanner configuration and the actual calendar date or session. If a gate is configured, supply the actual gate ID. Missing scan facts fail indeterminate; mismatches are denied. Redemption re-verifies against the supplied scanner context at the admission boundary. Reuse the exact redemption attempt after an uncertain response.
+Scanner context is independent of ticket content: supply the expected EventId from the scanner configuration and the actual calendar date or session. If a gate is configured, supply the actual gate ID. Missing scan facts fail indeterminate; mismatches are denied. The scanner must pass its original valid result from `verify()` to `redeem()`; caller-constructed results are rejected and the result's payload digest is checked against the ticket. Reuse the same result object and exact redemption attempt after an uncertain response so the store can replay the original receipt even after expiry.
 
 The event authority key, issuer key, and receipt signer key must all be separate. MajikTicket V1's usage counter is ticket-wide; seat inventory, payment settlement, and per-date/session/inclusion quotas remain host-application responsibilities. The Node FileRedemptionStore is a same-host reference adapter, not distributed coordination.
 
