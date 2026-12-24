@@ -6,7 +6,6 @@ import {
 import {
   parseAuthorityId,
   parseAuthorityKeyId,
-  parseIssuerId,
   parseMajikKeyFingerprint,
   parseSignerId
 } from "@majikah/majik-ticket";

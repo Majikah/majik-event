@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MajikKey } from "@majikah/majik-key";
 import {
   parseAuthorityId,
@@ -17,6 +17,12 @@ beforeAll(async () => {
   key = await MajikKey.create(mnemonic, passphrase, "event-authority-test");
   identity = createIdentity(key);
 }, 30000);
+
+beforeEach(async () => {
+  if (key.isLocked) {
+    await key.unlock(passphrase);
+  }
+});
 
 describe("EventAuthority", () => {
   it("owns the MajikKey privately and exposes only the authority identity", () => {

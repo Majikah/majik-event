@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseAuthorityId,
+  parseAuthorityKeyId,
   parseEventId,
   parseSignerId
 } from "@majikah/majik-ticket";
@@ -8,9 +9,10 @@ import type { EventAuthority } from "../../src/core/domain/authority/event-autho
 import { MajikEvent, createMajikEventShell } from "../../src/core/domain/event/majik-event.js";
 import type {
   EventActorReference,
-  EventMoveReference,
-  EventStatus
+  EventMoveReference
 } from "../../src/core/domain/event/event-lifecycle-transition.js";
+import type { EventStatus } from "../../src/core/domain/event/event-status.js";
+import type { EventAuthorityIdentity } from "../../src/core/domain/authority/event-authority-identity.js";
 import {
   createInitialEventLifecycle,
   transitionEventLifecycle,
@@ -115,7 +117,7 @@ describe("event lifecycle state machine", () => {
       completed: []
     };
 
-    if (allowed[from].includes(to)) {
+    if ((allowed[from] ?? []).includes(to)) {
       expect(() => transitionEventLifecycle(lifecycle, input)).not.toThrow();
     } else {
       expect(() => transitionEventLifecycle(lifecycle, input)).toThrow();
@@ -165,10 +167,19 @@ describe("event lifecycle state machine", () => {
   });
 
   it.each([
-    [{ kind: "schedule", scheduleRevision: 2 }, "schedule"],
-    [{ kind: "venue", venueRevision: 3 }, "venue"],
-    [{ kind: "both", scheduleRevision: 2, venueRevision: 3 }, "both"]
-  ] as const)("records a %s move reference", (move) => {
+    {
+      move: { kind: "schedule", scheduleRevision: 2 },
+      expectedKind: "schedule"
+    },
+    {
+      move: { kind: "venue", venueRevision: 3 },
+      expectedKind: "venue"
+    },
+    {
+      move: { kind: "both", scheduleRevision: 2, venueRevision: 3 },
+      expectedKind: "both"
+    }
+  ] as const)("records a $expectedKind move reference", ({ move, expectedKind }) => {
     const result = transitionEventLifecycle(createLifecycleAt("scheduled"), {
       to: "moved",
       occurredAt: "2026-12-24T10:00:00.000Z",
@@ -180,6 +191,7 @@ describe("event lifecycle state machine", () => {
     expect(result.lifecycle.status).toBe("moved");
     expect(result.lifecycle.pendingMove).toEqual(move);
     expect(result.transition.move).toEqual(move);
+    expect(result.transition.move?.kind).toBe(expectedKind);
   });
 
   it("keeps a moved event ineligible until the exact replacement is confirmed and published", () => {
@@ -313,13 +325,42 @@ describe("event lifecycle state machine", () => {
   it("does not change the EventId during lifecycle transitions", () => {
     const eventId = parseEventId("00000000-0000-4000-8000-000000000001");
     const authorityId = parseAuthorityId("authority-1");
-    const authority = {
+    const signerId = parseSignerId("signer-1");
+    const authorityKeyId = parseAuthorityKeyId("key-1");
+    const keyFingerprint = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    const identity: EventAuthorityIdentity = {
       authorityId,
-      identity: {},
-      state: { lockState: "unlocked", activeAuthorityKeyId: "key-1", rotationRevision: 0 },
+      signerId,
+      authorityKeyId,
+      keyFingerprint,
+      signer: {
+        signerId,
+        role: "authority",
+        keyId: authorityKeyId,
+        publicKeyFingerprint: keyFingerprint,
+        algorithmCapabilities: [],
+        verificationKeys: [],
+        principalId: authorityId
+      },
+      publicIdentity: {
+        authorityId,
+        keyId: authorityKeyId,
+        publicKeyFingerprint: keyFingerprint,
+        publicKey: new Uint8Array(32),
+        algorithmCapabilities: []
+      }
+    };
+    const authority: EventAuthority = {
+      authorityId,
+      identity,
+      state: {
+        lockState: "unlocked",
+        activeAuthorityKeyId: authorityKeyId,
+        rotationRevision: 0
+      },
       lock() {},
       async unlock() {}
-    } as EventAuthority;
+    };
     const event = createMajikEventShell({
       eventId,
       authorityId,
@@ -353,7 +394,7 @@ function createLifecycleAt(status: EventStatus) {
   };
 
   let lifecycle = initial;
-  for (const to of transitions[status]) {
+  for (const to of transitions[status] ?? []) {
     lifecycle = transitionEventLifecycle(lifecycle, {
       to,
       occurredAt: "2026-12-24T10:00:00.000Z",
