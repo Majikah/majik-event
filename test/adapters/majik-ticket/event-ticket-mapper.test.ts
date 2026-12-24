@@ -10,6 +10,7 @@ import {
 import { createEventSchedule } from "../../../src/core/services/event-schedule-service.js";
 import { createInitialEventLifecycle, transitionEventLifecycle } from "../../../src/core/services/event-lifecycle-service.js";
 import { parseEventAdmission, eventAccessFromSchedule } from "../../../src/core/validation/event-admission.js";
+import { parseEventVenue } from "../../../src/core/validation/event-venue.js";
 import type { EventPartySizeInput } from "../../../src/core/domain/admission/event-party-size.js";
 import type { EventTicketDraftInput, EventTicketIssueInput } from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
 import { toEventTicketDraftInput } from "../../../src/adapters/majik-ticket/event-ticket-mapper.js";
@@ -30,6 +31,12 @@ const schedule = createEventSchedule({
   }],
 });
 const configuredAccess = eventAccessFromSchedule(schedule, "dates");
+const venue = parseEventVenue({
+  type: "physical",
+  venueId: "test-venue",
+  name: "Test venue",
+  address: { city: "Manila", country: "Philippines", countryCode: "PH" },
+});
 const admission = parseEventAdmission({
   attendanceMode: "in-person",
   mode: "general-admission",
@@ -73,6 +80,7 @@ const paidBenefit = {
 
 const event = createTestEvent({
   schedule,
+  venue,
   admission,
   lifecycle,
   benefits: [includedBenefit, paidBenefit],

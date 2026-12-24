@@ -74,7 +74,7 @@ class EventAuthorityImpl implements EventAuthority {
   #majikKey: MajikKey;
   #identity: EventAuthorityIdentity;
   #rotationRevision: number;
-  readonly #contextProvider?: () => EventAuthorityContextState;
+  readonly #contextProvider: (() => EventAuthorityContextState) | undefined;
   #bundle: AuthorityTrustBundle | undefined;
   #checkpoint: AuthorityManifestCheckpoint | undefined;
   #authorityContext: AuthorityContextReference | undefined;

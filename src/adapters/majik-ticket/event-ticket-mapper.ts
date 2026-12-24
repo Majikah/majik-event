@@ -1,11 +1,10 @@
 import {
   parseIssuerId,
   type EventTicketInclusion,
-  type TicketMetadata,
   type TicketProfileDraftInput,
   type EventAccess,
 } from "@majikah/majik-ticket";
-import type { EventMetadataExtension, EventMetadata } from "../../core/domain/metadata/event-metadata.js";
+import type { EventMetadataExtension, EventMetadata, EventTicketMetadata } from "../../core/domain/metadata/event-metadata.js";
 import type { MajikEvent } from "../../core/domain/event/majik-event.js";
 import type { EventTicketDraftInput, EventTicketIssueInput } from "../../core/domain/ticketing/event-ticket-issue-input.js";
 import type { EventTicketMetadataOverride } from "../../core/domain/ticketing/event-ticket-metadata.js";
@@ -39,15 +38,17 @@ export function toEventTicketDraftInput<
   assertAllowedKeys(source, INPUT_KEYS, "Event ticket issue input");
 
   const issuerId = parseIssuerId(requiredValue(source, "issuerId"));
-  const attendanceMode = requiredValue(source, "attendanceMode");
+  const attendanceModeValue = requiredValue(source, "attendanceMode");
   const access = canonicalizeTicketAccess(parseEventAccess(requiredValue(source, "access")));
   const validity = requiredValue(source, "validity");
   const usage = requiredValue(source, "usage");
   const signingPolicy = requiredValue(source, "signingPolicy");
 
-  if (attendanceMode !== event.admission.attendanceMode) {
+  if (attendanceModeValue !== event.admission.attendanceMode) {
     throw new TypeError("Ticket attendanceMode must match the event's configured admission mode.");
   }
+  // The untrusted request value is accepted only after matching validated event configuration.
+  const attendanceMode = event.admission.attendanceMode;
   if (event.schedule === undefined) throw new TypeError("Ticket issuance requires a scheduled event.");
   assertAccessWithinConfiguredAdmission(access, event.admission.access);
   assertEventAdmissionCompatible(

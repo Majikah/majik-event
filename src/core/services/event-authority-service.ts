@@ -591,7 +591,8 @@ function sortJson(value: import("@majikah/majik-ticket").TicketJsonValue): impor
   if (Array.isArray(value)) return value.map(sortJson);
   if (value !== null && typeof value === "object") {
     const result: Record<string, import("@majikah/majik-ticket").TicketJsonValue> = {};
-    for (const key of Object.keys(value).sort()) result[key] = sortJson(value[key]!);
+    const record = value as { readonly [key: string]: import("@majikah/majik-ticket").TicketJsonValue };
+    for (const key of Object.keys(record).sort()) result[key] = sortJson(record[key]!);
     return result;
   }
   return value;

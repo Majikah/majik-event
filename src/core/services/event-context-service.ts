@@ -83,7 +83,8 @@ function canonicalize(value: TicketJsonValue): TicketJsonValue {
   if (Array.isArray(value)) return value.map((entry) => canonicalize(entry));
   if (value !== null && typeof value === "object") {
     const target: Record<string, TicketJsonValue> = {};
-    for (const key of Object.keys(value).sort()) target[key] = canonicalize(value[key]!);
+    const record = value as { readonly [key: string]: TicketJsonValue };
+    for (const key of Object.keys(record).sort()) target[key] = canonicalize(record[key]!);
     return target;
   }
   return value;
