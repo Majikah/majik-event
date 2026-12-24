@@ -178,3 +178,30 @@ Use MajikTicket's public services as separate stages: MajikTicketIssuanceCoordin
 For in-person, online, and hybrid convenience issue helpers, MajikTicket supplies attendanceMode; omit that field from profileData passed to those helpers. When creating a generic event-entry draft, the full entitlement shape requires attendanceMode, access, and partySize. Delegate profile validation and canonical encoding to MajikTicket.
 
 **Important V1 limit:** the generic MajikTicket V1 redemption counter is ticket-wide. Signed date/session allowlists and inclusion redemption schedules do not create separate per-date, per-session, or per-inclusion usage counters. Any such quotas or item fulfilment guarantees belong to an application-owned atomic transaction/store. A paid-add-on purchaseRef is only a linkage reference; verify payment settlement in the host system before issuing the inclusion. The Node-only FileRedemptionStore is same-host only and does not coordinate disconnected scanners.
+
+
+## Supported event formats
+
+A single MajikEvent aggregate is designed to represent seat-based events, concerts, online/hybrid events, multi-day events, freebies/giveaways, plus-one/two/larger parties, theater performances, movie-house screenings, clubs, seminars and contests. Categories do not create separate event classes or ticket protocols; seating, attendance, dates/sessions, party size and benefits are composable capabilities.
+
+MajikTicket event-entry@1 already carries attendance mode, date/session access, total party size, optional seat assignments and optional inclusions. partySize includes the primary attendee: plus-one is two people, plus-two is three. A seat claim does not reserve inventory. The host application owns seat inventory, booking, payment and benefit fulfillment.
+
+Contest events can issue admission or participant-access tickets. Submissions, judging, scoring, voting and prize adjudication remain separate contest/application capabilities.
+
+## Event lifecycle and metadata
+
+The planned V1 lifecycle is draft, scheduled, ongoing, postponed, moved, cancelled and completed. Transitions are explicit, validated and append-only; cancelled/completed are terminal. Only scheduled/ongoing events can issue new tickets. Signed context reflects cancellation; ticket revocation is a separate MajikTicket status update.
+
+EventMetadata<TCustom> has required and optional fields plus caller-typed custom fields. name is required, while schedule/presentation fields are optional so unscheduled drafts can exist. Pure conversion/parsing functions and event methods convert to/from MajikTicket's generic TicketMetadata. The projection remains detached display-only metadata, not signed admission data.
+
+## Two ticket issuance paths
+
+The high-level event.issueTicket(ticketSdk, input) method maps event state and delegates to MajikTicket.issueEvent(), returning PendingTicket. The low-level event.toTicketDraftInput(input) returns the exact typed event-entry@1 input for direct use with MajikTicket.createEventDraft() or issueEvent(). The event authority key is not the issuer key; the issuer remains separate and explicitly delegated.
+
+## Separate future manager
+
+MajikEventManager is a future orchestration/ownership layer for applications that need to coordinate both MajikEvent and MajikTicket instances or collections. It is not part of the event aggregate or this initial implementation. MajikEvent may directly depend on MajikTicket; MajikTicket must never depend on MajikEvent.
+
+## Protocol, source layout and type safety
+
+MajikEvent will have its own versioned event-domain protocol, independent of MJKTIX, with exact V1 dispatch and no fallback parsing. Core domain/protocol/services/validation live under src/core; shared pure helpers under src/utils; MajikTicket adapters under src/adapters/majik-ticket; public facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are required; no explicit or inferred any is permitted.

@@ -281,3 +281,13 @@ Compose three separate stages:
 For issueInPersonEvent, issueOnlineEvent, and issueHybridEvent, omit attendanceMode from profileData because the helpers provide it. Generic event-entry@1 authoring with the entitlement shape requires attendanceMode, access, and partySize. Let MajikTicket own exact schema bounds and canonical encoding.
 
 MJKTIX V1 redemption is ticket-wide only. Do not claim per-date, per-session, or per-inclusion counters are implemented by MajikTicket. Any such quota or item fulfilment guarantee requires an application-owned atomic transaction/store. A purchaseRef is not payment evidence; the host verifies settlement before granting paid-add-on inclusions. Persist and reuse exact redemption attempts on uncertain responses. FileRedemptionStore is available from the /node subpath and only coordinates on one host.
+
+
+## Scope extension: complete event coverage and direct ticketing
+
+The original foundation tasks establish the event aggregate, event-owned MajikKey and first MajikTicket trust boundary. The expanded event-format matrix, lifecycle state machine, extensible EventMetadata conversions, high-/low-level ticketing surface, separate future MajikEventManager boundary, event-domain V1 protocol, source layout and root facade are specified in:
+
+- docs/superpowers/specs/2026-12-23-majik-event-domain-design.md, Section 15
+- docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md
+
+Do not interpret the original foundation plan as covering these additional behaviors by implication. Execute the expansion plan after its foundation dependencies exist. MajikEventManager is explicitly excluded.
