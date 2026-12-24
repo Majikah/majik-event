@@ -159,3 +159,10 @@ The consolidated Phase 6 change adds public issuer-side `EventTicketLifecycle`, 
 Eligibility now requires the scanner's independently configured EventId and the actual date or session being admitted; a configured gate must also match. The verifier rejects missing, malformed, accessor-backed, inherited, or mismatched scan context. Issuer construction checks the authenticated manifest, signer roster, authority identity, and current bounded issuer delegation. Receipt signing uses a distinct identity from every authority/issuer/staff/holder signer.
 
 The new end-to-end test exercises coordinated issuance/finalization, canonical ticket serialization, independent scanner verification, atomic ticket-wide redemption and exact attempt replay through MajikTicket's Node FileRedemptionStore. The store is same-host only; no distributed coordination, per-date/session/inclusion quota counter, seat inventory, or payment settlement service is added. The full Windows `npm run check` remains a required verification gate.
+
+## PR #11 verification follow-up — 2026-12-25
+
+The first reported Windows Phase 6 run exposed optional profile-storage typing, the undeclared admission-options interface, an attendance-entitlement union mismatch, a test import of a MajikTicket adapter that is not in the 1.0.0 root export surface, and a non-monotonic fixed-time test fixture. The branch now corrects those type boundaries, signs test receipts through the supported Majik Signature API, and derives event, issuer-delegation, trust, and retry timestamps from the runtime clock.
+
+The complete Windows `npm run check` and generated API inventory remain pending. Neither verification gate is marked complete until rerun.
+
