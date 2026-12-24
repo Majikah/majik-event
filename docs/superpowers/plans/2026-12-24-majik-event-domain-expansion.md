@@ -212,9 +212,9 @@ test/
 - `src/index.ts` is the only package-root barrel. It explicitly re-exports the approved public facade, factories and public types; it does not use wildcard exports from internal implementation folders.
 - `src/core/domain/event/majik-event.ts` owns the aggregate-root implementation. `src/majik-event.ts` only re-exports the stable public facade, factories and public types; it contains no domain logic.
 - `src/core/domain/**` contains event-owned concepts and their value types. It must not import Node APIs, storage SDKs, network clients or MajikTicket internal paths.
-- `src/core/identity/event-identifiers.ts` imports/re-exports the canonical MajikTicket identity types. It must not create replacement brands for EventId, AuthorityId, AuthorityKeyId, SignerId or IssuerId.
+- `src/core/domain/identity/event-identifiers.ts` imports/re-exports the canonical MajikTicket identity types. It must not create replacement brands for EventId, AuthorityId, AuthorityKeyId, SignerId or IssuerId.
 - `src/core/domain/authority/**` owns the safe EventAuthority boundary. The MajikKey instance is private to EventAuthority and never appears in a public snapshot.
-- Cross-event key-fingerprint uniqueness is an application/repository responsibility. Do not create an unused port or claim that one in-memory MajikEvent instance can enforce uniqueness across independently persisted events.
+- Cross-event key-fingerprint uniqueness must be enforced by the application's event repository/registry when events are persisted or attached. Do not create an unused SDK port or claim that one in-memory MajikEvent instance can enforce uniqueness across independently persisted events.
 - `src/core/protocol/**` owns only the MajikEvent snapshot format and strict version dispatch. It must not reuse MJKTIX serialization or fall back to V1 for an unknown version.
 - `src/core/services/**` coordinates domain behavior; `src/core/validation/**` owns runtime validation from `unknown`.
 - `src/adapters/majik-ticket/**` is the only location that translates event-domain objects into MajikTicket contracts. Import only MajikTicket's public package root.
@@ -574,13 +574,6 @@ export type EventMetadata<TCustom extends EventMetadataExtension = Record<never,
 export type EventTicketMetadata<TCustom extends EventMetadataExtension = Record<never, never>> =
   TicketMetadata<EventMetadata<TCustom>>;
 
-export type EventTicketMetadataOverride<
-  TCustom extends EventMetadataExtension = Record<never, never>,
-> = Partial<Pick<
-  EventMetadata<TCustom>,
-  "color" | "price" | "image" | "displayReference" | "websiteUrl" | "description" | "organizer"
->> & Partial<EventMetadataCustomFields<TCustom>>;
-
 export type EventMetadataExtensionParser<TCustom extends EventMetadataExtension> =
   (customFields: Readonly<Record<string, unknown>>) => TCustom;
 
@@ -620,6 +613,13 @@ export type EventPartySizeInput =
       readonly partySize?: never;
     };
 
+export type EventTicketMetadataOverride<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+> = Partial<Pick<
+  EventMetadata<TCustom>,
+  "color" | "price" | "image" | "displayReference" | "websiteUrl" | "description" | "organizer"
+>> & Partial<EventMetadataCustomFields<TCustom>>;
+
 export type EventTicketIssueInput<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > = EventPartySizeInput & {
@@ -637,7 +637,7 @@ export type EventTicketIssueInput<
   readonly holderPolicy?: TicketHolderPolicy;
   readonly transferPolicy?: TicketTransferPolicy;
   readonly supersedes?: TicketSupersessionReference;
-  readonly metadata?: EventMetadata<TCustom>;
+  readonly metadata?: EventTicketMetadataOverride<TCustom>;
 };
 
 export type EventTicketDraftInput<
@@ -722,6 +722,11 @@ The root must not expose `MajikKey`, `key`, `majikKey`, raw private-key accessor
 export class MajikEvent<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > {
+  private constructor(
+    state: MajikEventInternalState<TCustom>,
+    authority: EventAuthority,
+  );
+
   static create<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -824,6 +829,11 @@ The root's `authority` property exposes this safe component, not the MajikKey in
 
 ~~~ts
 export class EventAuthority {
+  private constructor(
+    state: EventAuthorityInternalState,
+    key: MajikKey,
+  );
+
   readonly authorityId: AuthorityId;
   readonly identity: Readonly<EventAuthorityIdentity>;
   readonly state: Readonly<EventAuthorityState>;
@@ -848,6 +858,26 @@ export class EventAuthority {
   ): Promise<EventAuthorityKeyRotationResult>;
 }
 ~~~
+
+Exact public authority identity/state types:
+
+~~~ts
+export interface EventAuthorityIdentity {
+  readonly authorityId: AuthorityId;
+  readonly signerId: SignerId;
+  readonly authorityKeyId: AuthorityKeyId;
+  readonly keyFingerprint: MajikKeyFingerprint;
+  readonly publicIdentity: TicketAuthorityIdentity;
+}
+
+export interface EventAuthorityState {
+  readonly lockState: "locked" | "unlocked";
+  readonly activeAuthorityKeyId: AuthorityKeyId;
+  readonly rotationRevision: number;
+}
+~~~
+
+`EventAuthorityIdentity.publicIdentity` is MajikTicket's public X25519 identity descriptor. `keyFingerprint` must match that descriptor's `publicKeyFingerprint`; the MajikKey handle itself never appears in either interface. `EventAuthorityState` is a read-only state projection, not an authority key API.
 
 Exact authority-operation inputs/results:
 
@@ -890,7 +920,7 @@ export interface EventIssuerRevocationResult {
 }
 
 export interface EventAuthorityKeyRotationInput {
-  readonly nextKeySource: Exclude<MajikEventKeySource, { readonly kind: "instance" }> | MajikEventKeySource;
+  readonly nextKeySource: Exclude<MajikEventKeySource, { readonly kind: "instance" }>;
   readonly effectiveAt: string;
   readonly reason: string;
 }
@@ -904,6 +934,41 @@ export interface EventAuthorityKeyRotationResult {
 ~~~
 
 These results are composed from MajikTicket's exported authority-record contracts; MajikEvent must not fork their schemas, signature transcripts, digests or canonical encoding. Bootstrap returns a trust anchor for out-of-band provisioning plus the signed trust bundle/checkpoint; it does not itself distribute or persist them. Delegation/revocation and rotation append a new signed manifest revision. A revoked delegation is removed from the next manifest; prior manifests remain immutable and available for historical ticket verification. Rotation must prove possession of a genuinely distinct new key and reject the current authority fingerprint; key reuse is not rotation. All signing operations fail closed while locked. An issuer uses a separate signer identity, AuthorityKeyId and MajikKey account, and the authority manifest must carry a bounded explicit issuance delegation.
+
+### Exact event-owned key-source type
+
+The discriminant is mandatory; no input auto-detection is allowed:
+
+~~~ts
+export type MajikEventKeySource =
+  | {
+      readonly kind: "generate";
+      readonly vaultPassphrase: string;
+      readonly label?: string;
+      readonly mnemonicLanguage?: MnemonicLanguage;
+    }
+  | {
+      readonly kind: "mnemonic";
+      readonly mnemonic: string;
+      readonly vaultPassphrase: string;
+      readonly label?: string;
+      readonly mnemonicLanguage?: MnemonicLanguage;
+    }
+  | {
+      readonly kind: "instance";
+      readonly key: MajikKey;
+    }
+  | {
+      readonly kind: "dangerous-json";
+      readonly json: MajikKeyDangerousJSON | string;
+    };
+~~~
+
+- `generate` creates a new 24-word recovery phrase, returns it once in `MajikEventCreationResult`, and never stores it in the aggregate or snapshot.
+- `mnemonic` imports the caller-supplied phrase and never returns a copy of it.
+- `instance` adopts an actual unlocked, core-complete MajikKey; it is not cloned and the caller transfers ownership to this event.
+- `dangerous-json` is an explicit migration/secret-injection path only. It must call `MajikKey.fromDangerousJSON()`; never auto-detect or persist this input.
+- All paths validate the core key set and derive the authority's public identity from the adopted key. A failed creation returns no partially initialized event.
 
 ### Exact factory and creation input types
 
@@ -1059,8 +1124,8 @@ This is the required type inventory. A public type must be exported from its sub
 | `domain/content/event-tag.ts` | `EventTag`. |
 | `domain/content/event-image.ts` | `EventImage` (type-only alias to MajikTicket's public `EventImage`; do not create a second image wire shape). |
 | `domain/content/event-social-link.ts` | `EventSocialLink`. |
-| `domain/metadata/event-metadata.ts` | `EventMetadataRequiredFields`, `EventMetadataOptionalFields`, `EventMetadataExtension`, `ReservedEventMetadataKey`, `EventMetadataCustomFields<TCustom>`, `EventMetadata<TCustom>`, `EventMetadataExtensionParser<TCustom>`, `EventTicketMetadata<TCustom>`, `EventTicketMetadataOverride<TCustom>`. |
-| `domain/ticketing/event-ticket-issue-input.ts` | `EventTicketIssueInput<TCustom>`, `EventTicketDraftInput<TCustom>`. It imports and intersects the single `EventPartySizeInput` declaration from admission; do not redeclare it. |
+| `domain/metadata/event-metadata.ts` | `EventMetadataRequiredFields`, `EventMetadataOptionalFields`, `EventMetadataExtension`, `ReservedEventMetadataKey`, `EventMetadataCustomFields<TCustom>`, `EventMetadata<TCustom>`, `EventMetadataExtensionParser<TCustom>`, `EventTicketMetadata<TCustom>`. |
+| `domain/ticketing/event-ticket-issue-input.ts` | `EventTicketIssueInput<TCustom>`, `EventTicketDraftInput<TCustom>`, `EventTicketMetadataOverride<TCustom>`. It imports and intersects the single `EventPartySizeInput` declaration from admission; do not redeclare it. |
 | `domain/ticketing/event-ticket-metadata.ts` | `EventTicketMetadataOverride<TCustom>` and event-entry metadata projection aliases only; do not duplicate MajikTicket's profile schema. |
 | `protocol/types.ts` | `EventProtocolDescriptor`, `EventProtocolHandler<TSnapshot>`, `EventProtocolRegistry`, `EventProtocolDispatcher`, `EventProtocolParseResult`. |
 | `protocol/errors.ts` | `EventProtocolError`, `UnsupportedEventProtocolVersionError`, `InvalidEventProtocolError`. |
@@ -1068,11 +1133,13 @@ This is the required type inventory. A public type must be exported from its sub
 | `services/**` | Internal service classes and result helpers only; export only when a consumer-facing API is explicitly listed above. |
 | `validation/**` | Internal parser/validator types remain private unless they are explicitly listed above. |
 
-### Required external type imports (do not redeclare)
+### Required external public imports (do not redeclare)
 
 From `@majikah/majik-key`: `MajikKey`, `MajikKeyDangerousJSON`, `MajikKeyJSON`, `MnemonicLanguage` and the canonical `MajikKeyFingerprint` type.
 
-From `@majikah/majik-ticket`: `MajikTicket`, `CryptoIdentifierProvider`, `UUIDv4Generator`, `parseAuthorityId`, `EventId`, `AuthorityId`, `AuthorityKeyId`, `SignerId`, `IssuerId`, `PendingTicket`, `TicketMetadata`, `TicketMetadataValue`, `TicketProfileDraftInput`, `EventTicketInclusion`, `EventAttendanceMode`, `EventAccess`, `EventImage`, `TicketValidityRequest`, `TicketUsagePolicy`, `TicketSigningPolicy`, `TicketHolderPolicy`, `TicketTransferPolicy`, `TicketSupersessionReference`, `AuthorityContextReference`, `AuthorityManifestPolicy`, `AuthorityIssuerDelegation`, `AuthorityKeyTransition`, `AuthorityTrustAnchor`, `AuthorityTrustBundle`, `AuthorityManifestCheckpoint`, `AuthoritySignerRosterSnapshot`, `SignedAuthorityManifest`, `SignedTicketStatusUpdate`, `SignedAuthorityContextUpdate`, `TicketAuthorityIdentity`, `TicketSignerIdentity`, `TicketTrustReference`, `AuthorityContextSnapshot`, `AuthorityContextResolution`, `AuthoritySignerRosterResolver`, `TicketStatusResolver`, `TrustResolver` and the documented eligibility/authority-record contracts.
+Runtime values from `@majikah/majik-ticket`: `MajikTicket`, `CryptoIdentifierProvider`, `UUIDv4Generator`, `parseAuthorityId`.
+
+Types from `@majikah/majik-ticket`: `PendingTicket`, `EventId`, `AuthorityId`, `AuthorityKeyId`, `SignerId`, `IssuerId`, `PendingTicket`, `TicketMetadata`, `TicketMetadataValue`, `TicketProfileDraftInput`, `EventTicketInclusion`, `EventAttendanceMode`, `EventAccess`, `EventImage`, `TicketValidityRequest`, `TicketUsagePolicy`, `TicketSigningPolicy`, `TicketHolderPolicy`, `TicketTransferPolicy`, `TicketSupersessionReference`, `AuthorityContextReference`, `AuthorityManifestPolicy`, `AuthorityIssuerDelegation`, `AuthorityKeyTransition`, `AuthorityTrustAnchor`, `AuthorityTrustBundle`, `AuthorityManifestCheckpoint`, `AuthoritySignerRosterSnapshot`, `SignedAuthorityManifest`, `SignedTicketStatusUpdate`, `SignedAuthorityContextUpdate`, `TicketAuthorityIdentity`, `TicketSignerIdentity`, `TicketTrustReference`, `AuthorityContextSnapshot`, `AuthorityContextResolution`, `AuthoritySignerRosterResolver`, `TicketStatusResolver`, `TrustResolver` and the documented eligibility/authority-record contracts.
 
 The exact public package version must be checked when implementation starts. If a listed imported type has a different current exported name, stop and amend this contract based on the actual public root exports; never import an internal path or silently create a local substitute.
 
