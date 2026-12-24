@@ -59,11 +59,12 @@ describe("EventTicketLifecycle attendance helper routing", () => {
         toTicketDraftInput: vi.fn(() => draft),
       } as unknown as MajikEvent;
       const pending = { ticketId: "pending-phase6" } as unknown as PendingTicket;
-      const ticket = {
+      const helpers = {
         issueInPersonEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
         issueOnlineEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
         issueHybridEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
-      } as unknown as MajikTicket;
+      };
+      const ticket = helpers as unknown as MajikTicket;
       const lifecycle = new EventTicketLifecycle(
         event,
         ticket,
@@ -74,7 +75,7 @@ describe("EventTicketLifecycle attendance helper routing", () => {
       await expect(lifecycle.issue({} as never)).resolves.toBe(pending);
       expect(event.toTicketDraftInput).toHaveBeenCalledOnce();
 
-      const helper = ticket[helperName] as ReturnType<typeof vi.fn>;
+      const helper = helpers[helperName];
       expect(helper).toHaveBeenCalledOnce();
       const helperInput = helper.mock.calls[0]?.[0] as EventAttendanceDraftInput;
       expect(helperInput.profileData).toEqual({
@@ -89,7 +90,7 @@ describe("EventTicketLifecycle attendance helper routing", () => {
       });
       expect(helperInput.profileData).not.toHaveProperty("attendanceMode");
 
-      for (const [name, candidate] of Object.entries(ticket)) {
+      for (const [name, candidate] of Object.entries(helpers)) {
         if (name !== helperName && typeof candidate === "function") {
           expect(candidate).not.toHaveBeenCalled();
         }
