@@ -24,6 +24,7 @@ export interface EventAuthorityKeyRotationResult {
   readonly checkpoint: AuthorityManifestCheckpoint;
   readonly identity: EventAuthorityIdentity;
   readonly previousKeyFingerprint: MajikKeyFingerprint;
+  readonly reason: string;
   readonly recoveryPhrase?: string;
   readonly nextSigner: TicketSignerIdentity;
 }

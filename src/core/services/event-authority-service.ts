@@ -22,7 +22,6 @@ import {
   type AuthoritySignerRosterSnapshot,
   type AuthorityTrustAnchor,
   type AuthorityTrustBundle,
-  type EventAuthorityIdentity,
   type SignedAuthorityContextUpdate,
   type SignedAuthorityManifest,
   type SignedTicketStatusUpdate,
@@ -30,6 +29,7 @@ import {
   type TicketAuthorityIdentity,
 } from "@majikah/majik-ticket";
 import type { AuthorityRecordSigner } from "@majikah/majik-ticket";
+import type { EventAuthorityIdentity } from "../domain/authority/event-authority-identity.js";
 import type { EventAuthorityContextState } from "../domain/authority/event-authority-bootstrap.js";
 import type { EventIssuerDelegationInput } from "../domain/authority/event-issuer-delegation.js";
 import type { EventAuthorityBootstrapInput } from "../domain/authority/event-authority-bootstrap.js";
