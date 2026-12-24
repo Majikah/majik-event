@@ -456,8 +456,8 @@ function isCalendarDate(value: string): boolean {
 }
 
 function sameSignerIdentity(
-  left: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: Uint8Array }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
-  right: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: Uint8Array }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
+  left: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: string }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
+  right: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: string }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
 ): boolean {
   const stringsEqual = (a: readonly string[], b: readonly string[]) =>
     [...a].sort().join("\u0000") === [...b].sort().join("\u0000");
@@ -474,7 +474,7 @@ function sameSignerIdentity(
     stringsEqual(left.scopes ?? [], right.scopes ?? []) &&
     leftKeys.length === rightKeys.length &&
     leftKeys.every((key, index) =>
-      key.id === rightKeys[index]?.id && sameBytes(key.publicKey, rightKeys[index]!.publicKey)
+      key.id === rightKeys[index]?.id && key.publicKey === rightKeys[index]!.publicKey
     );
 }
 

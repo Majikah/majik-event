@@ -15,7 +15,7 @@ const reference = {
   revision: 1,
 };
 
-function createTicket(accessDates: readonly string[] = ["2027-04-01"]): MajikTicketDocument {
+function createTicket(accessDates: readonly string[] = ["2027-04-01"], gateId?: string): MajikTicketDocument {
   return {
     ticketId: "123e4567-e89b-42d3-a456-426614174001",
     authorityId,
@@ -27,14 +27,24 @@ function createTicket(accessDates: readonly string[] = ["2027-04-01"]): MajikTic
       attendanceMode: "in-person",
       access: { mode: "dates", timeZone: "Asia/Manila", dates: accessDates },
       partySize: 2,
+      ...(gateId === undefined ? {} : { gateId }),
     },
   } as unknown as MajikTicketDocument;
 }
 
-function createContext(status: string = "scheduled", allowedDates: readonly string[] = ["2027-04-01"]): TicketEligibilityContext {
+function createContext(
+  status: string = "scheduled",
+  allowedDates: readonly string[] = ["2027-04-01"],
+  configuredGateId?: string,
+  scannerGateId?: string,
+): TicketEligibilityContext {
   return {
     now: new Date("2027-03-01T00:00:00.000Z"),
-    callerContext: { expectedEventId: eventId, calendarDate: "2027-04-01" },
+    callerContext: {
+      expectedEventId: eventId,
+      calendarDate: "2027-04-01",
+      ...(scannerGateId === undefined ? {} : { gateId: scannerGateId }),
+    },
     authorityContext: {
       reference,
       freshness: "current",
@@ -51,6 +61,7 @@ function createContext(status: string = "scheduled", allowedDates: readonly stri
             minPartySize: 1,
             maxPartySize: 4,
             access: { mode: "dates", timeZone: "Asia/Manila", dates: allowedDates },
+            ...(configuredGateId === undefined ? {} : { gateId: configuredGateId }),
           },
           schedule: {
             timeZone: "Asia/Manila",
@@ -137,6 +148,78 @@ describe("EventTicketEligibilityEvaluator", () => {
     await expect(evaluator.evaluate(createTicket(), otherDate)).resolves.toMatchObject({
       status: "denied",
     });
+  });
+
+
+  it("requires the configured gate to match the scanner location", async () => {
+    const evaluator = new EventTicketEligibilityEvaluator();
+    await expect(
+      evaluator.evaluate(createTicket(["2027-04-01"], "gate-a"), createContext("scheduled", ["2027-04-01"], "gate-a")),
+    ).resolves.toMatchObject({ status: "indeterminate" });
+    await expect(
+      evaluator.evaluate(createTicket(["2027-04-01"], "gate-a"), createContext("scheduled", ["2027-04-01"], "gate-a", "gate-b")),
+    ).resolves.toMatchObject({ status: "denied" });
+    await expect(
+      evaluator.evaluate(createTicket(["2027-04-01"], "gate-a"), createContext("scheduled", ["2027-04-01"], "gate-a", "gate-a")),
+    ).resolves.toMatchObject({ status: "authorized" });
+  });
+
+  it("requires and enforces the actual session for session-based access", async () => {
+    const sessionTicket = {
+      ...createTicket(),
+      profileData: {
+        eventId,
+        scheduleRevisionAtIssue: 1,
+        attendanceMode: "in-person",
+        access: { mode: "sessions", sessionIds: ["session-a"] },
+        partySize: 2,
+      },
+    } as unknown as MajikTicketDocument;
+    const base = createContext();
+    const sessionContext = {
+      ...base,
+      authorityContext: {
+        ...base.authorityContext!,
+        payload: {
+          state: "active",
+          value: {
+            eventId,
+            status: "scheduled",
+            admission: {
+              attendanceMode: "in-person",
+              mode: "general-admission",
+              minPartySize: 1,
+              maxPartySize: 4,
+              access: { mode: "sessions", sessionIds: ["session-a"] },
+            },
+            schedule: {
+              timeZone: "Asia/Manila",
+              dates: [{ calendarDate: "2027-04-01" }],
+              sessions: [{ sessionId: "session-a" }],
+            },
+            inclusions: [],
+          },
+        },
+      },
+    } as TicketEligibilityContext;
+    await expect(
+      new EventTicketEligibilityEvaluator().evaluate(sessionTicket, {
+        ...sessionContext,
+        callerContext: { expectedEventId: eventId },
+      }),
+    ).resolves.toMatchObject({ status: "indeterminate" });
+    await expect(
+      new EventTicketEligibilityEvaluator().evaluate(sessionTicket, {
+        ...sessionContext,
+        callerContext: { expectedEventId: eventId, sessionId: "session-b" },
+      }),
+    ).resolves.toMatchObject({ status: "denied" });
+    await expect(
+      new EventTicketEligibilityEvaluator().evaluate(sessionTicket, {
+        ...sessionContext,
+        callerContext: { expectedEventId: eventId, sessionId: "session-a" },
+      }),
+    ).resolves.toMatchObject({ status: "authorized" });
   });
 
   it("denies ticket access broader than the authenticated admission allowlist", async () => {

@@ -177,7 +177,7 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
     for (const field of ["admissionClass", "section", "gateId"] as const) {
       const configured = payload.admission?.[field];
       const claimed = profileData[field];
-      if (configured !== undefined && claimed !== configured) {
+      if (claimed !== configured) {
         return outcome(
           "denied",
           ticketId,
@@ -185,6 +185,24 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
           "Ticket " +
             field +
             " no longer matches the event's configured admission policy.",
+        );
+      }
+    }
+    if (payload.admission?.gateId !== undefined) {
+      if (scanContext.gateId === undefined) {
+        return outcome(
+          "indeterminate",
+          ticketId,
+          MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+          "Gate-restricted admission requires the scanner's actual gateId.",
+        );
+      }
+      if (scanContext.gateId !== payload.admission.gateId) {
+        return outcome(
+          "denied",
+          ticketId,
+          MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "The ticket is not valid at the scanned gate.",
         );
       }
     }
