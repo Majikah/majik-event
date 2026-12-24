@@ -6,6 +6,7 @@ import type {
 import type { MajikEvent } from "./majik-event.js";
 import type { EventStatus } from "./event-status.js";
 import type { EventAuthorityContextReference } from "../authority/event-authority-state.js";
+import type { EventMetadataExtension } from "../metadata/event-metadata.js";
 
 /**
  * Audit reference for the principal or system that explicitly requested a
@@ -66,7 +67,7 @@ export interface EventLifecycleTransitionRecord {
 }
 
 export interface EventLifecycleTransitionResult<
-  TCustom extends object = Record<never, never>,
+  TCustom extends EventMetadataExtension = Record<never, never>,
 > {
   readonly event: MajikEvent<TCustom>;
   readonly transition: EventLifecycleTransitionRecord;

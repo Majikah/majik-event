@@ -108,7 +108,9 @@ function parsePrice(value: unknown): MajikMoney {
     if (roundTrip.amount !== data.amount || roundTrip.currency !== data.currency) {
       invalid("price", "must round-trip exactly through MajikMoney JSON.");
     }
-    return Object.freeze(copy);
+    // MajikMoney is an immutable value object with private state; freezing its
+    // wrapper erases TypeScript's private-member compatibility in Readonly<T>.
+    return copy;
   } catch (cause) {
     if (cause instanceof TypeError && cause.message.startsWith("price:")) throw cause;
     invalid("price", "contains an unsupported MajikMoney value.");

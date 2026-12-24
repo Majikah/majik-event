@@ -113,7 +113,7 @@ export class MajikEvent<TCustom extends EventMetadataExtension=Record<never,neve
   const combined:Record<string,unknown>={...this.#metadataExtensions,...base};
   return parseEventMetadata<TCustom>(combined);
  }
- toTicketMetadata():EventTicketMetadata<TCustom>{return eventMetadataToTicketMetadata(this.metadata);}
+ toTicketMetadata():EventTicketMetadata<TCustom>{return eventMetadataToTicketMetadata<TCustom>(this.metadata);}
  get capabilities():readonly EventCapability[]{return deriveEventCapabilities({...(this.#schedule===undefined?{}:{schedule:this.#schedule}),...(this.#seating===undefined?{}:{seating:this.#seating}),admission:this.#admission,benefits:this.#benefits});}
  /** @internal Task 4's public factory calls this only with validated state. */
  static fromValidatedState<TCustom extends EventMetadataExtension>(state:MajikEventInternalState<TCustom>,authority:EventAuthority):MajikEvent<TCustom>{return new MajikEvent(state,authority);}

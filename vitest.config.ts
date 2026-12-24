@@ -1,6 +1,11 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // The factory and MajikTicket's signer adapter must resolve one runtime
+  // MajikKey constructor; duplicate ESM module instances break instanceof.
+  resolve: {
+    dedupe: ["@majikah/majik-key"],
+  },
   test: {
     environment: "node",
     include: ["test/**/*.test.ts"],

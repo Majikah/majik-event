@@ -17,7 +17,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 4: session-only schedule timestamps contribute to event-level metadata; unsupported Ticket-reserved `metadataRefreshUrl` is rejected.
 - [x] Task 3: Domain models, validators, aggregate operations and requested event scenario matrix merged in PR #6.
 - [x] Task 4 implementation: generic EventMetadata, safe custom extensions, detached TicketMetadata conversions, derived metadata projection and MajikKey-backed factory are implemented in PR #7.
-- [ ] Task 4 verification: run `npm run check` locally; Task 5+ ticket issuance, V1 persistence/serialization, root public API and release remain open.
+- [ ] Task 4 verification: rerun `npm run check` after the follow-up fixes for generic constraints, MajikMoney's immutable value typing and Vitest MajikKey module deduplication; Task 5+ ticket issuance, V1 persistence/serialization, root public API and release remain open.
 
 ## Repository foundation
 
@@ -182,3 +182,12 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [ ] No explicit or inferred any is introduced; untrusted data is unknown until validated.
 - [ ] Type-level tests cover metadata extensions, mutually exclusive party inputs, ticket input compatibility and root imports.
 - [ ] Integration tests cover the required event-use-case matrix and combined capabilities.
+
+
+### Task 4 local-check follow-up
+
+- [x] Correct `EventLifecycleTransitionResult<TCustom>` to use the same `EventMetadataExtension` generic constraint as `MajikEvent<TCustom>`.
+- [x] Pass `TCustom` explicitly through `toTicketMetadata()` to avoid TypeScript inference widening the metadata intersection.
+- [x] Avoid `Object.freeze()`'s `Readonly<MajikMoney>` return type around MajikMoney's private-field value object.
+- [x] Deduplicate `@majikah/majik-key` in Vitest so the factory and MajikTicket inline adapter share one runtime class identity.
+- [ ] Verify `npm run check` in the Windows development environment.
