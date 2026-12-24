@@ -1,6 +1,6 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** Package/protocol foundation (PR #4) and lifecycle/authority foundation (PR #5) are merged. The expanded event-domain implementation (Task 3) is under Draft PR #6 (`feat/event-composable-domains`). A follow-up fixes normalized schedule output types and partial content construction; rerun `npm run check` to verify.
+**Current status (2026-12-24):** Package/protocol foundation (PR #4) and lifecycle/authority foundation (PR #5) are merged. The expanded event-domain implementation (Task 3) is under PR #6 (`feat/event-composable-domains`). Follow-up fixes cover normalized schedule output types, partial content construction, and removal of an unused schedule-amendment type import; rerun `npm run check` to verify.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
