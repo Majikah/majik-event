@@ -1,0 +1,147 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  createTicketDigest,
+  parseAuthorityKeyId,
+  parseIssuerId,
+  parseSignerId,
+  type MajikTicket,
+  type PendingTicket,
+} from "@majikah/majik-ticket";
+import { createEventSchedule } from "../../src/core/services/event-schedule-service.js";
+import { createInitialEventLifecycle, transitionEventLifecycle } from "../../src/core/services/event-lifecycle-service.js";
+import { parseEventAdmission, eventAccessFromSchedule } from "../../src/core/validation/event-admission.js";
+import type { EventPartySizeInput } from "../../src/core/domain/admission/event-party-size.js";
+import type { EventTicketIssueInput } from "../../src/core/domain/ticketing/event-ticket-issue-input.js";
+import { toEventTicketDraftInput } from "../../src/adapters/majik-ticket/event-ticket-mapper.js";
+import { createTestEvent } from "../../test/domain/event-fixtures.js";
+
+const schedule = createEventSchedule({
+  timeZone: "Asia/Manila",
+  dates: [{
+    dateId: "day-one",
+    calendarDate: "2027-04-01",
+    startsAt: "2027-04-01T01:00:00.000Z",
+    endsAt: "2027-04-01T13:00:00.000Z",
+  }],
+});
+const configuredAccess = eventAccessFromSchedule(schedule, "dates");
+const admission = parseEventAdmission({
+  attendanceMode: "in-person",
+  mode: "general-admission",
+  minPartySize: 1,
+  maxPartySize: 10,
+  access: configuredAccess,
+});
+const actor = {
+  kind: "authority" as const,
+  authorityId: createTestEvent().authorityId,
+  signerId: createTestEvent().authority.identity.signerId,
+};
+const lifecycle = transitionEventLifecycle(createInitialEventLifecycle(), {
+  to: "scheduled",
+  occurredAt: "2026-12-24T09:00:00.000Z",
+  actor,
+}).lifecycle;
+
+const includedBenefit = {
+  benefitId: "welcome-kit",
+  name: "Welcome kit",
+  inclusion: {
+    inclusionId: "welcome-kit-inclusion",
+    itemRef: "catalogue/welcome-kit",
+    quantity: 1,
+    source: { mode: "included" as const },
+    redemption: { mode: "once" as const },
+  },
+};
+const paidBenefit = {
+  benefitId: "premium-addon",
+  name: "Premium add-on",
+  inclusion: {
+    inclusionId: "premium-addon-inclusion",
+    itemRef: "catalogue/premium-addon",
+    quantity: 1,
+    source: { mode: "paid-addon" as const, purchaseRef: "purchase-123" },
+    redemption: { mode: "once" as const },
+  },
+};
+
+const event = createTestEvent({
+  schedule,
+  admission,
+  lifecycle,
+  benefits: [includedBenefit, paidBenefit],
+});
+
+function createIssueInput(party: EventPartySizeInput = { partySize: 2 }): EventTicketIssueInput {
+  return {
+    ...party,
+    issuerId: parseIssuerId("box-office"),
+    attendanceMode: "in-person",
+    access: configuredAccess,
+    validity: { expiresAt: "2027-04-01T13:00:00.000Z" },
+    usage: { mode: "single" },
+    signingPolicy: {
+      authoritySignerId: event.authority.identity.signerId,
+      issuerSignerId: parseSignerId("box-office-signer"),
+      authorityKeyId: event.authority.identity.authorityKeyId,
+      issuerKeyId: parseAuthorityKeyId("box-office-key"),
+      requiredAlgorithms: [],
+      roster: { version: "1", digest: createTicketDigest("test-roster") },
+      staff: { mode: "none" },
+    },
+  };
+}
+
+describe("MajikTicket event-entry mapper", () => {
+  it("normalizes party size and defaults only guaranteed included benefits", () => {
+    const input = createIssueInput({ additionalGuests: 2 });
+    const draft = toEventTicketDraftInput(event, input);
+
+    expect(draft.profileData).toMatchObject({
+      eventId: event.eventId,
+      scheduleRevisionAtIssue: 1,
+      attendanceMode: "in-person",
+      access: configuredAccess,
+      partySize: 3,
+    });
+    expect(draft.profileData.inclusions).toEqual([includedBenefit.inclusion]);
+    expect(draft.metadata).toMatchObject({
+      name: "Test event",
+      startsAt: "2027-04-01T01:00:00.000Z",
+      endsAt: "2027-04-01T13:00:00.000Z",
+    });
+  });
+
+  it("rejects ticket access broader than the event's configured allowlist", () => {
+    expect(() => toEventTicketDraftInput(event, {
+      ...createIssueInput(),
+      access: {
+        mode: "dates",
+        timeZone: "Asia/Manila",
+        dates: ["2027-04-01", "2027-04-02"],
+      },
+    })).toThrow(/subset|configured access/i);
+  });
+
+  it("does not treat a paid-add-on purchase reference as proof of settlement", () => {
+    expect(() => toEventTicketDraftInput(event, {
+      ...createIssueInput(),
+      inclusions: [paidBenefit.inclusion],
+    })).toThrow(/settlement|payment proof/i);
+  });
+
+  it("delegates the validated high-level issue request to MajikTicket.issueEvent", async () => {
+    const pending = { ticketId: "pending-ticket" } as unknown as PendingTicket;
+    const issueEvent = vi.fn(async () => pending);
+    const ticket = { issueEvent } as unknown as MajikTicket;
+
+    await expect(event.issueTicket(ticket, createIssueInput())).resolves.toBe(pending);
+    expect(issueEvent).toHaveBeenCalledOnce();
+    expect(issueEvent.mock.calls[0]?.[0]).toMatchObject({
+      authorityId: event.authorityId,
+      issuerId: "box-office",
+      profileData: { eventId: event.eventId, partySize: 2 },
+    });
+  });
+});

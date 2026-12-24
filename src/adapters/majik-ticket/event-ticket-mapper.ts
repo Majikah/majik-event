@@ -242,5 +242,5 @@ function canonicalJson(value: unknown): string {
       JSON.stringify(key) + ":" + canonicalJson(object[key])
     ).join(",") + "}";
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "null";
 }
