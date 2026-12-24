@@ -55,6 +55,7 @@ import { join } from "node:path";
 import { KeyId, MajikKey } from "@majikah/majik-key";
 import {
   MajikKeyRedemptionReceiptSigner,
+  parseEventId,
   TICKET_ISSUANCE_SCOPE,
   parseAuthorityKeyId,
   parseIssuerId,
@@ -248,8 +249,14 @@ describe("event ticket lifecycle end-to-end", () => {
       contextFreshness: "current",
     });
 
+    const rejectedAttempt = lifecycle.createRedemptionAttempt();
+    await expect(lifecycle.redeem(finalized, {
+      expectedEventId: parseEventId("123e4567-e89b-42d3-a456-426614174099"),
+      calendarDate: "2027-04-01",
+    }, rejectedAttempt)).rejects.toThrow(/current authenticated event context/i);
+
     const firstAttempt = lifecycle.createRedemptionAttempt();
-    const firstRedemption = await lifecycle.redeem(finalized, verification, firstAttempt);
+    const firstRedemption = await lifecycle.redeem(finalized, scanContext, firstAttempt);
     expect(firstRedemption).toMatchObject({
       status: "redeemed",
       ordinal: 1,
@@ -294,8 +301,8 @@ describe("event ticket lifecycle end-to-end", () => {
     });
 
     const scannerAttempt = scanner.createRedemptionAttempt();
-    const secondRedemption = await scanner.redeem(finalized, scannerVerification, scannerAttempt);
-    const retry = await scanner.redeem(finalized, scannerVerification, scannerAttempt);
+    const secondRedemption = await scanner.redeem(finalized, scanContext, scannerAttempt);
+    const retry = await scanner.redeem(finalized, scanContext, scannerAttempt);
     expect(secondRedemption).toMatchObject({
       status: "redeemed",
       ordinal: 2,
