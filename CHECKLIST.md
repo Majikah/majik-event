@@ -19,7 +19,8 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 4 implementation: generic EventMetadata, safe custom extensions, detached TicketMetadata conversions, derived metadata projection and MajikKey-backed factory are implemented in PR #7.
 - [ ] Task 4 verification: local `npm run check` result after the generic, MajikMoney typing and Vitest dependency-inlining fixes has not been reported.
 - [x] Task 5 implementation: event-entry@1 draft mapping, high-level `issueTicket()`, signed authority bootstrap/context, issuer delegation/revocation, dual-control key rotation, trust/roster/context adapters and fail-closed eligibility are implemented on the PR #8 branch.
-- [ ] Task 5 verification: run `npm run check` in the Windows development environment; new Task 5 tests have not been executed here.
+- [x] Task 5 verification follow-up fixes: resolve the first reported mapper type/import errors, exact-optional context provider assignment, canonicalizer object indexing, incomplete lifecycle authority test double, and missing physical venue in mapper fixtures (PR #8 commit `2c910d1`).
+- [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after commit `2c910d1`; the fixes have not yet been re-tested locally.
 - [ ] Task 6+ V1 persistence/serialization, root public API, and release hardening remain open.
 
 ## Repository foundation

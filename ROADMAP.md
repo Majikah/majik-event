@@ -100,3 +100,8 @@ The mapper enforces event lifecycle, current context, event/schedule access boun
 `EventAuthority.createTicketSigningProvider()` composes the event's private authority key with separately supplied application signer bindings without returning the underlying event key. The host supplies the same provider to MajikTicket's signer and authority ports and independently provisions the trust anchor/bundle to its verifier/scanner side.
 
 Regression coverage added for mapper/issue parity, paid add-on rejection, access narrowing, malformed context envelopes, signed bootstrap, issuer delegation/revocation and dual-control key rotation. Run `npm run check` locally before considering Task 5 verified; no CI/workflow changes are part of this task.
+
+
+## Task 5 verification follow-up (2026-12-24)
+
+The first reported Windows `npm run check` run found mapper metadata/type inference issues, exact-optional context-provider typing, JSON object-index narrowing in both canonicalizers, an incomplete EventAuthority test double, and four mapper-test failures caused by a fixture without a physical venue. The PR #8 follow-up commit `2c910d1` addresses those reported items: it imports the event-specific metadata type, derives the ticket attendance mode from the validated event admission after checking the caller value, uses an explicit function-or-undefined private field, narrows JSON objects to readonly string-keyed records before indexing, reuses the complete shared EventAuthority fixture, and supplies a parsed physical venue to mapper tests. These fixes are pushed, but the full Windows `npm run check` has not yet been rerun; keep Task 5 verification open until the fresh result is reported.

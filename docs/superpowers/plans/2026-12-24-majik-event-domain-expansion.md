@@ -484,6 +484,8 @@ Steps:
 - The context/roster adapters delegate to MajikTicket's AuthorityTrustService contract. The eligibility evaluator checks the authenticated context envelope, event identity/lifecycle, attendance mode, party-size bounds, access subset, seats and inclusions. It does not redeem tickets, lock seats, or enforce atomic quotas.
 - Regression tests cover mapping/issue parity, paid add-on and access-boundary failures, malformed context envelopes, signed bootstrap/context publication, issuer authorization/revocation, and dual-control key rotation. These tests have not been run in the local Windows environment; run `npm run check` before marking Task 5 verified.
 
+- First Windows `npm run check` feedback was addressed in follow-up commit `2c910d1`: restore the event-specific `EventTicketMetadata` import and drop unused `TicketMetadata`, narrow attendance mode only after comparing against parsed event admission, type the private context provider as an explicit function-or-undefined union, cast validated JSON records before key indexing in both canonicalizers, reuse the complete shared `EventAuthority` test fixture, and provide the physical venue required by the mapper test's issuance guard. This is a code-fix record only; the latest local test run is still pending.
+
 ## Task 6: Event-domain V1 protocol handler and exact version dispatch
 
 **Files**
