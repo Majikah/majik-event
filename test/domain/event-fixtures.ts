@@ -19,7 +19,7 @@ export const testEventAuthority:EventAuthority={
  lock(){},async unlock(){},async createBootstrap(){throw new Error("Not configured in fixture.");},
  async delegateIssuer(){throw new Error("Not configured in fixture.");},async revokeIssuer(){throw new Error("Not configured in fixture.");},
  async rotateKey(){throw new Error("Not configured in fixture.");},async publishContext(){throw new Error("Not configured in fixture.");},
- assertContextCurrent(){},assertIssuerDelegated(){throw new Error("Not configured in fixture.");}
+ assertContextCurrent(){},assertIssuerDelegated(){}
 };
 export function createTestEvent(overrides:Partial<Omit<MajikEventInternalState,"eventId"|"authorityId"|"details"|"lifecycle">> & {readonly details?:MajikEventInternalState["details"];readonly lifecycle?:MajikEventInternalState["lifecycle"]}={}){
  const state:MajikEventInternalState={

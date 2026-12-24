@@ -180,12 +180,13 @@ export async function appendAuthorityManifest(input: {
   }
 
   const revision = previous.payload.revision + 1;
+  const normalizedSigners = normalizeRosterSigners(input.identity.signer, input.rosterSigners);
   const roster = createRoster(
     input.identity.authorityId,
     String(revision),
     issuedAt,
     previous.payload.validUntil,
-    input.rosterSigners,
+    normalizedSigners,
   );
   const payload: AuthorityManifestPayload = Object.freeze({
     schema: AUTHORITY_MANIFEST_SCHEMA,

@@ -1,5 +1,6 @@
 import {
   MAJIK_TICKET_ERROR,
+  type EventTicketInclusion,
   type MajikTicketDocument,
   type TicketAuthorizationResult,
   type TicketEligibilityContext,
@@ -8,67 +9,213 @@ import {
 
 /**
  * Event-entry eligibility checks against independently resolved signed context.
- * It does not redeem tickets or reserve seats; successful authorization is
- * still followed by MajikTicket's separate redemption and host transactions.
+ * It does not redeem tickets, reserve seats, or commit inclusion quotas.
  */
 export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluator {
-  async evaluate(ticket: MajikTicketDocument, context: TicketEligibilityContext): Promise<TicketAuthorizationResult> {
+  async evaluate(
+    ticket: MajikTicketDocument,
+    context: TicketEligibilityContext,
+  ): Promise<TicketAuthorizationResult> {
     const ticketId = ticket.ticketId;
     const snapshot = context.authorityContext;
     if (!snapshot || snapshot.freshness !== "current") {
-      return { status: "indeterminate", ticketId, reasonCode: MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
-        reasons: ["Current authenticated event context is unavailable."] };
+      return outcome("indeterminate", ticketId, MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+        "Current authenticated event context is unavailable.");
     }
     if (ticket.profile.id !== "event-entry") {
-      return { status: "denied", ticketId, reasonCode: MAJIK_TICKET_ERROR.UNSUPPORTED_PROFILE,
-        reasons: ["EventTicketEligibilityEvaluator accepts only event-entry tickets."] };
+      return outcome("denied", ticketId, MAJIK_TICKET_ERROR.UNSUPPORTED_PROFILE,
+        "EventTicketEligibilityEvaluator accepts only event-entry tickets.");
     }
+
     const profileData = ticket.profileData as {
       readonly eventId?: unknown;
       readonly attendanceMode?: unknown;
-      readonly access?: { readonly mode?: unknown; readonly dates?: readonly string[]; readonly sessionIds?: readonly string[] };
+      readonly access?: {
+        readonly mode?: unknown;
+        readonly timeZone?: unknown;
+        readonly dates?: readonly string[];
+        readonly sessionIds?: readonly string[];
+      };
+      readonly partySize?: unknown;
+      readonly admissionClass?: unknown;
+      readonly section?: unknown;
+      readonly gateId?: unknown;
+      readonly seatAssignments?: readonly string[];
+      readonly inclusions?: readonly EventTicketInclusion[];
     };
     const payload = snapshot.payload as {
       readonly eventId?: unknown;
       readonly status?: unknown;
-      readonly admission?: { readonly attendanceMode?: unknown };
-      readonly schedule?: { readonly dates?: readonly { readonly calendarDate?: string }[]; readonly sessions?: readonly { readonly sessionId?: string }[] };
+      readonly admission?: {
+        readonly attendanceMode?: unknown;
+        readonly mode?: unknown;
+        readonly minPartySize?: unknown;
+        readonly maxPartySize?: unknown;
+        readonly admissionClass?: unknown;
+        readonly section?: unknown;
+        readonly gateId?: unknown;
+        readonly access?: {
+          readonly mode?: unknown;
+          readonly timeZone?: unknown;
+          readonly dates?: readonly string[];
+          readonly sessionIds?: readonly string[];
+        };
+      };
+      readonly schedule?: {
+        readonly dates?: readonly { readonly calendarDate?: string }[];
+        readonly sessions?: readonly { readonly sessionId?: string }[];
+      };
+      readonly seating?: {
+        readonly seatIds?: readonly string[];
+      };
+      readonly inclusions?: readonly EventTicketInclusion[];
     };
+
     if (payload.eventId !== profileData.eventId) {
-      return { status: "denied", ticketId, reasonCode: MAJIK_TICKET_ERROR.UNAUTHORIZED_ISSUER,
-        reasons: ["Ticket eventId does not match independently authenticated event context."] };
+      return outcome("denied", ticketId, MAJIK_TICKET_ERROR.UNAUTHORIZED_ISSUER,
+        "Ticket eventId does not match independently authenticated event context.");
     }
-    if (payload.status === "cancelled" || payload.status === "completed") {
-      return { status: "denied", ticketId, reasonCode: MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
-        reasons: ["Event lifecycle state does not permit admission."] };
+    if (payload.status !== "scheduled" && payload.status !== "ongoing") {
+      return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+        "Event lifecycle state does not currently permit admission.");
     }
     if (payload.admission?.attendanceMode !== profileData.attendanceMode) {
-      return { status: "denied", ticketId, reasonCode: MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
-        reasons: ["Ticket attendance mode is no longer compatible with event admission."] };
+      return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+        "Ticket attendance mode is no longer compatible with event admission.");
     }
+
+    const partySize = profileData.partySize;
+    const minPartySize = payload.admission?.minPartySize;
+    const maxPartySize = payload.admission?.maxPartySize;
+    if (typeof partySize !== "number" || !Number.isSafeInteger(partySize) || partySize < 1 ||
+        typeof minPartySize !== "number" || typeof maxPartySize !== "number" ||
+        partySize < minPartySize || partySize > maxPartySize) {
+      return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+        "Ticket party size is outside the event's current admission limits.");
+    }
+    for (const field of ["admissionClass", "section", "gateId"] as const) {
+      const configured = payload.admission?.[field];
+      const claimed = profileData[field];
+      if (configured !== undefined && claimed !== configured) {
+        return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "Ticket " + field + " no longer matches the event's configured admission policy.");
+      }
+    }
+
     const access = profileData.access;
+    const admissionAccess = payload.admission?.access;
     const schedule = payload.schedule;
     if (!access || !schedule) {
-      return { status: "indeterminate", ticketId, reasonCode: MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
-        reasons: ["Signed event context does not contain the schedule needed for admission checks."] };
+      return outcome("indeterminate", ticketId, MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+        "Signed event context does not contain the schedule needed for admission checks.");
+    }
+    if (admissionAccess && !isAccessSubset(access, admissionAccess)) {
+      return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+        "Ticket access exceeds the event's current admission allowlist.");
     }
     if (access.mode === "dates") {
-      const dates = new Set((schedule.dates ?? []).map((item) => item.calendarDate));
-      if (access.dates?.some((date) => !dates.has(date))) {
-        return { status: "denied", ticketId, reasonCode: MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
-          reasons: ["Ticket date access is no longer part of the signed event schedule."] };
+      const dates = new Set((schedule.dates ?? []).map((item) => item.calendarDate).filter(isString));
+      if (access.timeZone !== (schedule as { readonly timeZone?: unknown }).timeZone ||
+          access.dates?.length === 0 || access.dates?.some((date) => !dates.has(date))) {
+        return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "Ticket date access is not part of the current signed event schedule.");
       }
     } else if (access.mode === "sessions") {
-      const sessions = new Set((schedule.sessions ?? []).map((item) => item.sessionId));
-      if (access.sessionIds?.some((sessionId) => !sessions.has(sessionId))) {
-        return { status: "denied", ticketId, reasonCode: MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
-          reasons: ["Ticket session access is no longer part of the signed event schedule."] };
+      const sessions = new Set((schedule.sessions ?? []).map((item) => item.sessionId).filter(isString));
+      if (access.sessionIds?.length === 0 || access.sessionIds?.some((sessionId) => !sessions.has(sessionId))) {
+        return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "Ticket session access is not part of the current signed event schedule.");
       }
     } else {
-      return { status: "indeterminate", ticketId, reasonCode: MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
-        reasons: ["Ticket access mode is not recognized."] };
+      return outcome("indeterminate", ticketId, MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+        "Ticket access mode is not recognized.");
     }
-    return { status: "authorized", ticketId,
-      reasons: ["Ticket event identity, lifecycle, attendance mode, and schedule access match current authenticated event context."] };
+
+    const seats = profileData.seatAssignments ?? [];
+    if (payload.admission?.mode === "reserved" && seats.length !== partySize) {
+      return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+        "Reserved admission requires one assigned seat per attendee.");
+    }
+    if (seats.length > 0) {
+      const seatIds = new Set(payload.seating?.seatIds ?? []);
+      if (seats.length !== partySize || new Set(seats).size !== seats.length ||
+          seats.some((seatId) => !seatIds.has(seatId))) {
+        return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "Ticket seat assignments no longer match the signed event seating plan.");
+      }
+    }
+
+    const currentInclusions = new Map((payload.inclusions ?? []).map((entry) => [entry.inclusionId, entry]));
+    const seenInclusions = new Set<string>();
+    for (const inclusion of profileData.inclusions ?? []) {
+      const current = currentInclusions.get(inclusion.inclusionId);
+      if (seenInclusions.has(inclusion.inclusionId) || !current ||
+          current.source.mode === "paid-addon" || canonicalJson(current) !== canonicalJson(inclusion)) {
+        return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "Ticket inclusion is no longer configured or is not eligible for this ticket.");
+      }
+      seenInclusions.add(inclusion.inclusionId);
+    }
+
+    return {
+      status: "authorized",
+      ticketId,
+      reasons: ["Ticket event identity, lifecycle, attendance mode, party size, access, seating, and inclusions match current authenticated event context."],
+    };
   }
+}
+
+function isAccessSubset(
+  requested: NonNullable<Parameters<EventTicketEligibilityEvaluator["evaluate"]>[1]["authorityContext"]>["payload"] extends never ? never : {
+    readonly mode?: unknown;
+    readonly timeZone?: unknown;
+    readonly dates?: readonly string[];
+    readonly sessionIds?: readonly string[];
+  },
+  configured: {
+    readonly mode?: unknown;
+    readonly timeZone?: unknown;
+    readonly dates?: readonly string[];
+    readonly sessionIds?: readonly string[];
+  },
+): boolean {
+  if (requested.mode !== configured.mode) return false;
+  if (requested.mode === "dates") {
+    const allowed = new Set(configured.dates ?? []);
+    return requested.timeZone === configured.timeZone &&
+      Array.isArray(requested.dates) &&
+      requested.dates.length > 0 &&
+      requested.dates.every((date) => allowed.has(date));
+  }
+  if (requested.mode === "sessions") {
+    const allowed = new Set(configured.sessionIds ?? []);
+    return Array.isArray(requested.sessionIds) &&
+      requested.sessionIds.length > 0 &&
+      requested.sessionIds.every((sessionId) => allowed.has(sessionId));
+  }
+  return false;
+}
+
+function outcome(
+  status: "denied" | "indeterminate",
+  ticketId: MajikTicketDocument["ticketId"],
+  reasonCode: typeof MAJIK_TICKET_ERROR[keyof typeof MAJIK_TICKET_ERROR],
+  reason: string,
+): TicketAuthorizationResult {
+  return { status, ticketId, reasonCode, reasons: [reason] };
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map((key) =>
+      JSON.stringify(key) + ":" + canonicalJson(object[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
 }

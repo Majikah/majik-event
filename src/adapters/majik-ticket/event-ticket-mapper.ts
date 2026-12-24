@@ -95,7 +95,9 @@ export function toEventTicketDraftInput<
 
   const eventInclusions = event.benefits.map(eventBenefitToTicketInclusion);
   const requestedInclusions = optionalValue(source, "inclusions") as readonly EventTicketInclusion[] | undefined;
-  const inclusions = requestedInclusions === undefined ? eventInclusions : validateInclusions(requestedInclusions, eventInclusions);
+  const inclusions = requestedInclusions === undefined
+    ? Object.freeze(eventInclusions.filter((item) => item.source.mode === "included"))
+    : validateInclusions(requestedInclusions, eventInclusions);
 
   event.authority.assertIssuerDelegated(issuerId, signingPolicy);
 
@@ -146,8 +148,11 @@ function validateInclusions(requested: readonly EventTicketInclusion[], allowed:
       throw new TypeError("Ticket inclusions must have unique, known inclusion IDs.");
     }
     const expected = byId.get(item.inclusionId);
-    if (!expected || JSON.stringify(item) !== JSON.stringify(expected)) {
+    if (!expected || canonicalJson(item) !== canonicalJson(expected)) {
       throw new TypeError("Every ticket inclusion must exactly match an inclusion configured on the event.");
+    }
+    if (expected.source.mode === "paid-addon") {
+      throw new TypeError("Paid add-on inclusion cannot be issued until the host application verifies settlement; purchaseRef is not payment proof.");
     }
     seen.add(item.inclusionId);
   }
@@ -227,4 +232,15 @@ function optionalBoundedString(value: unknown, fallback: string | undefined, fie
     throw new TypeError(field + " cannot override the event's configured admission value.");
   }
   return value;
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map((key) =>
+      JSON.stringify(key) + ":" + canonicalJson(object[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
 }

@@ -183,7 +183,7 @@ class EventAuthorityImpl implements EventAuthority {
       key: this.#majikKey,
       identity: this.#identity,
       bundle,
-      rosterSigners: [...roster.signers, input.signer],
+      rosterSigners: roster.signers.filter((entry) => entry.signerId !== this.#identity.signerId).concat(input.signer),
       delegations: [...this.issuerDelegations, delegation],
       issuedAt: new Date().toISOString(),
     });
@@ -215,7 +215,7 @@ class EventAuthorityImpl implements EventAuthority {
       key: this.#majikKey,
       identity: this.#identity,
       bundle,
-      rosterSigners: roster.signers,
+      rosterSigners: roster.signers.filter((entry) => entry.signerId !== this.#identity.signerId),
       delegations,
       issuedAt: revokedAt,
     });
@@ -302,10 +302,15 @@ class EventAuthorityImpl implements EventAuthority {
       throw new TypeError("Issuer does not have a currently active authority-signed ticket.issue delegation.");
     }
     const algorithms = policy.requiredAlgorithms;
-    const expectedAlgorithms = identity.signer.algorithmCapabilities;
-    if (!Array.isArray(algorithms) || algorithms.length !== expectedAlgorithms.length ||
-        [...algorithms].sort().some((algorithm, index) => algorithm !== [...expectedAlgorithms].sort()[index])) {
-      throw new TypeError("Ticket signing policy algorithms must match the event authority signing capabilities.");
+    const issuerAlgorithms = signer.algorithmCapabilities;
+    if (!Array.isArray(algorithms) || algorithms.length === 0 ||
+        new Set(algorithms).size !== algorithms.length ||
+        algorithms.some((algorithm) =>
+          typeof algorithm !== "string" ||
+          !identity.signer.algorithmCapabilities.includes(algorithm as never) ||
+          !issuerAlgorithms.includes(algorithm as never)
+        )) {
+      throw new TypeError("Ticket signing algorithms must be a non-empty unique subset supported by both the event authority and delegated issuer.");
     }
   }
 
@@ -453,13 +458,37 @@ function stripDelegationSigner(input: EventIssuerDelegationInput): AuthorityIssu
 }
 
 function assertIssuerDelegationInput(input: EventIssuerDelegationInput): void {
-  if (!input || typeof input !== "object" || !input.signer) throw new TypeError("Issuer delegation must include a public signer descriptor.");
-  if (input.signer.role !== "issuer" || input.signer.signerId !== input.signerId ||
-      input.signer.principalId !== input.issuerId) {
+  if (!input || typeof input !== "object" || !input.signer) {
+    throw new TypeError("Issuer delegation must include a public signer descriptor.");
+  }
+  const issuerId = parseIssuerId(input.issuerId);
+  const signerId = parseSignerId(input.signerId);
+  const signer = input.signer;
+  if (signer.role !== "issuer" || signer.signerId !== signerId || signer.principalId !== issuerId) {
     throw new TypeError("Issuer signer role, principalId and signerId must match the delegation.");
   }
-  if (!Array.isArray(input.scopes) || !input.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
-    throw new TypeError("Issuer delegation must include the ticket.issue scope.");
+  if (typeof signer.keyId !== "string" || signer.keyId.length === 0) {
+    throw new TypeError("Issuer delegation must identify a distinct signer key.");
+  }
+  if (!Array.isArray(input.scopes) || input.scopes.length === 0 || input.scopes.length > 64 ||
+      new Set(input.scopes).size !== input.scopes.length ||
+      input.scopes.some((scope) => typeof scope !== "string" || scope.trim() !== scope || scope.length === 0 || scope.length > 128) ||
+      !input.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
+    throw new TypeError("Issuer delegation scopes must be unique bounded strings and include ticket.issue.");
+  }
+  const notBefore = canonicalTimestamp(input.notBefore, "delegation.notBefore");
+  const expiresAt = canonicalTimestamp(input.expiresAt, "delegation.expiresAt");
+  if (Date.parse(expiresAt) <= Date.parse(notBefore)) {
+    throw new RangeError("Issuer delegation expiresAt must be later than notBefore.");
+  }
+  if (signer.notBefore !== undefined && Date.parse(notBefore) < Date.parse(canonicalTimestamp(signer.notBefore, "signer.notBefore"))) {
+    throw new RangeError("Issuer delegation cannot begin before the signer key is active.");
+  }
+  if (signer.expiresAt !== undefined && Date.parse(expiresAt) > Date.parse(canonicalTimestamp(signer.expiresAt, "signer.expiresAt"))) {
+    throw new RangeError("Issuer delegation cannot outlive the signer key descriptor.");
+  }
+  if (signer.scopes !== undefined && !signer.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
+    throw new TypeError("Issuer signer descriptor does not authorize ticket.issue.");
   }
 }
 
