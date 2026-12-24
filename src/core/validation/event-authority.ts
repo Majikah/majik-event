@@ -128,6 +128,10 @@ export function parseEventAuthorityIdentity(
     readRequiredData(source, "publicIdentity")
   );
 
+  if (!equalBytes(publicIdentity.publicKey, key.publicKey.raw)) {
+    throw new TypeError("EventAuthority public X25519 key does not match its MajikKey.");
+  }
+
   if (
     signer.signerId !== signerId ||
     signer.keyId !== authorityKeyId ||
@@ -157,6 +161,15 @@ export function parseEventAuthorityIdentity(
     signer,
     publicIdentity
   });
+}
+
+function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.byteLength !== right.byteLength) return false;
+  let difference = 0;
+  for (let index = 0; index < left.byteLength; index += 1) {
+    difference |= left[index]! ^ right[index]!;
+  }
+  return difference === 0;
 }
 
 function parseAuthoritySigner(value: unknown): TicketSignerIdentity {
