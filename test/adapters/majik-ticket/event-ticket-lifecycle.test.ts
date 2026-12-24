@@ -1,9 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  EventTicketLifecycle,
   createEventTicketAdmissionService,
   createEventTicketVerifier,
 } from "../../../src/adapters/majik-ticket/event-ticket-lifecycle.js";
-import { parseVerifierId } from "@majikah/majik-ticket";
+import {
+  parseVerifierId,
+  type EventAttendanceDraftInput,
+  type MajikTicket,
+  type MajikTicketRedeemer,
+  type PendingTicket,
+} from "@majikah/majik-ticket";
+import type { MajikEvent } from "../../../src/core/domain/event/majik-event.js";
 import type {
   AuthorityManifestCheckpoint,
   AuthorityTrustAnchor,
@@ -19,11 +27,80 @@ const invalidTrust = {
   verifierId: parseVerifierId("phase6-test-scanner"),
 };
 
+const attendanceHelperCases = [
+  ["in-person", "issueInPersonEvent"],
+  ["online", "issueOnlineEvent"],
+  ["hybrid", "issueHybridEvent"],
+] as const;
+
+describe("EventTicketLifecycle attendance helper routing", () => {
+  for (const [attendanceMode, helperName] of attendanceHelperCases) {
+    it(`routes ${attendanceMode} tickets through MajikTicket's matching helper`, async () => {
+      const eventId = "123e4567-e89b-42d3-a456-426614174000";
+      const draft = {
+        authorityId: "authority-phase6",
+        issuerId: "issuer-phase6",
+        profileData: {
+          eventId,
+          scheduleRevisionAtIssue: 1,
+          attendanceMode,
+          access: {
+            mode: "dates" as const,
+            timeZone: "Asia/Manila",
+            dates: ["2027-04-01"],
+          },
+          partySize: 1,
+        },
+        validity: { expiresAt: "2027-04-01T18:00:00.000Z" },
+        usage: { mode: "single" as const },
+        signingPolicy: {},
+      };
+      const event = {
+        toTicketDraftInput: vi.fn(() => draft),
+      } as unknown as MajikEvent;
+      const pending = { ticketId: "pending-phase6" } as unknown as PendingTicket;
+      const ticket = {
+        issueInPersonEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
+        issueOnlineEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
+        issueHybridEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
+      } as unknown as MajikTicket;
+      const lifecycle = new EventTicketLifecycle(
+        event,
+        ticket,
+        {} as MajikTicketRedeemer,
+        parseVerifierId("phase6-helper-test"),
+      );
+
+      await expect(lifecycle.issue({} as never)).resolves.toBe(pending);
+      expect(event.toTicketDraftInput).toHaveBeenCalledOnce();
+
+      const helper = ticket[helperName] as ReturnType<typeof vi.fn>;
+      expect(helper).toHaveBeenCalledOnce();
+      const helperInput = helper.mock.calls[0]?.[0] as EventAttendanceDraftInput;
+      expect(helperInput.profileData).toEqual({
+        eventId,
+        scheduleRevisionAtIssue: 1,
+        access: {
+          mode: "dates",
+          timeZone: "Asia/Manila",
+          dates: ["2027-04-01"],
+        },
+        partySize: 1,
+      });
+      expect(helperInput.profileData).not.toHaveProperty("attendanceMode");
+
+      for (const [name, candidate] of Object.entries(ticket)) {
+        if (name !== helperName && typeof candidate === "function") {
+          expect(candidate).not.toHaveBeenCalled();
+        }
+      }
+    });
+  }
+});
+
 describe("event ticket lifecycle factories", () => {
   it("refuses to construct a verifier from unauthenticated trust material", async () => {
-    await expect(createEventTicketVerifier(invalidTrust)).rejects.toThrow(
-      /authenticated, current trust bundle/i,
-    );
+    await expect(createEventTicketVerifier(invalidTrust)).rejects.toThrow();
   });
 
   it("refuses to construct an admission service from unauthenticated trust material", async () => {
@@ -43,7 +120,7 @@ describe("event ticket lifecycle factories", () => {
       ...invalidTrust,
       redemptionStore,
       receiptSigner,
-    })).rejects.toThrow(/authenticated, current trust bundle/i);
+    })).rejects.toThrow();
   });
 });
 

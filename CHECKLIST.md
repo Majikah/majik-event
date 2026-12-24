@@ -158,7 +158,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Verification uses MajikTicketVerificationService and MajikTicketVerifier with independent trust, roster, status, authority-context, and event eligibility resolvers.
 - [x] A valid verification result is not treated as proof of unused redemption allowance or completed admission; redemption is an explicit subsequent operation.
 - [x] Redemption uses MajikTicketRedeemer with an application-configured RedemptionStore and separate TicketRedemptionReceiptSigner; the same attempt is reused for exact retries in the end-to-end test.
-- [ ] Convenience in-person/online/hybrid issue helper behavior is separately covered; generic event-entry entitlement drafting is covered through the existing mapper and new lifecycle test.
+- [x] In-person/online/hybrid issuance routes through MajikTicket's matching convenience helpers; tests prove each receives `profileData` without caller-supplied `attendanceMode`, while the generic event-entry mapper retains the full entitlement shape.
 - [x] V1 date/session/inclusion quota limitations are documented; per-date, per-session, or per-inclusion usage is enforced only by an application-owned atomic transaction/store.
 - [x] Paid-add-on purchaseRef is not treated as payment proof; settlement is verified by the host before granting an inclusion.
 - [x] Node FileRedemptionStore is documented as same-host only, not global/distributed coordination.

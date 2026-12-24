@@ -12,6 +12,7 @@ import {
   type AuthorityTrustAnchor,
   type AuthorityTrustBundle,
   type ClockProvider,
+  type EventAttendanceDraftInput,
   type EventId,
   type FinalizedTicket,
   type HolderSignerResolver,
@@ -29,7 +30,10 @@ import {
   type VerifierId,
 } from "@majikah/majik-ticket";
 import type { MajikEvent } from "../../core/domain/event/majik-event.js";
-import type { EventMetadataExtension } from "../../core/domain/metadata/event-metadata.js";
+import type {
+  EventMetadataExtension,
+  EventTicketMetadata,
+} from "../../core/domain/metadata/event-metadata.js";
 import { createEventTicketTrustService } from "./event-ticket-trust.js";
 import { EventTicketEligibilityEvaluator } from "./event-ticket-eligibility.js";
 
@@ -216,9 +220,29 @@ export class EventTicketLifecycle<
     this.#verifier = new EventTicketVerifier(ticket, verifierId);
   }
 
-  /** Map event-owned claims and begin authority + issuer proof collection. */
+  /**
+   * Map event-owned claims and select MajikTicket's attendance helper. The
+   * helper supplies the signed attendanceMode itself, so profileData passed
+   * to the shortcut never contains a caller-controlled attendanceMode.
+   */
   issue(input: Parameters<MajikEvent<TCustom>["issueTicket"]>[1]): Promise<PendingTicket> {
-    return this.#event.issueTicket(this.#ticket, input);
+    const draft = this.#event.toTicketDraftInput(input);
+    const { attendanceMode, ...profileData } = draft.profileData;
+    const attendanceDraft: EventAttendanceDraftInput<EventTicketMetadata<TCustom>> = {
+      ...draft,
+      profileData,
+    };
+
+    switch (attendanceMode) {
+      case "in-person":
+        return this.#ticket.issueInPersonEvent(attendanceDraft);
+      case "online":
+        return this.#ticket.issueOnlineEvent(attendanceDraft);
+      case "hybrid":
+        return this.#ticket.issueHybridEvent(attendanceDraft);
+      default:
+        throw new TypeError("Unsupported event attendance mode.");
+    }
   }
 
   /** Collect an authorized staff or bound-holder proof when the policy requires it. */
