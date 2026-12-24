@@ -10,6 +10,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] PR #5: Explicit lifecycle transition matrix, immutable lifecycle history, moved-state confirmation guard, issuance lifecycle guard, EventAuthority private key ownership and explicit key-source validation.
 - [x] Task 3 follow-up: parsed schedule output requires a normalized `sessions` array; internal aggregate construction accepts partial `EventContentInput` and fills all collections.
 - [x] Task 3 follow-up: remove the unused `EventScheduleAmendmentInput` import from schedule validation.
+- [x] Task 3 follow-up: import `URL` from `node:url` so the Node-targeted build does not rely on DOM library globals.
 - [ ] Task 3: Domain models, validators, aggregate operations and scenario tests remain under review; rerun `npm run check` locally before merging.
 - [ ] Task 4 onward: EventMetadata/factory, ticket issuance, V1 persistence/serialization, root public API and release remain open.
 

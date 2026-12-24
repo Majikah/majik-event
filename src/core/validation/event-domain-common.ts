@@ -1,3 +1,4 @@
+import { URL } from "node:url";
 import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
 import { parseIsoTimestamp } from "../../utils/timestamps.js";
 
