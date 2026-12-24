@@ -205,3 +205,30 @@ MajikEventManager is a future orchestration/ownership layer for applications tha
 ## Protocol, source layout and type safety
 
 MajikEvent will have its own versioned event-domain protocol, independent of MJKTIX, with exact V1 dispatch and no fallback parsing. Core domain/protocol/services/validation live under src/core; shared pure helpers under src/utils; MajikTicket adapters under src/adapters/majik-ticket; public facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are required; no explicit or inferred any is permitted.
+
+
+---
+
+## License
+
+[Apache-2.0](LICENSE) — free for personal and commercial use.
+
+---
+
+## Author
+
+Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https://majikah.solutions/about)
+
+**Developer**: [Josef Elijah Fabian](https://github.com/jedlsf)
+
+**GitHub**: [https://github.com/Majikah](https://github.com/Majikah)
+
+**Project Repository**: [https://github.com/Majikah/majik-event](https://github.com/Majikah/majik-event)
+
+---
+
+## Contact
+
+- **Business Email**: [business@majikah.solutions](mailto:business@majikah.solutions)
+- **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
+- **Majikah Ecosystem**: [https://majikah.solutions](https://majikah.solutions)
