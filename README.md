@@ -113,7 +113,7 @@ MajikEvent is the higher-level event domain. MajikTicket remains independent and
 MajikEvent composes the existing MajikTicket contracts and adapters, including:
 
 - **MajikKeySigningProvider** for authority signing and signer-provider integration.
-- **createTicketAuthorityIdentity()** for the public X25519 authority identity.
+- The public authority identity resolver exposed by **MajikKeySigningProvider**; the current factory derives the authority descriptor through that provider. The separate `createTicketAuthorityIdentity()` helper is not used by the current factory.
 - **MajikKeyAuthorityRecordCrypto** for signed authority records and event-context updates.
 - **TicketAuthorityProvider**, **AuthoritySignerRosterResolver**, **TrustResolver**, **AuthorityContextResolver**, and **TicketEligibilityEvaluator** for the event-specific integration boundary.
 
@@ -161,8 +161,12 @@ The trust anchor and rollback checkpoint preserved in an event snapshot are hist
 | [Masterplan](MASTERPLAN.md) | Product boundaries, domain model, architectural invariants, and implementation phases. |
 | [Checklist](CHECKLIST.md) | Acceptance, security, compatibility, testing, and release gates. |
 | [Roadmap](ROADMAP.md) | Milestones and current project status. |
+| [API reference](API_REFERENCE.md) | Supported package entry points, aggregate methods, public types, and generated export inventory. |
+| [Security policy](SECURITY.md) | Key custody, trust provisioning, persistence guarantees, and operational limits. |
+| [Changelog](CHANGELOG.md) | Implemented changes and explicitly deferred capabilities. |
 | [Domain design](docs/superpowers/specs/2026-12-23-majik-event-domain-design.md) | Detailed design and decisions for event-owned MajikKey composition. |
 | [Foundation implementation plan](docs/superpowers/plans/2026-12-23-majik-event-foundation.md) | Task-by-task plan for the first implementation stages. |
+| [Domain expansion implementation plan](docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md) | Implementation contract, task ownership, and phase-by-phase acceptance gates. |
 
 ## Related projects
 
