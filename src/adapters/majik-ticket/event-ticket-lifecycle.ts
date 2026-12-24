@@ -28,6 +28,7 @@ import {
   type TicketRedemptionAttempt,
   type TicketRedemptionReceiptSigner,
   type TicketVerificationResult,
+  type ValidTicketVerificationResult,
   type VerifierId,
 } from "@majikah/majik-ticket";
 import type { MajikEvent } from "../../core/domain/event/majik-event.js";
@@ -113,13 +114,14 @@ export class EventTicketVerifier {
   ): Promise<TicketVerificationResult> {
     const document = isBinary(input) ? await this.#ticket.parse(input) : input;
     const scanContext = parseScanContext(context);
-    return this.#ticket.verifier.verify(document, {
+    const result = await this.#ticket.verifier.verify(document, {
       verifierId: this.verifierId,
       profileContext: scanContext.profileContext,
       ...(scanContext.holderPublicKeyFingerprint === undefined
         ? {}
         : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
     });
+    return registerVerifiedResult(result);
   }
 }
 
@@ -162,13 +164,14 @@ export class EventTicketAdmissionService {
   ): Promise<TicketVerificationResult> {
     const document = isBinary(input) ? await this.#ticket.parse(input) : input;
     const scanContext = parseScanContext(context);
-    return this.#ticket.verifier.verify(document, {
+    const result = await this.#ticket.verifier.verify(document, {
       verifierId: this.verifierId,
       profileContext: scanContext.profileContext,
       ...(scanContext.holderPublicKeyFingerprint === undefined
         ? {}
         : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
     });
+    return registerVerifiedResult(result);
   }
 
   /** Create an attempt once, persist it in the host workflow, and reuse it for exact retries. */
@@ -177,24 +180,20 @@ export class EventTicketAdmissionService {
   }
 
   /**
-   * Re-verify a scanner-parsed event ticket against current independent
-   * context, convert its complete proof bundle to FinalizedTicket, then redeem.
+   * Redeem a parsed event ticket using a valid result issued by this adapter's
+   * verifier. Keep the same result and attempt for exact idempotent retries.
    */
   async redeem(
     ticket: MajikTicketDocument,
-    context: EventTicketVerificationContext,
+    verification: TicketVerificationResult,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
     if (ticket.authorityId !== this.authorityId || ticket.profile.id !== "event-entry") {
       throw new TypeError("Redemption accepts only event-entry documents for this authority.");
     }
-    const verification = await this.verify(ticket, context);
-    if (verification.status !== "valid" || verification.eligible !== true ||
-        verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
-      throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
-    }
+    const trustedVerification = requireIssuedVerification(verification);
     const finalized = toFinalizedTicket(ticket, this.#profiles);
-    return this.#redeemer.redeem(finalized, verification, this.verifierId, attempt);
+    return this.#redeemer.redeem(finalized, trustedVerification, this.verifierId, attempt);
   }
 }
 
@@ -291,25 +290,20 @@ export class EventTicketLifecycle<
   }
 
   /**
-   * Re-verify a parsed document against independent scanner context, convert
-   * its complete proof bundle to FinalizedTicket, then consume one ticket-wide
-   * use. This does not allocate seats or enforce scoped quotas.
+   * Redeem a parsed event ticket using a valid result issued by this lifecycle's
+   * verifier. Keep the same result and attempt for exact idempotent retries.
    */
   async redeem(
     ticket: MajikTicketDocument,
-    context: EventTicketVerificationContext,
+    verification: TicketVerificationResult,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
     if (ticket.authorityId !== this.#event.authorityId || ticket.profile.id !== "event-entry") {
       throw new TypeError("Redemption accepts only event-entry documents for this event authority.");
     }
-    const verification = await this.verify(ticket, context);
-    if (verification.status !== "valid" || verification.eligible !== true ||
-        verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
-      throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
-    }
+    const trustedVerification = requireIssuedVerification(verification);
     const finalized = toFinalizedTicket(ticket, this.#profiles);
-    return this.#redeemer.redeem(finalized, verification, this.verifierId, attempt);
+    return this.#redeemer.redeem(finalized, trustedVerification, this.verifierId, attempt);
   }
 }
 
@@ -599,6 +593,37 @@ export async function createEventTicketLifecycle<
 interface ParsedEventTicketScanContext {
   readonly profileContext: Readonly<Record<string, unknown>>;
   readonly holderPublicKeyFingerprint?: EventTicketVerificationContext["holderPublicKeyFingerprint"];
+}
+
+const issuedValidVerifications = new WeakMap<object, ValidTicketVerificationResult>();
+
+function registerVerifiedResult(
+  result: TicketVerificationResult,
+): TicketVerificationResult {
+  if (
+    result.status !== "valid" ||
+    result.eligible !== true ||
+    result.authorityTrusted !== true ||
+    result.contextFreshness !== "current"
+  ) {
+    return result;
+  }
+  const issued = Object.freeze({ ...result }) as ValidTicketVerificationResult;
+  issuedValidVerifications.set(issued, issued);
+  return issued;
+}
+
+function requireIssuedVerification(
+  result: TicketVerificationResult,
+): ValidTicketVerificationResult {
+  if (result === null || typeof result !== "object") {
+    throw new TypeError("Redemption requires a valid result returned by this event ticket verifier.");
+  }
+  const issued = issuedValidVerifications.get(result);
+  if (!issued) {
+    throw new TypeError("Redemption requires the original valid result returned by this event ticket verifier.");
+  }
+  return issued;
 }
 
 function toFinalizedTicket(
