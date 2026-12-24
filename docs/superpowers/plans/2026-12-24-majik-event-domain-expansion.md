@@ -41,6 +41,20 @@
 
 ---
 
+## Implementation progress (2026-12-24)
+
+| Task | Scope | Progress |
+| --- | --- | --- |
+| 1 | Package/protocol foundation | Completed and merged in PR #4 |
+| 2 | Lifecycle, EventAuthority and key-source foundation | Completed and merged in PR #5 |
+| 3 | Composable event-domain models, validation, aggregate operations and scenario tests | Prepared on `feat/event-composable-domains`; typecheck/test verification pending |
+| 4 | EventMetadata, conversions and public factory | Not started |
+| 5 | MajikTicket ticket issuance and authority operations | Not started |
+| 6 | Event-domain V1 snapshot and serialization | Not started |
+| 7 | Root exports, public facade, examples and integration matrix | Not started |
+
+---
+
 ## Target file structure
 
 This is the committed target layout for the implementation. File names are stable implementation targets; a file may be omitted only when its responsibility is genuinely unnecessary and the plan is amended before implementation. Do not create empty placeholder files or duplicate a responsibility under another directory.
