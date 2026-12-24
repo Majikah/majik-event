@@ -13,7 +13,8 @@ import type {
 } from "@majikah/majik-ticket";
 import type { EventMetadataCustomFields, EventMetadataExtension } from "../metadata/event-metadata.js";
 import type { EventPartySizeInput } from "../admission/event-party-size.js";
-import type { EventTicketMetadata, EventTicketMetadataOverride } from "../metadata/event-metadata.js";
+import type { EventTicketMetadata } from "../metadata/event-metadata.js";
+import type { EventTicketMetadataOverride } from "./event-ticket-metadata.js";
 
 /** Caller-controlled, signed ticket claims; event identity and schedule revision are event-owned. */
 export type EventTicketIssueInput<

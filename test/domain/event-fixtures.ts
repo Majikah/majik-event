@@ -14,7 +14,12 @@ const identity:EventAuthorityIdentity={
  publicIdentity:{authorityId,keyId:authorityKeyId,publicKeyFingerprint:fingerprint,publicKey:new Uint8Array(32),algorithmCapabilities:[]},
 };
 export const testEventAuthority:EventAuthority={
- authorityId,identity,state:{lockState:"unlocked",activeAuthorityKeyId:authorityKeyId,rotationRevision:0},lock(){},async unlock(){}
+ authorityId,identity,state:{lockState:"unlocked",activeAuthorityKeyId:authorityKeyId,rotationRevision:0},
+ signerRoster:undefined,issuerDelegations:[],
+ lock(){},async unlock(){},async createBootstrap(){throw new Error("Not configured in fixture.");},
+ async delegateIssuer(){throw new Error("Not configured in fixture.");},async revokeIssuer(){throw new Error("Not configured in fixture.");},
+ async rotateKey(){throw new Error("Not configured in fixture.");},async publishContext(){throw new Error("Not configured in fixture.");},
+ assertContextCurrent(){},assertIssuerDelegated(){throw new Error("Not configured in fixture.");}
 };
 export function createTestEvent(overrides:Partial<Omit<MajikEventInternalState,"eventId"|"authorityId"|"details"|"lifecycle">> & {readonly details?:MajikEventInternalState["details"];readonly lifecycle?:MajikEventInternalState["lifecycle"]}={}){
  const state:MajikEventInternalState={

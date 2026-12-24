@@ -1,7 +1,6 @@
 import {
   TICKET_ISSUANCE_SCOPE,
   type EventTicketInclusion,
-  type MajikTicket,
   type TicketMetadata,
   type TicketProfileDraftInput,
   type TicketSignerIdentity,
@@ -100,7 +99,7 @@ export function toEventTicketDraftInput<
 
   const metadata = mergeTicketMetadata<TCustom>(
     event.metadata as EventMetadata<TCustom>,
-    event.authority.metadataExtensionKeys,
+    Object.keys(event.metadataExtensions),
     optionalValue(source, "metadata") as EventTicketMetadataOverride<TCustom> | undefined,
   );
   const ticketMetadata = eventMetadataToTicketMetadata<TCustom>(metadata);
