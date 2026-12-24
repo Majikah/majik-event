@@ -491,13 +491,17 @@ Steps:
 **Files**
 - Create: src/core/protocol/v1/index.ts
 - Create: src/core/protocol/v1/handler.ts
-- Create: src/core/protocol/v1/snapshot.ts
+- Create: src/core/protocol/v1/snapshot.ts (wire document)
+- Create: src/core/protocol/v1/state-parser.ts (validated domain-state parser)
+- Create: src/core/domain/authority/event-authority-snapshot.ts
+- Create: src/core/ports/event-repository.ts
 - Create: src/core/protocol/v1/serialization.ts
 - Create: src/core/domain/event/event-snapshot.ts
 - Modify: src/core/domain/event/majik-event.ts
 - Modify: src/core/protocol/registry.ts
 - Modify: src/core/protocol/dispatcher.ts
 - Test: test/protocol/v1/serialization.test.ts
+- Test: test/domain/event-persistence.test.ts
 - Test: test/protocol/version-dispatch.test.ts
 - Modify: test/public-api/majik-event-orchestrator.test.ts
 
@@ -506,7 +510,10 @@ Steps:
 2. Run tests and observe failures.
 3. Implement only the event protocol V1 handler and exact registry/dispatcher selection. Select an explicit stable event-domain format identifier; do not reuse MJKTIX.
 4. Reject unknown/malformed versions without fallback or inference. Do not add V2 placeholder code.
-5. Keep event protocol serialization independent from MajikTicket protocol serialization, schemas and profile validation. Add `MajikEvent.serialize()` and static `MajikEvent.restore()`; serialize only encrypted MajikKeyJSON and restore the authority locked. Run tests and commit.
+5. Keep event protocol serialization independent from MajikTicket protocol serialization, schemas and profile validation. Add `MajikEvent.toSnapshot()`, `serialize()` and static `restore()`; serialize only registry-only encrypted MajikKeyJSON and restore the authority locked.
+6. Revalidate lifecycle transitions by replay, schedule revision continuity, all event domain values, authority identity, trust-anchor/manifest root consistency, context references and the saved context fingerprint before returning a restored aggregate.
+7. Add the portable `EventRepository` port with EventId and authority-key-fingerprint lookups and an explicit atomic uniqueness contract. Do not add an adapter whose storage/concurrency guarantees have no concrete consumer.
+8. Record the exact verification result; local Windows verification remains pending until the developer reports the complete check.
 
 ## Task 7: Public API, package exports, examples and cross-boundary verification
 
@@ -1200,3 +1207,10 @@ The access-boundary regression test previously built its configured allowlist fr
 The restricted-access negative case must not narrow the shared event fixture used by unrelated mapper coverage. Doing so also narrowed the shared included benefit's event-level per-date redemption scope, causing the domain validator to reject event construction before the tests could run.
 
 The test fixture now retains the main event's full two-date access allowlist and two-date included benefit. The access-expansion test uses a dedicated event configured for April 1 only, with its included benefit also scoped to April 1; the test then requests access to both scheduled dates and expects the mapper to reject the expansion. This keeps the domain invariant intact and preserves the independent test of ticket-level inclusion narrowing. The local test/build verification remains pending.
+
+
+## Phase 7 consolidated PR — portable persistence boundary
+
+The Phase 7 consolidation is one cohesive change set: exact MAJIKEVENT V1 protocol dispatch; deterministic strict JSON envelope encoding/decoding; preservation of byte strings and MajikTicket digest values; bounded parsing with duplicate-member, malformed UTF-8, accessors, unsafe-key, cycle and structural-limit rejection; key-free event snapshots; lifecycle history replay and schedule revision continuity checks; registry-only encrypted MajikKey JSON; locked restore; authority root/checkpoint/context continuity checks; and a host-owned EventRepository interface documenting atomic EventId and authority-key-fingerprint uniqueness.
+
+Concrete platform adapters are intentionally not fabricated in the core SDK. A Node filesystem/database or browser storage implementation must be designed against an actual host consumer's durability, concurrency, transaction and deployment requirements. No clock abstraction is added until behavior requires it. Public package root/facade exports and release hardening remain Task 7 / Phase 8.

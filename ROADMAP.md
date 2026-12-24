@@ -1,17 +1,17 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** PRs #4–#7 are merged. Tasks 1–4 are implemented; Task 4's local verification result has not been reported. Task 5 (MajikTicket event-entry@1 mapping/issuance and EventAuthority bootstrap, delegation, revocation, context publication and key rotation) is implemented on `feat/event-ticket-issuance` for PR #8; Windows verification is pending.
+**Current status (2026-12-24):** PRs #4–#8 are merged. Task 5's event-entry@1 integration and EventAuthority lifecycle are merged; the earlier local verification follow-up is not treated as a verified full-suite pass. Phase 7 is being completed in one consolidated PR on `feat/event-persistence-v1`: V1 snapshot encoding/restore, encrypted MajikKey persistence, and the host-owned repository contract. Local verification is pending.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
 | 0 | Repository initialization, domain design, masterplan, checklist, roadmap | Completed |
 | 1 | TypeScript package foundation and shared identity contracts | Completed (PR #4) |
 | 2 | MajikEvent aggregate, lifecycle and metadata/factory | Implemented through Task 4 (PR #7); Task 5 ticket surfaces build on it |
-| 3 | EventAuthority composed with a dedicated MajikKey | Key ownership (PR #5), factory (PR #7), signed authority lifecycle (Task 5, PR #8 in progress) |
+| 3 | EventAuthority composed with a dedicated MajikKey | Completed (PRs #5, #7 and #8) |
 | 4 | Schedule, sessions, venue, and event content | Completed (PR #6) |
-| 5 | Signed authority context, schedule amendments, and key transitions | In progress (Task 5, PR #8) |
-| 6 | MajikTicket authority and event-entry@1 integration | In progress (Task 5, PR #8) |
-| 7 | Safe serialization, persistence ports, and runtime adapters | Planned |
+| 5 | Signed authority context, schedule amendments, and key transitions | Completed (PR #8) |
+| 6 | MajikTicket authority and event-entry@1 integration | Completed (PR #8) |
+| 7 | Safe serialization, persistence ports, and runtime adapters | In progress — consolidated PR #9 |
 | 8 | Security hardening, compatibility tests, documentation, and release | Planned |
 
 ## Milestone details
@@ -46,7 +46,7 @@ Supply MajikTicket's generic authority, signer roster, trust, context, and eligi
 
 ### Phase 7 — Persistence and runtime adapters
 
-Introduce repository and clock ports only where needed by actual behavior. Define versioned event serialization, with only encrypted MajikKey JSON allowed as persisted key state. Keep Node-specific storage outside the browser-safe root.
+Implement an independent MAJIKEVENT V1 envelope and exact version dispatch; deterministic UTF-8 serialization; strict duplicate-key, malformed UTF-8, depth/size, unsafe-key and typed-value handling; key-free event snapshots; lifecycle-history replay and domain revalidation on restore; locked MajikKey rehydration from registry-only encrypted JSON; and a host-owned EventRepository port documenting atomic EventId and authority-key-fingerprint uniqueness. Concrete database/filesystem/browser adapters remain consumer-specific and are not added without an explicit runtime contract. A clock port is not introduced speculatively where no clock-dependent persistence behavior requires it.
 
 ### Phase 8 — Release
 
@@ -115,3 +115,8 @@ The next Windows `npm run check` run reported an exact-optional-property mismatc
 ## Task 5 verification follow-up — isolated restricted-access fixture (2026-12-24)
 
 The latest Windows run reached Vitest with 193 tests passing but the mapper test suite failed during module setup: the shared event fixture had been narrowed to April 1 while its included benefit still declared per-date redemption on April 1 and April 2. The domain correctly rejects benefits that exceed the event's own allowlist. The fixture has been corrected without weakening validation: the shared event again uses both scheduled dates so the inclusion-projection test retains its two-date-to-one-date narrowing case, while the access-expansion test now uses a separate one-date event whose included benefit is also limited to April 1. Its attempted two-date ticket request is genuinely outside that event's configured access. The next local run is still required; the earlier `npm test` failure prevented the package build step from running.
+
+
+## Phase 7 consolidated implementation (PR #9)
+
+The single Phase 7 PR completes the portable persistence boundary: strict MAJIKEVENT V1 serialization and parsing, deterministic wire encoding, typed byte/digest preservation, key-free event snapshots, lifecycle/schedule history validation, safe encrypted MajikKey registry persistence, locked restore, and an atomic-uniqueness repository interface. Platform storage adapters remain deliberately host-owned; no database, filesystem, browser storage, or network semantics are invented without a concrete consumer. A clock abstraction is also deferred until a behavior actually needs an injected clock. Phase 7 verification remains pending until the Windows `npm run check` result is reported.

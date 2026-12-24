@@ -1,6 +1,6 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 event-domain capabilities are under Draft PR #6 (`feat/event-composable-domains`) and awaiting local verification/review. Factory/metadata, ticket issuance, event serialization, root exports, and release hardening remain outstanding.
+**Status (2026-12-24):** PRs #4–#8 are merged, including composable event domains, the metadata/factory surface, and MajikTicket event-entry@1/authority integration. Phase 7 persistence is being completed in consolidated PR #9 (`feat/event-persistence-v1`); local verification is pending. Root exports, consumer-specific storage adapters, and release hardening remain in Phase 8.
 
 ## 1. Vision
 
@@ -345,3 +345,8 @@ MajikEventManager is a future orchestration/ownership layer that may coordinate 
 ## 18. Versioning, source layout and strict types
 
 Use a versioned event-domain protocol independent of MJKTIX, with exact V1 dispatch only and no fallback or speculative V2. Put domain, identity, ports, protocol, services and validation under src/core; shared pure helpers under src/utils; MajikTicket integration under src/adapters/majik-ticket; facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Enable strict TypeScript, noImplicitAny and exactOptionalPropertyTypes; prohibit explicit and inferred any.
+
+
+## Phase 7 implementation boundary
+
+The consolidated persistence phase introduces the versioned MAJIKEVENT V1 document, validated event snapshots, strict deterministic encoding/decoding, and locked restoration from MajikKey registry-only encrypted JSON. The portable SDK exposes an EventRepository contract requiring atomic uniqueness of EventId and authority-key fingerprint. It does not prescribe a database, file format adapter, browser storage backend, distributed lock, or host synchronization strategy. Those remain platform/consumer adapters only after a real integration defines durability and concurrency requirements.
