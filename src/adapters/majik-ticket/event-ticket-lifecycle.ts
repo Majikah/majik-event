@@ -306,14 +306,6 @@ export async function createEventTicketVerifier(
       authenticated.reason,
     );
   }
-  if (
-    options.receiptSigner.identity.keyFingerprint === authenticated.manifest.authority.publicKeyFingerprint ||
-    authenticated.roster.signers.some(
-      (signer) => signer.publicKeyFingerprint === options.receiptSigner.identity.keyFingerprint,
-    )
-  ) {
-    throw new TypeError("The redemption receipt signer must use a key independent from every authority/issuer/staff/holder signer in the authenticated roster.");
-  }
   const verificationService = new MajikTicketVerificationService({
     trustResolver: trustService,
     rosterResolver: trustService,
@@ -357,6 +349,17 @@ export async function createEventTicketAdmissionService(
       "Event ticket admission requires an authenticated, current trust bundle: " +
       authenticated.reason,
     );
+  }
+  if (!options.redemptionStore || !options.receiptSigner) {
+    throw new TypeError("An atomic redemption store and independent receipt signer are required.");
+  }
+  if (
+    options.receiptSigner.identity.keyFingerprint === authenticated.manifest.authority.publicKeyFingerprint ||
+    authenticated.roster.signers.some(
+      (signer) => signer.publicKeyFingerprint === options.receiptSigner.identity.keyFingerprint,
+    )
+  ) {
+    throw new TypeError("The redemption receipt signer must use a key independent from every authority/issuer/staff/holder signer in the authenticated roster.");
   }
   const verificationService = new MajikTicketVerificationService({
     trustResolver: trustService,
