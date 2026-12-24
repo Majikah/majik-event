@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KeyId, MajikKey } from "@majikah/majik-key";
+import { HASH_ALGORITHM_ID, MajikSignature } from "@majikah/majik-signature";
 import {
-  MajikKeyRedemptionReceiptSigner,
   TICKET_ISSUANCE_SCOPE,
   parseAuthorityKeyId,
   parseEventId,
@@ -59,11 +59,11 @@ describe("EventTicketLifecycle attendance helper routing", () => {
           access: {
             mode: "dates" as const,
             timeZone: "Asia/Manila",
-            dates: ["2027-04-01"],
+            dates: [E2E_EVENT_DATE],
           },
           partySize: 1,
         },
-        validity: { expiresAt: "2027-04-01T18:00:00.000Z" },
+        validity: { expiresAt: E2E_TICKET_EXPIRES_AT },
         usage: { mode: "single" as const },
         signingPolicy: {},
       };
@@ -96,7 +96,7 @@ describe("EventTicketLifecycle attendance helper routing", () => {
         access: {
           mode: "dates",
           timeZone: "Asia/Manila",
-          dates: ["2027-04-01"],
+          dates: [E2E_EVENT_DATE],
         },
         partySize: 1,
       });
@@ -139,11 +139,65 @@ describe("event ticket lifecycle factories", () => {
 
 
 const E2E_PASSPHRASE = "MajikEvent-Phase6-E2E-Only!";
-const E2E_NOW = "2026-12-25T01:00:00.000Z";
+const E2E_DAY_MS = 24 * 60 * 60 * 1000;
+// Bootstrap slightly before wall time so EventAuthority's system-clock manifest append is monotonic.
+const E2E_NOW = new Date(Date.now() - 1_000).toISOString();
+const E2E_EVENT_DATE = new Date(
+  Date.parse(E2E_NOW) + 30 * E2E_DAY_MS,
+).toISOString().slice(0, 10);
+const E2E_EVENT_START = `${E2E_EVENT_DATE}T09:00:00+08:00`;
+const E2E_EVENT_END = `${E2E_EVENT_DATE}T18:00:00+08:00`;
+const E2E_TICKET_EXPIRES_AT = new Date(E2E_EVENT_END).toISOString();
+const E2E_AFTER_TICKET_EXPIRY = new Date(
+  Date.parse(E2E_TICKET_EXPIRES_AT) + E2E_DAY_MS,
+).toISOString();
+const E2E_TRUST_VALID_UNTIL = new Date(
+  Date.parse(E2E_NOW) + 45 * E2E_DAY_MS,
+).toISOString();
+const E2E_ISSUER_NOT_BEFORE = new Date(
+  Date.parse(E2E_NOW) - E2E_DAY_MS,
+).toISOString();
+const E2E_ISSUER_EXPIRES_AT = new Date(
+  Date.parse(E2E_NOW) + 40 * E2E_DAY_MS,
+).toISOString();
 let e2eClockNow = E2E_NOW;
 const E2E_ALGORITHMS = [KeyId.ED25519, KeyId.ML_DSA_87] as const;
 const e2eKeys: MajikKey[] = [];
 const e2eDirectories: string[] = [];
+
+function createMajikKeyReceiptSigner(
+  key: MajikKey,
+  signerId: string,
+  keyId: string,
+): TicketRedemptionReceiptSigner {
+  const identity: TicketRedemptionReceiptSigner["identity"] = Object.freeze({
+    signerId: parseSignerId(signerId),
+    keyId: parseAuthorityKeyId(keyId),
+    keyFingerprint: key.fingerprint,
+    algorithms: E2E_ALGORITHMS,
+  });
+
+  return {
+    identity,
+    async sign(request) {
+      const record = await MajikSignature.v2.sign(
+        Uint8Array.from(request.payload),
+        key,
+        {
+          algorithms: [...request.requiredAlgorithms],
+          hashAlgorithm: HASH_ALGORITHM_ID.SHA3_512,
+          contentType: "application/vnd.majikah.mjktix; purpose=ticket-redemption-receipt",
+          timestamp: request.timestamp,
+        },
+      );
+      return Object.freeze({
+        provider: "@majikah/majik-signature",
+        version: 2,
+        value: Uint8Array.from(record.toCBOR()),
+      });
+    },
+  };
+}
 
 afterEach(async () => {
   for (const key of e2eKeys.splice(0)) key.lock();
@@ -175,9 +229,9 @@ describe("event ticket lifecycle end-to-end", () => {
         timeZone: "Asia/Manila",
         dates: [{
           dateId: "day-one",
-          calendarDate: "2027-04-01",
-          startsAt: "2027-04-01T09:00:00+08:00",
-          endsAt: "2027-04-01T18:00:00+08:00",
+          calendarDate: E2E_EVENT_DATE,
+          startsAt: E2E_EVENT_START,
+          endsAt: E2E_EVENT_END,
         }],
       },
       venue: {
@@ -194,7 +248,7 @@ describe("event ticket lifecycle end-to-end", () => {
         access: {
           mode: "dates",
           timeZone: "Asia/Manila",
-          dates: ["2027-04-01"],
+          dates: [E2E_EVENT_DATE],
         },
       },
     });
@@ -211,11 +265,11 @@ describe("event ticket lifecycle end-to-end", () => {
 
     const bootstrap = await event.authority.createBootstrap({
       issuedAt: E2E_NOW,
-      validUntil: "2027-01-05T01:00:00.000Z",
+      validUntil: E2E_TRUST_VALID_UNTIL,
       policy: {
-        manifestMaxAgeMs: 24 * 60 * 60 * 1000,
-        statusMaxAgeMs: 24 * 60 * 60 * 1000,
-        contextMaxAgeMs: 24 * 60 * 60 * 1000,
+        manifestMaxAgeMs: 60 * E2E_DAY_MS,
+        statusMaxAgeMs: 60 * E2E_DAY_MS,
+        contextMaxAgeMs: 60 * E2E_DAY_MS,
         maxClockSkewMs: 5 * 60 * 1000,
         auditRetentionDays: 365,
         receiptRetentionDays: 365,
@@ -241,20 +295,16 @@ describe("event ticket lifecycle end-to-end", () => {
       issuerId,
       signerId: issuerSignerId,
       scopes: [TICKET_ISSUANCE_SCOPE],
-      notBefore: "2026-12-24T00:00:00.000Z",
-      expiresAt: "2027-01-04T01:00:00.000Z",
+      notBefore: E2E_ISSUER_NOT_BEFORE,
+      expiresAt: E2E_ISSUER_EXPIRES_AT,
       signer: issuerIdentity,
     });
 
-    const receiptSigner = new MajikKeyRedemptionReceiptSigner({
-      key: receiptKey,
-      identity: {
-        signerId: parseSignerId("phase6-e2e-receipt-signer"),
-        keyId: parseAuthorityKeyId("phase6-e2e-receipt-key"),
-        keyFingerprint: receiptKey.fingerprint,
-        algorithms: E2E_ALGORITHMS,
-      },
-    });
+    const receiptSigner = createMajikKeyReceiptSigner(
+      receiptKey,
+      "phase6-e2e-receipt-signer",
+      "phase6-e2e-receipt-key",
+    );
 
     const directory = await mkdtemp(join(tmpdir(), "majik-event-phase6-"));
     e2eDirectories.push(directory);
@@ -288,10 +338,10 @@ describe("event ticket lifecycle end-to-end", () => {
       access: {
         mode: "dates",
         timeZone: "Asia/Manila",
-        dates: ["2027-04-01"],
+        dates: [E2E_EVENT_DATE],
       },
       partySize: 1,
-      validity: { expiresAt: "2027-04-01T18:00:00.000Z" },
+      validity: { expiresAt: E2E_TICKET_EXPIRES_AT },
       usage: { mode: "limited", maxRedemptions: 2 },
       signingPolicy: {
         authoritySignerId: event.authority.identity.signerId,
@@ -307,7 +357,7 @@ describe("event ticket lifecycle end-to-end", () => {
     const bytes = await lifecycle.serialize(finalized);
     const scanContext = {
       expectedEventId: event.eventId,
-      calendarDate: "2027-04-01",
+      calendarDate: E2E_EVENT_DATE,
     };
 
     const verification = await lifecycle.verify(bytes, scanContext);
@@ -321,7 +371,7 @@ describe("event ticket lifecycle end-to-end", () => {
     const rejectedAttempt = lifecycle.createRedemptionAttempt();
     const wrongEventVerification = await lifecycle.verify(finalized, {
       expectedEventId: parseEventId("123e4567-e89b-42d3-a456-426614174099"),
-      calendarDate: "2027-04-01",
+      calendarDate: E2E_EVENT_DATE,
     });
     expect(wrongEventVerification.status).not.toBe("valid");
     await expect(
@@ -384,7 +434,7 @@ describe("event ticket lifecycle end-to-end", () => {
     const scannerAttempt = scanner.createRedemptionAttempt();
     const secondRedemption = await scanner.redeem(scannerDocument, scannerVerification, scannerAttempt);
     // The same attempt/result must replay even after the signed validity window.
-    e2eClockNow = "2027-04-02T00:00:00.000Z";
+    e2eClockNow = E2E_AFTER_TICKET_EXPIRY;
     const retry = await scanner.redeem(scannerDocument, scannerVerification, scannerAttempt);
     expect(secondRedemption).toMatchObject({
       status: "redeemed",
@@ -399,15 +449,11 @@ describe("event ticket lifecycle end-to-end", () => {
       replayed: true,
     });
 
-    const reusedAuthorityKeyAsReceiptSigner = new MajikKeyRedemptionReceiptSigner({
-      key: authorityKey,
-      identity: {
-        signerId: parseSignerId("phase6-invalid-receipt-signer"),
-        keyId: parseAuthorityKeyId("phase6-invalid-receipt-key"),
-        keyFingerprint: authorityKey.fingerprint,
-        algorithms: E2E_ALGORITHMS,
-      },
-    });
+    const reusedAuthorityKeyAsReceiptSigner = createMajikKeyReceiptSigner(
+      authorityKey,
+      "phase6-invalid-receipt-signer",
+      "phase6-invalid-receipt-key",
+    );
     await expect(createEventTicketAdmissionService({
       trustAnchor: bootstrap.trustAnchor,
       trustBundle: delegated.trustBundle,
@@ -418,15 +464,11 @@ describe("event ticket lifecycle end-to-end", () => {
       clock,
     })).rejects.toThrow(/distinct/i);
 
-    const collidingSignerId = new MajikKeyRedemptionReceiptSigner({
-      key: receiptKey,
-      identity: {
-        signerId: issuerSignerId,
-        keyId: parseAuthorityKeyId("phase6-distinct-receipt-key"),
-        keyFingerprint: receiptKey.fingerprint,
-        algorithms: E2E_ALGORITHMS,
-      },
-    });
+    const collidingSignerId = createMajikKeyReceiptSigner(
+      receiptKey,
+      issuerSignerId,
+      "phase6-distinct-receipt-key",
+    );
     await expect(createEventTicketAdmissionService({
       trustAnchor: bootstrap.trustAnchor,
       trustBundle: delegated.trustBundle,
@@ -437,15 +479,11 @@ describe("event ticket lifecycle end-to-end", () => {
       clock,
     })).rejects.toThrow(/distinct/i);
 
-    const collidingKeyId = new MajikKeyRedemptionReceiptSigner({
-      key: receiptKey,
-      identity: {
-        signerId: parseSignerId("phase6-distinct-receipt-signer"),
-        keyId: issuerKeyId,
-        keyFingerprint: receiptKey.fingerprint,
-        algorithms: E2E_ALGORITHMS,
-      },
-    });
+    const collidingKeyId = createMajikKeyReceiptSigner(
+      receiptKey,
+      "phase6-distinct-receipt-signer",
+      issuerKeyId,
+    );
     await expect(createEventTicketAdmissionService({
       trustAnchor: bootstrap.trustAnchor,
       trustBundle: delegated.trustBundle,
