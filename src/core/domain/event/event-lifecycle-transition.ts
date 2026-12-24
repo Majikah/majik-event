@@ -1,8 +1,4 @@
-import type {
-  AuthorityId,
-  IssuerId,
-  SignerId
-} from "@majikah/majik-ticket";
+import type { AuthorityId, IssuerId, SignerId } from "@majikah/majik-ticket";
 import type { MajikEvent } from "./majik-event.js";
 import type { EventStatus } from "./event-status.js";
 import type { EventAuthorityContextReference } from "../authority/event-authority-state.js";

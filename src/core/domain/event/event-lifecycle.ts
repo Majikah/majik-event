@@ -1,4 +1,7 @@
-import type { EventLifecycleTransitionRecord, EventMoveReference } from "./event-lifecycle-transition.js";
+import type {
+  EventLifecycleTransitionRecord,
+  EventMoveReference,
+} from "./event-lifecycle-transition.js";
 import type { EventStatus } from "./event-status.js";
 
 /** Canonical event lifecycle state. History is append-only and immutable. */

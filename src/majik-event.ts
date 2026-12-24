@@ -4,7 +4,11 @@
  * This entry intentionally excludes implementation helpers, validators,
  * aggregate reconstruction hooks, and Node filesystem adapters.
  */
-export { MajikEvent, createMajikEvent, createEvent } from "./core/domain/event/majik-event.js";
+export {
+  MajikEvent,
+  createMajikEvent,
+  createEvent,
+} from "./core/domain/event/majik-event.js";
 export type {
   MajikEventCreateInput,
   MajikEventCreationResult,
@@ -35,7 +39,11 @@ export type {
   EventAuthorityKeyRotationResult,
 } from "./core/domain/authority/event-authority-key-rotation.js";
 
-export type { EventDetails, EventDetailsInput, EventDetailsUpdate } from "./core/domain/event/event-details.js";
+export type {
+  EventDetails,
+  EventDetailsInput,
+  EventDetailsUpdate,
+} from "./core/domain/event/event-details.js";
 export { BUILT_IN_EVENT_CATEGORIES } from "./core/domain/event/event-category.js";
 export type {
   BuiltInEventCategory,
@@ -46,9 +54,15 @@ export { EVENT_VISIBILITIES } from "./core/domain/event/event-visibility.js";
 export type { EventVisibility } from "./core/domain/event/event-visibility.js";
 export { EVENT_STATUSES } from "./core/domain/event/event-status.js";
 export type { EventStatus } from "./core/domain/event/event-status.js";
-export { EVENT_CAPABILITIES, deriveEventCapabilities } from "./core/domain/event/event-capabilities.js";
+export {
+  EVENT_CAPABILITIES,
+  deriveEventCapabilities,
+} from "./core/domain/event/event-capabilities.js";
 export type { EventCapability } from "./core/domain/event/event-capabilities.js";
-export type { EventLifecycle, EventLifecycleSnapshot } from "./core/domain/event/event-lifecycle.js";
+export type {
+  EventLifecycle,
+  EventLifecycleSnapshot,
+} from "./core/domain/event/event-lifecycle.js";
 export type {
   EventActorReference,
   EventLifecycleTransitionInput,
@@ -59,21 +73,46 @@ export type {
 } from "./core/domain/event/event-lifecycle-transition.js";
 export type { MajikEventSnapshot } from "./core/domain/event/event-snapshot.js";
 
-export type { EventDate, EventDateInput } from "./core/domain/schedule/event-date.js";
-export type { EventSession, EventSessionInput } from "./core/domain/schedule/event-session.js";
-export type { EventSchedule, EventScheduleInput } from "./core/domain/schedule/event-schedule.js";
+export type {
+  EventDate,
+  EventDateInput,
+} from "./core/domain/schedule/event-date.js";
+export type {
+  EventSession,
+  EventSessionInput,
+} from "./core/domain/schedule/event-session.js";
+export type {
+  EventSchedule,
+  EventScheduleInput,
+} from "./core/domain/schedule/event-schedule.js";
 export type { ScheduleRevision } from "./core/domain/schedule/schedule-revision.js";
 export type {
   EventScheduleAmendmentInput,
   EventScheduleAmendmentResult,
 } from "./core/domain/schedule/schedule-amendment.js";
 
-export type { EventVenue, EventVenueInput } from "./core/domain/venue/event-venue.js";
-export type { EventPhysicalAddress, PhysicalVenue, PhysicalVenueInput } from "./core/domain/venue/physical-venue.js";
-export type { OnlineVenue, OnlineVenueInput } from "./core/domain/venue/online-venue.js";
-export type { HybridVenue, HybridVenueInput } from "./core/domain/venue/hybrid-venue.js";
+export type {
+  EventVenue,
+  EventVenueInput,
+} from "./core/domain/venue/event-venue.js";
+export type {
+  EventPhysicalAddress,
+  PhysicalVenue,
+  PhysicalVenueInput,
+} from "./core/domain/venue/physical-venue.js";
+export type {
+  OnlineVenue,
+  OnlineVenueInput,
+} from "./core/domain/venue/online-venue.js";
+export type {
+  HybridVenue,
+  HybridVenueInput,
+} from "./core/domain/venue/hybrid-venue.js";
 
-export type { EventSeat, EventSeatInput } from "./core/domain/seating/event-seat.js";
+export type {
+  EventSeat,
+  EventSeatInput,
+} from "./core/domain/seating/event-seat.js";
 export type {
   EventSeatingMode,
   EventSeatingPlan,

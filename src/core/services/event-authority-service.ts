@@ -51,7 +51,10 @@ export interface AuthorityManifestAppendArtifacts {
 }
 
 /** Create MajikTicket's canonical record signer around the private event key handle. */
-export function createAuthorityRecordSigner(key: MajikKey, identity: TicketSignerIdentity): AuthorityRecordSigner {
+export function createAuthorityRecordSigner(
+  key: MajikKey,
+  identity: TicketSignerIdentity,
+): AuthorityRecordSigner {
   return new MajikKeyAuthorityRecordCrypto({ key, identity });
 }
 
@@ -64,14 +67,27 @@ export async function createAuthorityBootstrapRecords(input: {
 }): Promise<AuthorityBootstrapArtifacts> {
   assertSigningKey(input.key);
   const issuedAt = canonicalTimestamp(input.bootstrap.issuedAt, "issuedAt");
-  const validUntil = canonicalTimestamp(input.bootstrap.validUntil, "validUntil");
+  const validUntil = canonicalTimestamp(
+    input.bootstrap.validUntil,
+    "validUntil",
+  );
   if (Date.parse(validUntil) <= Date.parse(issuedAt)) {
-    throw new RangeError("Authority bootstrap validUntil must be later than issuedAt.");
+    throw new RangeError(
+      "Authority bootstrap validUntil must be later than issuedAt.",
+    );
   }
 
-  const { delegations, issuerSigners } = normalizeDelegations(input.bootstrap.issuerDelegations ?? []);
+  const { delegations, issuerSigners } = normalizeDelegations(
+    input.bootstrap.issuerDelegations ?? [],
+  );
   const signers = normalizeRosterSigners(input.identity.signer, issuerSigners);
-  const roster = createRoster(input.identity.authorityId, "1", issuedAt, validUntil, signers);
+  const roster = createRoster(
+    input.identity.authorityId,
+    "1",
+    issuedAt,
+    validUntil,
+    signers,
+  );
   const signer = input.identity.signer;
   const recordSigner = createAuthorityRecordSigner(input.key, signer);
 
@@ -112,7 +128,10 @@ export async function createAuthorityBootstrapRecords(input: {
     signer,
     revokedTickets: Object.freeze([]),
   };
-  const statusUpdate = await signTicketStatusUpdate(statusPayload, recordSigner);
+  const statusUpdate = await signTicketStatusUpdate(
+    statusPayload,
+    recordSigner,
+  );
 
   const contextPayload: AuthorityContextUpdatePayload = Object.freeze({
     schema: AUTHORITY_CONTEXT_UPDATE_SCHEMA,
@@ -127,7 +146,10 @@ export async function createAuthorityBootstrapRecords(input: {
     state: input.context.state,
     payload: input.context.payload,
   });
-  const contextUpdate = await signAuthorityContextUpdate(contextPayload, recordSigner);
+  const contextUpdate = await signAuthorityContextUpdate(
+    contextPayload,
+    recordSigner,
+  );
   const authorityContext: AuthorityContextReference = Object.freeze({
     authorityId: input.identity.authorityId,
     profile: Object.freeze({ id: "event-entry", version: 1 }),
@@ -172,17 +194,23 @@ export async function appendAuthorityManifest(input: {
 }): Promise<AuthorityManifestAppendArtifacts> {
   assertSigningKey(input.key);
   const previous = input.bundle.manifests.at(-1);
-  if (!previous) throw new TypeError("Authority trust bundle has no initial manifest.");
+  if (!previous)
+    throw new TypeError("Authority trust bundle has no initial manifest.");
   const issuedAt = canonicalTimestamp(input.issuedAt, "issuedAt");
   if (Date.parse(issuedAt) < Date.parse(previous.payload.issuedAt)) {
     throw new RangeError("Authority manifest timestamps must be monotonic.");
   }
   if (Date.parse(issuedAt) >= Date.parse(previous.payload.validUntil)) {
-    throw new RangeError("The current authority manifest has expired; bootstrap or refresh trust first.");
+    throw new RangeError(
+      "The current authority manifest has expired; bootstrap or refresh trust first.",
+    );
   }
 
   const revision = previous.payload.revision + 1;
-  const normalizedSigners = normalizeRosterSigners(input.identity.signer, input.rosterSigners);
+  const normalizedSigners = normalizeRosterSigners(
+    input.identity.signer,
+    input.rosterSigners,
+  );
   const roster = createRoster(
     input.identity.authorityId,
     String(revision),
@@ -201,17 +229,24 @@ export async function appendAuthorityManifest(input: {
     signer: input.identity.signer,
     authority: input.identity.publicIdentity,
     roster,
-    issuerDelegations: Object.freeze(input.delegations.map((entry) => Object.freeze({
-      issuerId: entry.issuerId,
-      signerId: entry.signerId,
-      scopes: Object.freeze([...entry.scopes]),
-      notBefore: entry.notBefore,
-      expiresAt: entry.expiresAt,
-    }))),
+    issuerDelegations: Object.freeze(
+      input.delegations.map((entry) =>
+        Object.freeze({
+          issuerId: entry.issuerId,
+          signerId: entry.signerId,
+          scopes: Object.freeze([...entry.scopes]),
+          notBefore: entry.notBefore,
+          expiresAt: entry.expiresAt,
+        }),
+      ),
+    ),
     metadataOrigins: Object.freeze([...previous.payload.metadataOrigins]),
     policy: Object.freeze({ ...previous.payload.policy }),
   });
-  const manifest = await signAuthorityManifest(payload, createAuthorityRecordSigner(input.key, input.identity.signer));
+  const manifest = await signAuthorityManifest(
+    payload,
+    createAuthorityRecordSigner(input.key, input.identity.signer),
+  );
   return appendManifestArtifacts(input.bundle, manifest, roster);
 }
 
@@ -232,12 +267,20 @@ export async function appendAuthorityContextUpdate(input: {
   assertSigningKey(input.key);
   const issuedAt = canonicalTimestamp(input.issuedAt, "issuedAt");
   const validUntil = canonicalTimestamp(input.validUntil, "validUntil");
-  if (Date.parse(validUntil) <= Date.parse(issuedAt)) throw new RangeError("Context validUntil must be later than issuedAt.");
+  if (Date.parse(validUntil) <= Date.parse(issuedAt))
+    throw new RangeError("Context validUntil must be later than issuedAt.");
   const previous = input.bundle.contextUpdates
-    .filter((entry) => entry.payload.profile.id === "event-entry" && entry.payload.profile.version === 1)
+    .filter(
+      (entry) =>
+        entry.payload.profile.id === "event-entry" &&
+        entry.payload.profile.version === 1,
+    )
     .at(-1);
   const revision = (previous?.payload.revision ?? 0) + 1;
-  if (previous && Date.parse(issuedAt) < Date.parse(previous.payload.issuedAt)) {
+  if (
+    previous &&
+    Date.parse(issuedAt) < Date.parse(previous.payload.issuedAt)
+  ) {
     throw new RangeError("Authority context timestamps must be monotonic.");
   }
   const payload: AuthorityContextUpdatePayload = Object.freeze({
@@ -246,7 +289,9 @@ export async function appendAuthorityContextUpdate(input: {
     authorityId: input.identity.authorityId,
     profile: Object.freeze({ id: "event-entry", version: 1 }),
     revision,
-    ...(previous === undefined ? {} : { previousDigest: digestSignedAuthorityContextUpdate(previous) }),
+    ...(previous === undefined
+      ? {}
+      : { previousDigest: digestSignedAuthorityContextUpdate(previous) }),
     issuedAt,
     effectiveAt: issuedAt,
     validUntil,
@@ -299,31 +344,55 @@ export async function rotateAuthorityRecords(input: {
   assertSigningKey(input.newKey);
   const effectiveAt = canonicalTimestamp(input.effectiveAt, "effectiveAt");
   const now = Date.now();
-  if (Date.parse(effectiveAt) > now) throw new RangeError("Authority key rotation must be immediate; effectiveAt cannot be future-dated.");
+  if (Date.parse(effectiveAt) > now)
+    throw new RangeError(
+      "Authority key rotation must be immediate; effectiveAt cannot be future-dated.",
+    );
   if (input.oldIdentity.authorityId !== input.newIdentity.authorityId) {
     throw new TypeError("Authority key rotation cannot change AuthorityId.");
   }
   if (input.oldIdentity.keyFingerprint === input.newIdentity.keyFingerprint) {
-    throw new TypeError("Authority key rotation requires a genuinely distinct MajikKey fingerprint.");
+    throw new TypeError(
+      "Authority key rotation requires a genuinely distinct MajikKey fingerprint.",
+    );
   }
 
   const latestManifest = input.bundle.manifests.at(-1);
-  if (!latestManifest) throw new TypeError("Authority trust bundle has no initial manifest.");
+  if (!latestManifest)
+    throw new TypeError("Authority trust bundle has no initial manifest.");
   if (Date.parse(effectiveAt) < Date.parse(latestManifest.payload.issuedAt)) {
-    throw new RangeError("Key transition effectiveAt must not precede the latest authority manifest.");
+    throw new RangeError(
+      "Key transition effectiveAt must not precede the latest authority manifest.",
+    );
   }
-  if (Date.parse(effectiveAt) >= Date.parse(latestManifest.payload.validUntil)) {
-    throw new RangeError("Key transition must occur before the current manifest expires.");
+  if (
+    Date.parse(effectiveAt) >= Date.parse(latestManifest.payload.validUntil)
+  ) {
+    throw new RangeError(
+      "Key transition must occur before the current manifest expires.",
+    );
   }
   const latestContext = input.bundle.contextUpdates
-    .filter((entry) => entry.payload.profile.id === "event-entry" && entry.payload.profile.version === 1)
+    .filter(
+      (entry) =>
+        entry.payload.profile.id === "event-entry" &&
+        entry.payload.profile.version === 1,
+    )
     .at(-1);
-  if (latestContext && Date.parse(effectiveAt) < Date.parse(latestContext.payload.issuedAt)) {
-    throw new RangeError("Key transition effectiveAt must not precede the latest event context.");
+  if (
+    latestContext &&
+    Date.parse(effectiveAt) < Date.parse(latestContext.payload.issuedAt)
+  ) {
+    throw new RangeError(
+      "Key transition effectiveAt must not precede the latest event context.",
+    );
   }
 
   const transitionRevision = latestManifest.payload.revision + 1;
-  const newRecordSigner = createAuthorityRecordSigner(input.newKey, input.newIdentity.signer);
+  const newRecordSigner = createAuthorityRecordSigner(
+    input.newKey,
+    input.newIdentity.signer,
+  );
   const transition = await createAuthorityKeyTransition({
     authorityId: input.oldIdentity.authorityId,
     nextSigner: newRecordSigner,
@@ -335,10 +404,12 @@ export async function rotateAuthorityRecords(input: {
     previousManifestRevision: transitionRevision,
   });
 
-  const allSigners = normalizeRosterSigners(
-    input.oldIdentity.signer,
-    [...input.roster.signers.filter((entry) => entry.signerId !== input.oldIdentity.signerId), input.newIdentity.signer],
-  );
+  const allSigners = normalizeRosterSigners(input.oldIdentity.signer, [
+    ...input.roster.signers.filter(
+      (entry) => entry.signerId !== input.oldIdentity.signerId,
+    ),
+    input.newIdentity.signer,
+  ]);
   const transitionRoster = createRoster(
     input.oldIdentity.authorityId,
     String(transitionRevision),
@@ -390,11 +461,18 @@ export async function rotateAuthorityRecords(input: {
     metadataOrigins: latestManifest.payload.metadataOrigins,
     policy: latestManifest.payload.policy,
   });
-  const activationManifest = await signAuthorityManifest(activationPayload, newRecordSigner);
+  const activationManifest = await signAuthorityManifest(
+    activationPayload,
+    newRecordSigner,
+  );
 
   const manifestBundle: AuthorityTrustBundle = Object.freeze({
     ...input.bundle,
-    manifests: Object.freeze([...input.bundle.manifests, transitionManifest, activationManifest]),
+    manifests: Object.freeze([
+      ...input.bundle.manifests,
+      transitionManifest,
+      activationManifest,
+    ]),
   });
   const contextArtifacts = await appendAuthorityContextUpdate({
     key: input.newKey,
@@ -456,50 +534,104 @@ function normalizeDelegations(input: readonly EventIssuerDelegationInput[]): {
   const issuerSigners: TicketSignerIdentity[] = [];
   for (const entry of input) {
     if (!entry || typeof entry !== "object" || !entry.signer) {
-      throw new TypeError("Each issuer delegation must include its public signer descriptor.");
+      throw new TypeError(
+        "Each issuer delegation must include its public signer descriptor.",
+      );
     }
     const issuerId = parseIssuerId(entry.issuerId);
     const signerId = parseSignerId(entry.signerId);
     const signer = cloneSigner(entry.signer);
-    if (signer.role !== "issuer" || signer.principalId !== issuerId || signer.signerId !== signerId) {
-      throw new TypeError("Delegation signer must have issuer role and exactly match issuerId/signerId.");
+    if (
+      signer.role !== "issuer" ||
+      signer.principalId !== issuerId ||
+      signer.signerId !== signerId
+    ) {
+      throw new TypeError(
+        "Delegation signer must have issuer role and exactly match issuerId/signerId.",
+      );
     }
-    if (!Array.isArray(entry.scopes) || !entry.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
-      throw new TypeError("Issuer delegation must explicitly include ticket.issue scope.");
+    if (
+      !Array.isArray(entry.scopes) ||
+      !entry.scopes.includes(TICKET_ISSUANCE_SCOPE)
+    ) {
+      throw new TypeError(
+        "Issuer delegation must explicitly include ticket.issue scope.",
+      );
     }
-    if (seenIssuers.has(issuerId) || seenSigners.has(signerId) ||
-        seenFingerprints.has(signer.publicKeyFingerprint)) {
-      throw new TypeError("Issuer principals, signer IDs and key fingerprints must be unique in one authority roster.");
+    if (
+      seenIssuers.has(issuerId) ||
+      seenSigners.has(signerId) ||
+      seenFingerprints.has(signer.publicKeyFingerprint)
+    ) {
+      throw new TypeError(
+        "Issuer principals, signer IDs and key fingerprints must be unique in one authority roster.",
+      );
     }
-    const notBefore = canonicalTimestamp(entry.notBefore, "delegation.notBefore");
-    const expiresAt = canonicalTimestamp(entry.expiresAt, "delegation.expiresAt");
+    const notBefore = canonicalTimestamp(
+      entry.notBefore,
+      "delegation.notBefore",
+    );
+    const expiresAt = canonicalTimestamp(
+      entry.expiresAt,
+      "delegation.expiresAt",
+    );
     if (Date.parse(expiresAt) <= Date.parse(notBefore)) {
-      throw new RangeError("Issuer delegation expiresAt must be later than notBefore.");
+      throw new RangeError(
+        "Issuer delegation expiresAt must be later than notBefore.",
+      );
     }
-    if (signer.notBefore !== undefined &&
-        Date.parse(notBefore) < Date.parse(canonicalTimestamp(signer.notBefore, "signer.notBefore"))) {
-      throw new RangeError("Issuer delegation cannot begin before the signer key is active.");
+    if (
+      signer.notBefore !== undefined &&
+      Date.parse(notBefore) <
+        Date.parse(canonicalTimestamp(signer.notBefore, "signer.notBefore"))
+    ) {
+      throw new RangeError(
+        "Issuer delegation cannot begin before the signer key is active.",
+      );
     }
-    if (signer.expiresAt !== undefined &&
-        Date.parse(expiresAt) > Date.parse(canonicalTimestamp(signer.expiresAt, "signer.expiresAt"))) {
-      throw new RangeError("Issuer delegation cannot outlive the signer key descriptor.");
+    if (
+      signer.expiresAt !== undefined &&
+      Date.parse(expiresAt) >
+        Date.parse(canonicalTimestamp(signer.expiresAt, "signer.expiresAt"))
+    ) {
+      throw new RangeError(
+        "Issuer delegation cannot outlive the signer key descriptor.",
+      );
     }
-    if (signer.scopes !== undefined && !signer.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
-      throw new TypeError("Issuer signer descriptor does not authorize ticket.issue.");
+    if (
+      signer.scopes !== undefined &&
+      !signer.scopes.includes(TICKET_ISSUANCE_SCOPE)
+    ) {
+      throw new TypeError(
+        "Issuer signer descriptor does not authorize ticket.issue.",
+      );
     }
     const scopes = [...entry.scopes];
-    if (scopes.length === 0 || scopes.length > 64 || new Set(scopes).size !== scopes.length ||
-        scopes.some((scope) => typeof scope !== "string" || scope.trim() !== scope ||
-          scope.length === 0 || scope.length > 128)) {
-      throw new TypeError("Issuer delegation scopes must be unique bounded strings.");
+    if (
+      scopes.length === 0 ||
+      scopes.length > 64 ||
+      new Set(scopes).size !== scopes.length ||
+      scopes.some(
+        (scope) =>
+          typeof scope !== "string" ||
+          scope.trim() !== scope ||
+          scope.length === 0 ||
+          scope.length > 128,
+      )
+    ) {
+      throw new TypeError(
+        "Issuer delegation scopes must be unique bounded strings.",
+      );
     }
-    delegations.push(Object.freeze({
-      issuerId,
-      signerId,
-      scopes: Object.freeze(scopes),
-      notBefore,
-      expiresAt,
-    }));
+    delegations.push(
+      Object.freeze({
+        issuerId,
+        signerId,
+        scopes: Object.freeze(scopes),
+        notBefore,
+        expiresAt,
+      }),
+    );
     issuerSigners.push(signer);
     seenIssuers.add(issuerId);
     seenSigners.add(signerId);
@@ -515,19 +647,31 @@ function normalizeRosterSigners(
   authoritySigner: TicketSignerIdentity,
   otherSigners: readonly TicketSignerIdentity[],
 ): readonly TicketSignerIdentity[] {
-  const signers = [cloneSigner(authoritySigner), ...otherSigners.map(cloneSigner)];
+  const signers = [
+    cloneSigner(authoritySigner),
+    ...otherSigners.map(cloneSigner),
+  ];
   const signerIds = new Set<string>();
   const keyIds = new Set<string>();
   const fingerprints = new Set<string>();
   for (const signer of signers) {
-    if (signerIds.has(signer.signerId) || keyIds.has(signer.keyId) || fingerprints.has(signer.publicKeyFingerprint)) {
-      throw new TypeError("Authority and issuer roster members must use distinct signer IDs, key IDs and MajikKey fingerprints.");
+    if (
+      signerIds.has(signer.signerId) ||
+      keyIds.has(signer.keyId) ||
+      fingerprints.has(signer.publicKeyFingerprint)
+    ) {
+      throw new TypeError(
+        "Authority and issuer roster members must use distinct signer IDs, key IDs and MajikKey fingerprints.",
+      );
     }
     signerIds.add(signer.signerId);
     keyIds.add(signer.keyId);
     fingerprints.add(signer.publicKeyFingerprint);
   }
-  if (signers.length > 256) throw new RangeError("Authority signer roster exceeds MajikTicket's V1 limit.");
+  if (signers.length > 256)
+    throw new RangeError(
+      "Authority signer roster exceeds MajikTicket's V1 limit.",
+    );
   return Object.freeze(signers);
 }
 
@@ -546,53 +690,85 @@ function createRoster(
     signers: Object.freeze(signers.map(cloneSigner)),
     groups: Object.freeze([]),
   };
-  return Object.freeze({ ...unsigned, digest: createAuthoritySignerRosterDigest(unsigned) });
+  return Object.freeze({
+    ...unsigned,
+    digest: createAuthoritySignerRosterDigest(unsigned),
+  });
 }
 
 function cloneSigner(signer: TicketSignerIdentity): TicketSignerIdentity {
-  if (!signer || typeof signer !== "object") throw new TypeError("Signer descriptor must be an object.");
+  if (!signer || typeof signer !== "object")
+    throw new TypeError("Signer descriptor must be an object.");
   return Object.freeze({
     signerId: signer.signerId,
     role: signer.role,
     keyId: signer.keyId,
     publicKeyFingerprint: signer.publicKeyFingerprint,
     algorithmCapabilities: Object.freeze([...signer.algorithmCapabilities]),
-    verificationKeys: Object.freeze(signer.verificationKeys.map((entry) => Object.freeze({
-      id: entry.id,
-      publicKey: entry.publicKey,
-    }))),
-    ...(signer.principalId === undefined ? {} : { principalId: signer.principalId }),
+    verificationKeys: Object.freeze(
+      signer.verificationKeys.map((entry) =>
+        Object.freeze({
+          id: entry.id,
+          publicKey: entry.publicKey,
+        }),
+      ),
+    ),
+    ...(signer.principalId === undefined
+      ? {}
+      : { principalId: signer.principalId }),
     ...(signer.notBefore === undefined ? {} : { notBefore: signer.notBefore }),
     ...(signer.expiresAt === undefined ? {} : { expiresAt: signer.expiresAt }),
-    ...(signer.scopes === undefined ? {} : { scopes: Object.freeze([...signer.scopes]) }),
+    ...(signer.scopes === undefined
+      ? {}
+      : { scopes: Object.freeze([...signer.scopes]) }),
   });
 }
 
 function canonicalTimestamp(value: string, field: string): string {
-  if (typeof value !== "string") throw new TypeError(field + " must be a canonical UTC timestamp.");
+  if (typeof value !== "string")
+    throw new TypeError(field + " must be a canonical UTC timestamp.");
   const milliseconds = Date.parse(value);
-  if (!Number.isFinite(milliseconds) || new Date(milliseconds).toISOString() !== value) {
-    throw new TypeError(field + " must be a canonical UTC ISO 8601 timestamp with millisecond precision.");
+  if (
+    !Number.isFinite(milliseconds) ||
+    new Date(milliseconds).toISOString() !== value
+  ) {
+    throw new TypeError(
+      field +
+        " must be a canonical UTC ISO 8601 timestamp with millisecond precision.",
+    );
   }
   return value;
 }
 
 function assertSigningKey(key: MajikKey): void {
   if (!(key instanceof MajikKey) || !key.isCoreComplete || !key.isUnlocked) {
-    throw new TypeError("Authority record signing requires an unlocked, core-complete MajikKey.");
+    throw new TypeError(
+      "Authority record signing requires an unlocked, core-complete MajikKey.",
+    );
   }
 }
 
 function canonicalContext(context: EventAuthorityContextState): string {
-  return JSON.stringify({ state: context.state, payload: sortJson(context.payload) });
+  return JSON.stringify({
+    state: context.state,
+    payload: sortJson(context.payload),
+  });
 }
 
-function sortJson(value: import("@majikah/majik-ticket").TicketJsonValue): import("@majikah/majik-ticket").TicketJsonValue {
+function sortJson(
+  value: import("@majikah/majik-ticket").TicketJsonValue,
+): import("@majikah/majik-ticket").TicketJsonValue {
   if (Array.isArray(value)) return value.map(sortJson);
   if (value !== null && typeof value === "object") {
-    const result: Record<string, import("@majikah/majik-ticket").TicketJsonValue> = {};
-    const record = value as { readonly [key: string]: import("@majikah/majik-ticket").TicketJsonValue };
-    for (const key of Object.keys(record).sort()) result[key] = sortJson(record[key]!);
+    const result: Record<
+      string,
+      import("@majikah/majik-ticket").TicketJsonValue
+    > = {};
+    const record = value as {
+      readonly [key: string]: import("@majikah/majik-ticket").TicketJsonValue;
+    };
+    for (const key of Object.keys(record).sort())
+      result[key] = sortJson(record[key]!);
     return result;
   }
   return value;

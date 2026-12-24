@@ -42,19 +42,22 @@ export type ReservedEventMetadataKey =
 
 /** A custom extension cannot shadow a built-in field. */
 export type EventMetadataCustomFields<TCustom extends EventMetadataExtension> =
-  Extract<keyof TCustom, ReservedEventMetadataKey> extends never ? TCustom : never;
+  Extract<keyof TCustom, ReservedEventMetadataKey> extends never
+    ? TCustom
+    : never;
 
 export type EventMetadata<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > = Readonly<
   EventMetadataRequiredFields &
-  Partial<EventMetadataOptionalFields> &
-  EventMetadataCustomFields<TCustom>
+    Partial<EventMetadataOptionalFields> &
+    EventMetadataCustomFields<TCustom>
 >;
 
 export type EventTicketMetadata<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > = TicketMetadata<EventMetadata<TCustom>>;
 
-export type EventMetadataExtensionParser<TCustom extends EventMetadataExtension> =
-  (customFields: Readonly<Record<string, unknown>>) => TCustom;
+export type EventMetadataExtensionParser<
+  TCustom extends EventMetadataExtension,
+> = (customFields: Readonly<Record<string, unknown>>) => TCustom;

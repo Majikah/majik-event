@@ -2,16 +2,14 @@ const ISO_TIMESTAMP_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|([+-])(\d{2}):(\d{2}))$/;
 
 export function isSafeUnixTimestamp(value: unknown): value is number {
-  return (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-  );
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
 export function toIsoTimestamp(epochMilliseconds: number): string {
   if (!Number.isSafeInteger(epochMilliseconds)) {
-    throw new RangeError("Timestamp must be a safe integer number of milliseconds.");
+    throw new RangeError(
+      "Timestamp must be a safe integer number of milliseconds.",
+    );
   }
 
   const date = new Date(epochMilliseconds);

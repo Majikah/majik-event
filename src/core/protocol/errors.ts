@@ -12,7 +12,7 @@ export class UnsupportedEventProtocolVersionError extends Error {
 
   constructor(
     readonly format: "MAJIKEVENT",
-    readonly version: number
+    readonly version: number,
   ) {
     super("Unsupported " + format + " protocol version: " + version + ".");
     this.name = "UnsupportedEventProtocolVersionError";

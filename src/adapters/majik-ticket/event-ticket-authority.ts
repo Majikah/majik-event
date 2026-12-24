@@ -8,7 +8,10 @@ import {
 import type { MajikKey } from "@majikah/majik-key";
 
 /** Create MajikTicket's authority record signer from a private MajikKey handle. */
-export function createEventAuthorityRecordSigner(key: MajikKey, identity: TicketSignerIdentity): AuthorityRecordSigner {
+export function createEventAuthorityRecordSigner(
+  key: MajikKey,
+  identity: TicketSignerIdentity,
+): AuthorityRecordSigner {
   return new MajikKeyAuthorityRecordCrypto({ key, identity });
 }
 
