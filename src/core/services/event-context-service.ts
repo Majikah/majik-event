@@ -53,7 +53,7 @@ export function createEventAuthorityContext<TCustom extends import("../domain/me
       mode: admission.mode,
       minPartySize: admission.minPartySize,
       maxPartySize: admission.maxPartySize,
-      ...(admission.access === undefined ? {} : { access: admission.access as unknown as TicketJsonValue }),
+      ...(admission.access === undefined ? {} : { access: toTicketJsonValue(admission.access) }),
       ...(admission.admissionClass === undefined ? {} : { admissionClass: admission.admissionClass }),
       ...(admission.section === undefined ? {} : { section: admission.section }),
       ...(admission.gateId === undefined ? {} : { gateId: admission.gateId }),
@@ -65,7 +65,7 @@ export function createEventAuthorityContext<TCustom extends import("../domain/me
         seatIds: seating.seats.map((seat) => seat.seatId),
       },
     }),
-    inclusions: event.benefits.map((benefit) => benefit.inclusion as unknown as TicketJsonValue),
+    inclusions: event.benefits.map((benefit) => toTicketJsonValue(benefit.inclusion)),
   };
 
   return Object.freeze({
@@ -90,12 +90,19 @@ function canonicalize(value: TicketJsonValue): TicketJsonValue {
 }
 
 function jsonObject(value: object): TicketJsonValue {
-  const result: Record<string, TicketJsonValue> = {};
-  for (const [key, item] of Object.entries(value)) {
-    if (item === undefined) continue;
-    if (item === null || typeof item === "string" || typeof item === "boolean" || typeof item === "number") {
-      result[key] = item;
+  return toTicketJsonValue(value);
+}
+
+function toTicketJsonValue(value: unknown): TicketJsonValue {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.map((entry) => toTicketJsonValue(entry));
+  if (typeof value === "object") {
+    const result: Record<string, TicketJsonValue> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (item !== undefined) result[key] = toTicketJsonValue(item);
     }
+    return result;
   }
-  return result;
+  throw new TypeError("Event authority context may contain only finite JSON values.");
 }

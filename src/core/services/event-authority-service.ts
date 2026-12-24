@@ -24,9 +24,7 @@ import {
   type AuthorityTrustBundle,
   type SignedAuthorityContextUpdate,
   type SignedAuthorityManifest,
-  type SignedTicketStatusUpdate,
   type TicketSignerIdentity,
-  type TicketAuthorityIdentity,
 } from "@majikah/majik-ticket";
 import type { AuthorityRecordSigner } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "../domain/authority/event-authority-identity.js";

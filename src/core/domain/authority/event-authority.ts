@@ -11,7 +11,6 @@ import {
   type AuthorityManifestCheckpoint,
   type AuthorityTrustBundle,
   type AuthoritySignerRosterSnapshot,
-  type TicketSignerIdentity,
   type TicketTrustReference,
 } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "./event-authority-identity.js";
@@ -32,13 +31,11 @@ import type {
   EventAuthorityKeyRotationInput,
   EventAuthorityKeyRotationResult,
 } from "./event-authority-key-rotation.js";
-import type { MajikEventKeySource } from "./majik-event-key-source.js";
 import { parseEventAuthorityIdentity, parseMajikEventKeySource } from "../../validation/event-authority.js";
 import {
   appendAuthorityContextUpdate,
   appendAuthorityManifest,
   createAuthorityBootstrapRecords,
-  createAuthorityRecordSigner,
   rotateAuthorityRecords,
 } from "../../services/event-authority-service.js";
 import { canonicalEventContext } from "../../services/event-context-service.js";
@@ -323,6 +320,7 @@ class EventAuthorityImpl implements EventAuthority {
     const effectiveAt = canonicalTimestamp(input.effectiveAt, "effectiveAt");
     const source = parseMajikEventKeySource(input.nextKeySource);
     const previousKey = this.#majikKey;
+    const previousKeyFingerprint = previousKey.fingerprint;
     let nextKey: MajikKey | undefined;
     let recoveryPhrase: string | undefined;
     try {
@@ -401,11 +399,8 @@ class EventAuthorityImpl implements EventAuthority {
         trustBundle: artifacts.trustBundle,
         checkpoint: artifacts.checkpoint,
         identity: cloneIdentity(nextIdentity),
-        previousKeyFingerprint: this.#identity.keyFingerprint === previousKey.fingerprint
-          ? previousKey.fingerprint
-          : artifacts.transition.nextSigner.publicKeyFingerprint === previousKey.fingerprint
-            ? previousKey.fingerprint
-            : artifacts.transition.nextSigner.publicKeyFingerprint,
+        previousKeyFingerprint,
+        reason: input.reason,
         nextSigner: artifacts.transition.nextSigner,
         ...(recoveryPhrase === undefined ? {} : { recoveryPhrase }),
       });

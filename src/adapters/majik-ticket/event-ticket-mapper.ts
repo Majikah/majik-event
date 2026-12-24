@@ -5,6 +5,7 @@ import {
   type TicketProfileDraftInput,
   type TicketSignerIdentity,
   type AuthorityIssuerDelegation,
+  type EventAccess,
 } from "@majikah/majik-ticket";
 import type { EventMetadataExtension, EventMetadata } from "../../core/domain/metadata/event-metadata.js";
 import type { MajikEvent } from "../../core/domain/event/majik-event.js";
@@ -53,6 +54,7 @@ export function toEventTicketDraftInput<
     throw new TypeError("Ticket attendanceMode must match the event's configured admission mode.");
   }
   if (event.schedule === undefined) throw new TypeError("Ticket issuance requires a scheduled event.");
+  assertAccessWithinConfiguredAdmission(access, event.admission.access);
   assertEventAdmissionCompatible(
     { ...event.admission, access },
     { schedule: event.schedule, ...(event.seating === undefined ? {} : { seating: event.seating }) },
@@ -87,9 +89,9 @@ export function toEventTicketDraftInput<
     throw new TypeError("Reserved admission requires one explicit seat assignment per attendee.");
   }
 
-  const admissionClass = optionalValue(source, "admissionClass") ?? event.admission.admissionClass;
-  const section = optionalValue(source, "section") ?? event.admission.section;
-  const gateId = optionalValue(source, "gateId") ?? event.admission.gateId;
+  const admissionClass = optionalBoundedString(optionalValue(source, "admissionClass"), event.admission.admissionClass, "admissionClass");
+  const section = optionalBoundedString(optionalValue(source, "section"), event.admission.section, "section");
+  const gateId = optionalBoundedString(optionalValue(source, "gateId"), event.admission.gateId, "gateId");
 
   const eventInclusions = event.benefits.map(eventBenefitToTicketInclusion);
   const requestedInclusions = optionalValue(source, "inclusions") as readonly EventTicketInclusion[] | undefined;
@@ -192,4 +194,37 @@ export function assertTicketIssuerBinding(
       Date.parse(issuedAt) >= Date.parse(delegation.expiresAt)) {
     throw new TypeError("The issuer does not have an active authority-signed ticket.issue delegation.");
   }
+}
+
+
+function assertAccessWithinConfiguredAdmission(
+  requested: EventAccess,
+  configured: EventAccess | undefined,
+): void {
+  if (configured === undefined) return;
+  if (requested.mode !== configured.mode) {
+    throw new TypeError("Ticket access mode cannot broaden or change the event's configured access mode.");
+  }
+  if (requested.mode === "dates" && configured.mode === "dates") {
+    const allowed = new Set(configured.dates);
+    if (requested.timeZone !== configured.timeZone || requested.dates.some((date) => !allowed.has(date))) {
+      throw new TypeError("Ticket date access must be a subset of the event's configured date access.");
+    }
+  } else if (requested.mode === "sessions" && configured.mode === "sessions") {
+    const allowed = new Set(configured.sessionIds);
+    if (requested.sessionIds.some((sessionId) => !allowed.has(sessionId))) {
+      throw new TypeError("Ticket session access must be a subset of the event's configured session access.");
+    }
+  }
+}
+
+function optionalBoundedString(value: unknown, fallback: string | undefined, field: string): string | undefined {
+  if (value === undefined) return fallback;
+  if (typeof value !== "string" || value.trim() !== value || value.length === 0 || value.length > 256) {
+    throw new TypeError(field + " must be a non-empty string of at most 256 characters.");
+  }
+  if (fallback !== undefined && value !== fallback) {
+    throw new TypeError(field + " cannot override the event's configured admission value.");
+  }
+  return value;
 }
