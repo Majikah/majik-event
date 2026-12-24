@@ -376,7 +376,47 @@ export function readEventProtocolDescriptor(input: Uint8Array | ArrayBuffer): Ev
 }
 
 /** Validate the registry-only, encrypted-at-rest MajikKey JSON representation. */
+function assertPlainKeyJson(value: unknown, depth = 0, state = { count: 0 }): void {
+  state.count += 1;
+  if (state.count > 100_000 || depth > 32) {
+    throw new InvalidEventProtocolError("Persisted MajikKey exceeds the V1 JSON structure limits.");
+  }
+  if (value === null || typeof value === "string" || typeof value === "boolean") return;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new InvalidEventProtocolError("Persisted MajikKey numbers must be finite.");
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) {
+      throw new InvalidEventProtocolError("Persisted MajikKey arrays must be ordinary arrays.");
+    }
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
+        throw new InvalidEventProtocolError("Persisted MajikKey arrays must be dense data arrays.");
+      }
+      assertPlainKeyJson(descriptor.value, depth + 1, state);
+    }
+    return;
+  }
+  if (!isPlainRecord(value)) {
+    throw new InvalidEventProtocolError("Persisted MajikKey must contain JSON values only.");
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key !== "string" || key === WIRE_TAG || key === "__proto__" || key === "prototype" || key === "constructor") {
+      throw new InvalidEventProtocolError("Persisted MajikKey contains an unsafe property name.");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
+      throw new InvalidEventProtocolError("Persisted MajikKey properties must be own enumerable data values.");
+    }
+    assertPlainKeyJson(descriptor.value, depth + 1, state);
+  }
+}
+
+/** Validate the registry-only, encrypted-at-rest MajikKey JSON representation. */
 export function parseSafeMajikKeyJSON(value: unknown): MajikKeyJSON {
+  assertPlainKeyJson(value);
   if (!isPlainRecord(value)) throw new InvalidEventProtocolError("Persisted MajikKey must be a plain JSON object.");
   const allowed = [
     "id", "label", "publicKey", "fingerprint", "salt", "backup", "timestamp",
@@ -448,8 +488,9 @@ export function parseEventProtocolV1Document<
   }
   const nodes = { count: 0 };
   const snapshot = decodeWireValue(envelope.snapshot, 0, nodes);
-  const key = decodeWireValue(envelope.key, 0, nodes);
-  const safeKey = parseSafeMajikKeyJSON(key);
+  // MajikKey JSON is already plain JSON; typed wire values are forbidden in
+  // this subtree so private-key persistence remains encrypted-string-only.
+  const safeKey = parseSafeMajikKeyJSON(envelope.key);
   if (!isPlainRecord(snapshot)) throw new InvalidEventProtocolError("Event snapshot payload must be a JSON object.");
   return Object.freeze({
     descriptor,
