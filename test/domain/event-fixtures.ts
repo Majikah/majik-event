@@ -14,9 +14,15 @@ const identity:EventAuthorityIdentity={
  publicIdentity:{authorityId,keyId:authorityKeyId,publicKeyFingerprint:fingerprint,publicKey:new Uint8Array(32),algorithmCapabilities:[]},
 };
 export const testEventAuthority:EventAuthority={
- authorityId,identity,state:{lockState:"unlocked",activeAuthorityKeyId:authorityKeyId,rotationRevision:0},lock(){},async unlock(){}
+ authorityId,identity,state:{lockState:"unlocked",activeAuthorityKeyId:authorityKeyId,rotationRevision:0,authorityContext:{authorityId,profile:{id:"event-entry",version:1},revision:1}},
+ signerRoster:undefined,issuerDelegations:[],
+ lock(){},async unlock(){},createTicketSigningProvider(){throw new Error("Not configured in fixture.");},
+ async createBootstrap(){throw new Error("Not configured in fixture.");},
+ async delegateIssuer(){throw new Error("Not configured in fixture.");},async revokeIssuer(){throw new Error("Not configured in fixture.");},
+ async rotateKey(){throw new Error("Not configured in fixture.");},async publishContext(){throw new Error("Not configured in fixture.");},
+ assertContextCurrent(){},assertIssuerDelegated(){}
 };
-export function createTestEvent(overrides:Partial<Omit<MajikEventInternalState,"eventId"|"authorityId"|"details"|"lifecycle">> & {readonly details?:MajikEventInternalState["details"];readonly lifecycle?:MajikEventInternalState["lifecycle"]}={}){
+export function createTestEvent(overrides:Partial<Omit<MajikEventInternalState,"eventId"|"authorityId"|"details"|"lifecycle">> & {readonly details?:MajikEventInternalState["details"];readonly lifecycle?:MajikEventInternalState["lifecycle"];readonly authority?:EventAuthority}={}){
  const state:MajikEventInternalState={
   eventId:parseEventId("123e4567-e89b-42d3-a456-426614174000"),authorityId,
   lifecycle:overrides.lifecycle??createInitialEventLifecycle(),
@@ -30,5 +36,5 @@ export function createTestEvent(overrides:Partial<Omit<MajikEventInternalState,"
   ...(overrides.benefits===undefined?{}:{benefits:overrides.benefits}),
   ...(overrides.content===undefined?{}:{content:overrides.content}),
  };
- return createMajikEventShell(state,testEventAuthority);
+ return createMajikEventShell(state,overrides.authority??testEventAuthority);
 }

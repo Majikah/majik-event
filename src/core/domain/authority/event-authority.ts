@@ -1,54 +1,102 @@
 import { MajikKey } from "@majikah/majik-key";
-import type { AuthorityId } from "@majikah/majik-ticket";
+import {
+  MajikKeySigningProvider,
+  UUIDv4Generator,
+  TICKET_ISSUANCE_SCOPE,
+  parseAuthorityKeyId,
+  parseIssuerId,
+  parseSignerId,
+  type AuthorityContextReference,
+  type AuthorityIssuerDelegation,
+  type AuthorityManifestCheckpoint,
+  type AuthorityTrustBundle,
+  type AuthoritySignerRosterSnapshot,
+  type MajikKeySignerBinding,
+  type TicketTrustReference,
+} from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "./event-authority-identity.js";
 import type { EventAuthorityState } from "./event-authority-state.js";
-import { parseEventAuthorityIdentity } from "../../validation/event-authority.js";
+import type {
+  EventAuthorityBootstrapInput,
+  EventAuthorityBootstrapResult,
+  EventAuthorityContextPublishResult,
+  EventAuthorityContextState,
+} from "./event-authority-bootstrap.js";
+import type {
+  EventIssuerDelegationInput,
+  EventIssuerDelegationResult,
+  EventIssuerRevocationInput,
+  EventIssuerRevocationResult,
+} from "./event-issuer-delegation.js";
+import type {
+  EventAuthorityKeyRotationInput,
+  EventAuthorityKeyRotationResult,
+} from "./event-authority-key-rotation.js";
+import { parseEventAuthorityIdentity, parseMajikEventKeySource } from "../../validation/event-authority.js";
+import {
+  appendAuthorityContextUpdate,
+  appendAuthorityManifest,
+  createAuthorityBootstrapRecords,
+  rotateAuthorityRecords,
+} from "../../services/event-authority-service.js";
+import { canonicalEventContext } from "../../services/event-context-service.js";
 
 export interface EventAuthority {
-  readonly authorityId: AuthorityId;
+  readonly authorityId: EventAuthorityIdentity["authorityId"];
   readonly identity: Readonly<EventAuthorityIdentity>;
   readonly state: Readonly<EventAuthorityState>;
+  readonly signerRoster: Readonly<AuthoritySignerRosterSnapshot> | undefined;
+  readonly issuerDelegations: readonly AuthorityIssuerDelegation[];
 
   lock(): void;
   unlock(vaultPassphrase: string): Promise<void>;
+  createBootstrap(input: EventAuthorityBootstrapInput): Promise<EventAuthorityBootstrapResult>;
+  delegateIssuer(input: EventIssuerDelegationInput): Promise<EventIssuerDelegationResult>;
+  revokeIssuer(input: EventIssuerRevocationInput): Promise<EventIssuerRevocationResult>;
+  rotateKey(input: EventAuthorityKeyRotationInput): Promise<EventAuthorityKeyRotationResult>;
+  publishContext(): Promise<EventAuthorityContextPublishResult>;
+  assertContextCurrent(): void;
+  assertIssuerDelegated(issuerId: string, signingPolicy: unknown): void;
+  /** Build MajikTicket's signing ports without exposing the private event key handle. */
+  createTicketSigningProvider(additionalSigners?: readonly MajikKeySignerBinding[]): MajikKeySigningProvider;
 }
 
 export interface EventAuthorityCreationOptions {
   readonly key: MajikKey;
   readonly identity: EventAuthorityIdentity;
   readonly rotationRevision?: number;
-  /** Internal restore path; public creation still requires an unlocked key. */
   readonly allowLocked?: boolean;
+  /** Internal event-state projection; it never returns a key or online join credential. */
+  readonly contextProvider?: () => EventAuthorityContextState;
 }
 
 class EventAuthorityImpl implements EventAuthority {
-  readonly #majikKey: MajikKey;
-  readonly #identity: EventAuthorityIdentity;
-  readonly #rotationRevision: number;
+  #majikKey: MajikKey;
+  #identity: EventAuthorityIdentity;
+  #rotationRevision: number;
+  readonly #contextProvider: (() => EventAuthorityContextState) | undefined;
+  #bundle: AuthorityTrustBundle | undefined;
+  #checkpoint: AuthorityManifestCheckpoint | undefined;
+  #authorityContext: AuthorityContextReference | undefined;
+  #contextFingerprint: string | undefined;
 
-  readonly authorityId: AuthorityId;
+  readonly authorityId: EventAuthorityIdentity["authorityId"];
 
   constructor(options: EventAuthorityCreationOptions) {
-    if (!(options.key instanceof MajikKey)) {
-      throw new TypeError("EventAuthority requires an actual MajikKey instance.");
-    }
-    if (!options.key.isCoreComplete) {
-      throw new TypeError("EventAuthority requires a core-complete MajikKey.");
-    }
+    if (!(options.key instanceof MajikKey)) throw new TypeError("EventAuthority requires an actual MajikKey instance.");
+    if (!options.key.isCoreComplete) throw new TypeError("EventAuthority requires a core-complete MajikKey.");
     if (!options.allowLocked && !options.key.isUnlocked) {
       throw new TypeError("A newly created EventAuthority requires an unlocked MajikKey.");
     }
-
     const rotationRevision = options.rotationRevision ?? 0;
     if (!Number.isSafeInteger(rotationRevision) || rotationRevision < 0) {
       throw new RangeError("Authority rotation revision must be a non-negative safe integer.");
     }
-
     this.#majikKey = options.key;
     this.#identity = parseEventAuthorityIdentity(options.identity, options.key);
     this.#rotationRevision = rotationRevision;
+    this.#contextProvider = options.contextProvider;
     this.authorityId = this.#identity.authorityId;
-
     Object.freeze(this);
   }
 
@@ -57,11 +105,34 @@ class EventAuthorityImpl implements EventAuthority {
   }
 
   get state(): Readonly<EventAuthorityState> {
+    const latest = this.#bundle?.manifests.at(-1);
+    const roster = latest?.payload.roster;
     return Object.freeze({
       lockState: this.#majikKey.isUnlocked ? "unlocked" : "locked",
       activeAuthorityKeyId: this.#identity.authorityKeyId,
-      rotationRevision: this.#rotationRevision
+      rotationRevision: this.#rotationRevision,
+      ...(latest === undefined ? {} : { manifestRevision: latest.payload.revision }),
+      ...(roster === undefined ? {} : {
+        signerRoster: Object.freeze({ version: roster.version, digest: roster.digest }) satisfies TicketTrustReference,
+      }),
+      ...(this.#authorityContext === undefined ? {} : { authorityContext: this.#authorityContext }),
     });
+  }
+
+  get signerRoster(): Readonly<AuthoritySignerRosterSnapshot> | undefined {
+    const roster = this.#bundle?.manifests.at(-1)?.payload.roster;
+    return roster === undefined ? undefined : cloneRoster(roster);
+  }
+
+  get issuerDelegations(): readonly AuthorityIssuerDelegation[] {
+    const delegations = this.#bundle?.manifests.at(-1)?.payload.issuerDelegations ?? [];
+    return Object.freeze(delegations.map((entry) => Object.freeze({
+      issuerId: entry.issuerId,
+      signerId: entry.signerId,
+      scopes: Object.freeze([...entry.scopes]),
+      notBefore: entry.notBefore,
+      expiresAt: entry.expiresAt,
+    })));
   }
 
   lock(): void {
@@ -72,50 +143,440 @@ class EventAuthorityImpl implements EventAuthority {
     if (typeof vaultPassphrase !== "string" || vaultPassphrase.trim().length === 0) {
       throw new TypeError("An event authority vault passphrase is required.");
     }
-
-    if (this.#majikKey.isUnlocked) {
-      return;
-    }
-
+    if (this.#majikKey.isUnlocked) return;
     await this.#majikKey.unlock(vaultPassphrase);
     if (!this.#majikKey.isUnlocked || !this.#majikKey.isCoreComplete) {
       throw new Error("MajikKey did not restore the complete unlocked authority state.");
     }
   }
+
+  createTicketSigningProvider(
+    additionalSigners: readonly MajikKeySignerBinding[] = [],
+  ): MajikKeySigningProvider {
+    this.#assertUnlocked();
+    if (!Array.isArray(additionalSigners)) {
+      throw new TypeError("Issuer signer bindings must be an array.");
+    }
+    if (additionalSigners.some((signer) => !signer || signer.role === "authority")) {
+      throw new TypeError("Additional signer bindings cannot introduce another authority role; the event key owns that role.");
+    }
+    return new MajikKeySigningProvider({
+      signers: [{
+        signerId: this.#identity.signerId,
+        keyId: this.#identity.authorityKeyId,
+        role: "authority",
+        key: this.#majikKey,
+        principalId: this.authorityId,
+      }, ...additionalSigners],
+      authorities: [{
+        authorityId: this.authorityId,
+        signerId: this.#identity.signerId,
+      }],
+    });
+  }
+
+  async createBootstrap(input: EventAuthorityBootstrapInput): Promise<EventAuthorityBootstrapResult> {
+    this.#assertUnlocked();
+    if (this.#bundle !== undefined) throw new TypeError("Event authority has already been bootstrapped.");
+    const context = this.#requireContext();
+    const artifacts = await createAuthorityBootstrapRecords({
+      key: this.#majikKey,
+      identity: this.#identity,
+      bootstrap: input,
+      context,
+    });
+    this.#bundle = artifacts.trustBundle;
+    this.#checkpoint = artifacts.checkpoint;
+    this.#authorityContext = artifacts.authorityContext;
+    this.#contextFingerprint = artifacts.contextFingerprint;
+    return Object.freeze({
+      trustAnchor: artifacts.trustAnchor,
+      trustBundle: artifacts.trustBundle,
+      checkpoint: artifacts.checkpoint,
+      authorityContext: artifacts.authorityContext,
+      authoritySigner: cloneIdentity(this.#identity).signer,
+    });
+  }
+
+  async delegateIssuer(input: EventIssuerDelegationInput): Promise<EventIssuerDelegationResult> {
+    this.#assertUnlocked();
+    const bundle = this.#requireBundle();
+    const roster = this.#requireRoster();
+    if (this.issuerDelegations.some((entry) => entry.issuerId === input.issuerId)) {
+      throw new TypeError("This issuer already has an active delegation; revoke it before replacing it.");
+    }
+    assertIssuerDelegationInput(input);
+    const delegation = stripDelegationSigner(input);
+    const result = await appendAuthorityManifest({
+      key: this.#majikKey,
+      identity: this.#identity,
+      bundle,
+      rosterSigners: roster.signers.filter((entry) => entry.signerId !== this.#identity.signerId).concat(input.signer),
+      delegations: [...this.issuerDelegations, delegation],
+      issuedAt: new Date().toISOString(),
+    });
+    this.#bundle = result.trustBundle;
+    this.#checkpoint = result.checkpoint;
+    return Object.freeze({
+      delegation,
+      manifest: result.manifest,
+      roster: result.roster,
+      trustBundle: result.trustBundle,
+      checkpoint: result.checkpoint,
+    });
+  }
+
+  async revokeIssuer(input: EventIssuerRevocationInput): Promise<EventIssuerRevocationResult> {
+    this.#assertUnlocked();
+    const bundle = this.#requireBundle();
+    const roster = this.#requireRoster();
+    const issuerId = parseIssuerId(input.issuerId);
+    const signerId = parseSignerId(input.signerId);
+    const revokedAt = canonicalTimestamp(input.revokedAt, "revokedAt");
+    const maxClockSkewMs = bundle.manifests.at(-1)!.payload.policy.maxClockSkewMs;
+    if (Date.parse(revokedAt) > Date.now() + maxClockSkewMs) {
+      throw new RangeError("Issuer revocation cannot be future-dated beyond the authority policy clock skew.");
+    }
+    if (typeof input.reason !== "string" || input.reason.trim().length === 0 || input.reason.length > 512) {
+      throw new TypeError("Issuer revocation reason must be a non-empty string of at most 512 characters.");
+    }
+    const existing = this.issuerDelegations.find((entry) => entry.issuerId === issuerId && entry.signerId === signerId);
+    if (!existing) throw new TypeError("No active issuer delegation matches issuerId and signerId.");
+    const delegations = this.issuerDelegations.filter((entry) =>
+      entry.issuerId !== issuerId || entry.signerId !== signerId
+    );
+    const result = await appendAuthorityManifest({
+      key: this.#majikKey,
+      identity: this.#identity,
+      bundle,
+      // Remove the revoked signer from the current roster as well as removing
+      // its delegation. Historical manifests retain the prior signed roster.
+      rosterSigners: roster.signers.filter((entry) =>
+        entry.signerId !== this.#identity.signerId && entry.signerId !== signerId
+      ),
+      delegations,
+      issuedAt: revokedAt,
+    });
+    this.#bundle = result.trustBundle;
+    this.#checkpoint = result.checkpoint;
+    return Object.freeze({
+      issuerId,
+      signerId,
+      revokedAt,
+      reason: input.reason,
+      manifest: result.manifest,
+      roster: result.roster,
+      trustBundle: result.trustBundle,
+      checkpoint: result.checkpoint,
+    });
+  }
+
+  async publishContext(): Promise<EventAuthorityContextPublishResult> {
+    this.#assertUnlocked();
+    const bundle = this.#requireBundle();
+    const latestManifest = bundle.manifests.at(-1)!;
+    const context = this.#requireContext();
+    const issuedAt = new Date().toISOString();
+    const artifacts = await appendAuthorityContextUpdate({
+      key: this.#majikKey,
+      identity: this.#identity,
+      bundle,
+      context,
+      issuedAt,
+      validUntil: latestManifest.payload.validUntil,
+    });
+    this.#bundle = artifacts.trustBundle;
+    this.#authorityContext = artifacts.authorityContext;
+    this.#contextFingerprint = artifacts.contextFingerprint;
+    return Object.freeze({
+      authorityContext: artifacts.authorityContext,
+      trustBundle: artifacts.trustBundle,
+      contextRevision: artifacts.authorityContext.revision,
+    });
+  }
+
+  assertContextCurrent(): void {
+    if (this.#bundle === undefined || this.#authorityContext === undefined || this.#contextFingerprint === undefined) {
+      throw new TypeError("Event authority must be bootstrapped before ticket issuance.");
+    }
+    const current = this.#requireContext();
+    const fingerprint = contextFingerprint(current);
+    if (fingerprint !== this.#contextFingerprint) {
+      throw new TypeError("Signed event authority context is stale; publish a new context revision before ticket issuance.");
+    }
+  }
+
+  assertIssuerDelegated(issuerId: string, signingPolicy: unknown): void {
+    this.#assertUnlocked();
+    const roster = this.#requireRoster();
+    const delegations = this.issuerDelegations;
+    if (typeof issuerId !== "string" || issuerId.trim() !== issuerId || issuerId.length === 0) {
+      throw new TypeError("issuerId must be a non-empty opaque identifier.");
+    }
+    if (typeof signingPolicy !== "object" || signingPolicy === null || Array.isArray(signingPolicy)) {
+      throw new TypeError("Ticket signing policy must be an object.");
+    }
+    const policy = signingPolicy as Record<string, unknown>;
+    const identity = this.#identity;
+    if (policy.authoritySignerId !== identity.signerId || policy.authorityKeyId !== identity.authorityKeyId) {
+      throw new TypeError("Ticket signing policy must use this event's current authority signer and key.");
+    }
+    if (policy.issuerSignerId === identity.signerId || policy.issuerKeyId === identity.authorityKeyId) {
+      throw new TypeError("Event authority and issuer must use separate signer IDs and authority key IDs.");
+    }
+    const rosterReference = policy.roster as { readonly version?: unknown; readonly digest?: { equals?: (other: unknown) => boolean }} | undefined;
+    if (rosterReference?.version !== roster.version || typeof rosterReference.digest?.equals !== "function" ||
+        !rosterReference.digest.equals(roster.digest)) {
+      throw new TypeError("Ticket signing policy must pin the current authenticated authority signer roster.");
+    }
+    const signer = roster.signers.find((entry) => entry.signerId === policy.issuerSignerId);
+    if (!signer || signer.role !== "issuer" || signer.principalId !== issuerId || signer.keyId !== policy.issuerKeyId) {
+      throw new TypeError("Issuer signer is not enrolled for this issuer principal in the event authority roster.");
+    }
+    const delegation = delegations.find((entry) => entry.issuerId === issuerId && entry.signerId === signer.signerId);
+    const now = Date.now();
+    if (!delegation || !delegation.scopes.includes(TICKET_ISSUANCE_SCOPE) ||
+        now < Date.parse(delegation.notBefore) || now >= Date.parse(delegation.expiresAt)) {
+      throw new TypeError("Issuer does not have a currently active authority-signed ticket.issue delegation.");
+    }
+    const algorithms = policy.requiredAlgorithms;
+    const issuerAlgorithms = signer.algorithmCapabilities;
+    if (!Array.isArray(algorithms) || algorithms.length === 0 ||
+        new Set(algorithms).size !== algorithms.length ||
+        algorithms.some((algorithm) =>
+          typeof algorithm !== "string" ||
+          !identity.signer.algorithmCapabilities.includes(algorithm as never) ||
+          !issuerAlgorithms.includes(algorithm as never)
+        )) {
+      throw new TypeError("Ticket signing algorithms must be a non-empty unique subset supported by both the event authority and delegated issuer.");
+    }
+  }
+
+  async rotateKey(input: EventAuthorityKeyRotationInput): Promise<EventAuthorityKeyRotationResult> {
+    this.#assertUnlocked();
+    const bundle = this.#requireBundle();
+    const roster = this.#requireRoster();
+    const context = this.#requireContext();
+    if (typeof input.reason !== "string" || input.reason.trim().length === 0 || input.reason.length > 512) {
+      throw new TypeError("Key rotation reason must be a non-empty string of at most 512 characters.");
+    }
+    const effectiveAt = canonicalTimestamp(input.effectiveAt, "effectiveAt");
+    const source = parseMajikEventKeySource(input.nextKeySource);
+    const previousKey = this.#majikKey;
+    const previousKeyFingerprint = previousKey.fingerprint;
+    let nextKey: MajikKey | undefined;
+    let recoveryPhrase: string | undefined;
+    try {
+      switch (source.kind) {
+        case "generate":
+          recoveryPhrase = await MajikKey.generateMnemonic(256, source.mnemonicLanguage ?? "en");
+          nextKey = await MajikKey.create(recoveryPhrase, source.vaultPassphrase, source.label, {
+            mnemonicLanguage: source.mnemonicLanguage ?? "en",
+          });
+          break;
+        case "mnemonic":
+          nextKey = await MajikKey.create(source.mnemonic, source.vaultPassphrase, source.label, {
+            mnemonicLanguage: source.mnemonicLanguage ?? "en",
+          });
+          break;
+        case "instance":
+          nextKey = source.key;
+          break;
+        case "dangerous-json":
+          nextKey = MajikKey.fromDangerousJSON(source.json);
+          break;
+      }
+      if (!(nextKey instanceof MajikKey) || !nextKey.isUnlocked || !nextKey.isCoreComplete) {
+        throw new TypeError("Replacement authority key must be an unlocked, core-complete MajikKey.");
+      }
+      if (nextKey.fingerprint === previousKey.fingerprint) {
+        throw new TypeError("Authority key rotation requires a distinct MajikKey fingerprint.");
+      }
+      const identifiers = new UUIDv4Generator();
+      const signerId = parseSignerId(identifiers.generate());
+      const authorityKeyId = parseAuthorityKeyId(identifiers.generate());
+      const provider = new MajikKeySigningProvider({
+        signers: [{
+          signerId,
+          keyId: authorityKeyId,
+          role: "authority",
+          key: nextKey,
+          principalId: this.authorityId,
+        }],
+        authorities: [{ authorityId: this.authorityId, signerId }],
+      });
+      const nextSigner = await provider.resolveSigner(signerId);
+      const nextPublicIdentity = await provider.resolveAuthority(this.authorityId);
+      if (nextSigner === undefined || nextPublicIdentity === undefined) {
+        throw new Error("Replacement authority signer identity could not be resolved.");
+      }
+      const nextIdentity = parseEventAuthorityIdentity({
+        authorityId: this.authorityId,
+        signerId,
+        authorityKeyId,
+        keyFingerprint: nextKey.fingerprint,
+        signer: nextSigner,
+        publicIdentity: nextPublicIdentity,
+      }, nextKey);
+      const artifacts = await rotateAuthorityRecords({
+        oldKey: previousKey,
+        oldIdentity: this.#identity,
+        newKey: nextKey,
+        newIdentity: nextIdentity,
+        bundle,
+        roster,
+        context,
+        effectiveAt,
+      });
+      this.#majikKey = nextKey;
+      this.#identity = nextIdentity;
+      this.#rotationRevision += 1;
+      this.#bundle = artifacts.trustBundle;
+      this.#checkpoint = artifacts.checkpoint;
+      this.#authorityContext = artifacts.authorityContext;
+      this.#contextFingerprint = artifacts.contextFingerprint;
+      previousKey.lock();
+      return Object.freeze({
+        transition: artifacts.transition,
+        manifest: artifacts.manifest,
+        trustBundle: artifacts.trustBundle,
+        checkpoint: artifacts.checkpoint,
+        identity: cloneIdentity(nextIdentity),
+        previousKeyFingerprint,
+        reason: input.reason,
+        nextSigner: artifacts.transition.nextSigner,
+        ...(recoveryPhrase === undefined ? {} : { recoveryPhrase }),
+      });
+    } catch (error) {
+      if (nextKey !== undefined && nextKey !== previousKey) nextKey.lock();
+      throw error;
+    }
+  }
+
+  #assertUnlocked(): void {
+    if (!this.#majikKey.isUnlocked || !this.#majikKey.isCoreComplete) {
+      throw new TypeError("Event authority signing requires an explicitly unlocked, core-complete MajikKey.");
+    }
+  }
+
+  #requireBundle(): AuthorityTrustBundle {
+    if (this.#bundle === undefined || this.#checkpoint === undefined) {
+      throw new TypeError("Event authority must be bootstrapped before this operation.");
+    }
+    return this.#bundle;
+  }
+
+  #requireRoster(): AuthoritySignerRosterSnapshot {
+    const roster = this.#bundle?.manifests.at(-1)?.payload.roster;
+    if (roster === undefined) throw new TypeError("Event authority has no authenticated signer roster; bootstrap first.");
+    return roster;
+  }
+
+  #requireContext(): EventAuthorityContextState {
+    if (this.#contextProvider === undefined) {
+      throw new TypeError("EventAuthority requires an event context provider for signed event-entry@1 context.");
+    }
+    return this.#contextProvider();
+  }
 }
 
-/**
- * Internal constructor used by the event factory. It is deliberately not
- * re-exported from the package root; consumers obtain EventAuthority through
- * MajikEvent.create() or restore().
- */
-export function createEventAuthority(
-  options: EventAuthorityCreationOptions
-): EventAuthority {
+/** Internal constructor; concrete implementation and private key stay module-private. */
+export function createEventAuthority(options: EventAuthorityCreationOptions): EventAuthority {
   return new EventAuthorityImpl(options);
+}
+
+function stripDelegationSigner(input: EventIssuerDelegationInput): AuthorityIssuerDelegation {
+  return Object.freeze({
+    issuerId: parseIssuerId(input.issuerId),
+    signerId: parseSignerId(input.signerId),
+    scopes: Object.freeze([...input.scopes]),
+    notBefore: canonicalTimestamp(input.notBefore, "delegation.notBefore"),
+    expiresAt: canonicalTimestamp(input.expiresAt, "delegation.expiresAt"),
+  });
+}
+
+function assertIssuerDelegationInput(input: EventIssuerDelegationInput): void {
+  if (!input || typeof input !== "object" || !input.signer) {
+    throw new TypeError("Issuer delegation must include a public signer descriptor.");
+  }
+  const issuerId = parseIssuerId(input.issuerId);
+  const signerId = parseSignerId(input.signerId);
+  const signer = input.signer;
+  if (signer.role !== "issuer" || signer.signerId !== signerId || signer.principalId !== issuerId) {
+    throw new TypeError("Issuer signer role, principalId and signerId must match the delegation.");
+  }
+  if (typeof signer.keyId !== "string" || signer.keyId.length === 0) {
+    throw new TypeError("Issuer delegation must identify a distinct signer key.");
+  }
+  if (!Array.isArray(input.scopes) || input.scopes.length === 0 || input.scopes.length > 64 ||
+      new Set(input.scopes).size !== input.scopes.length ||
+      input.scopes.some((scope) => typeof scope !== "string" || scope.trim() !== scope || scope.length === 0 || scope.length > 128) ||
+      !input.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
+    throw new TypeError("Issuer delegation scopes must be unique bounded strings and include ticket.issue.");
+  }
+  const notBefore = canonicalTimestamp(input.notBefore, "delegation.notBefore");
+  const expiresAt = canonicalTimestamp(input.expiresAt, "delegation.expiresAt");
+  if (Date.parse(expiresAt) <= Date.parse(notBefore)) {
+    throw new RangeError("Issuer delegation expiresAt must be later than notBefore.");
+  }
+  if (signer.notBefore !== undefined && Date.parse(notBefore) < Date.parse(canonicalTimestamp(signer.notBefore, "signer.notBefore"))) {
+    throw new RangeError("Issuer delegation cannot begin before the signer key is active.");
+  }
+  if (signer.expiresAt !== undefined && Date.parse(expiresAt) > Date.parse(canonicalTimestamp(signer.expiresAt, "signer.expiresAt"))) {
+    throw new RangeError("Issuer delegation cannot outlive the signer key descriptor.");
+  }
+  if (signer.scopes !== undefined && !signer.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
+    throw new TypeError("Issuer signer descriptor does not authorize ticket.issue.");
+  }
+}
+
+function canonicalTimestamp(value: string, field: string): string {
+  if (typeof value !== "string") throw new TypeError(field + " must be a canonical UTC timestamp.");
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds) || new Date(milliseconds).toISOString() !== value) {
+    throw new TypeError(field + " must be a canonical UTC ISO 8601 timestamp with millisecond precision.");
+  }
+  return value;
 }
 
 function cloneIdentity(identity: EventAuthorityIdentity): Readonly<EventAuthorityIdentity> {
   const signer = Object.freeze({
     ...identity.signer,
     algorithmCapabilities: Object.freeze([...identity.signer.algorithmCapabilities]),
-    verificationKeys: Object.freeze(identity.signer.verificationKeys.map((key) =>
-      Object.freeze({ ...key })
-    )),
-    ...(identity.signer.scopes === undefined
-      ? {}
-      : { scopes: Object.freeze([...identity.signer.scopes]) })
+    verificationKeys: Object.freeze(identity.signer.verificationKeys.map((key) => Object.freeze({ ...key }))),
+    ...(identity.signer.scopes === undefined ? {} : { scopes: Object.freeze([...identity.signer.scopes]) }),
   });
-
   const publicIdentity = Object.freeze({
     ...identity.publicIdentity,
     publicKey: identity.publicIdentity.publicKey.slice(),
-    algorithmCapabilities: Object.freeze([...identity.publicIdentity.algorithmCapabilities])
+    algorithmCapabilities: Object.freeze([...identity.publicIdentity.algorithmCapabilities]),
   });
+  return Object.freeze({ ...identity, signer, publicIdentity });
+}
 
+function cloneRoster(roster: AuthoritySignerRosterSnapshot): AuthoritySignerRosterSnapshot {
   return Object.freeze({
-    ...identity,
-    signer,
-    publicIdentity
+    authorityId: roster.authorityId,
+    version: roster.version,
+    issuedAt: roster.issuedAt,
+    ...(roster.expiresAt === undefined ? {} : { expiresAt: roster.expiresAt }),
+    digest: roster.digest,
+    signers: Object.freeze(roster.signers.map((signer) => Object.freeze({
+      ...signer,
+      algorithmCapabilities: Object.freeze([...signer.algorithmCapabilities]),
+      verificationKeys: Object.freeze(signer.verificationKeys.map((entry) => Object.freeze({ ...entry }))),
+      ...(signer.scopes === undefined ? {} : { scopes: Object.freeze([...signer.scopes]) }),
+    }))),
+    groups: Object.freeze(roster.groups.map((group) => Object.freeze({
+      groupId: group.groupId,
+      signerIds: Object.freeze([...group.signerIds]),
+    }))),
+  });
+}
+
+function contextFingerprint(context: EventAuthorityContextState): string {
+  return JSON.stringify({
+    state: context.state,
+    payload: JSON.parse(canonicalEventContext(context.payload)) as unknown,
   });
 }

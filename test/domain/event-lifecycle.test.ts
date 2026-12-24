@@ -6,6 +6,7 @@ import {
   parseSignerId
 } from "@majikah/majik-ticket";
 import type { EventAuthority } from "../../src/core/domain/authority/event-authority.js";
+import { testEventAuthority } from "./event-fixtures.js";
 import { MajikEvent, createMajikEventShell } from "../../src/core/domain/event/majik-event.js";
 import type {
   EventActorReference,
@@ -351,15 +352,15 @@ describe("event lifecycle state machine", () => {
       }
     };
     const authority: EventAuthority = {
+      ...testEventAuthority,
       authorityId,
       identity,
       state: {
+        ...testEventAuthority.state,
         lockState: "unlocked",
         activeAuthorityKeyId: authorityKeyId,
         rotationRevision: 0
-      },
-      lock() {},
-      async unlock() {}
+      }
     };
     const event = createMajikEventShell({
       eventId,

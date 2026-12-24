@@ -48,8 +48,8 @@
 | 1 | Package/protocol foundation | Completed and merged in PR #4 |
 | 2 | Lifecycle, EventAuthority and key-source foundation | Completed and merged in PR #5 |
 | 3 | Composable event-domain models, validation, aggregate operations and scenario tests | Merged (PR #6) |
-| 4 | EventMetadata, conversions and public factory | Not started |
-| 5 | MajikTicket ticket issuance and authority operations | Not started |
+| 4 | EventMetadata, conversions and public factory | Implemented and merged in PR #7; local verification result unreported |
+| 5 | MajikTicket ticket issuance and authority operations | Implemented on `feat/event-ticket-issuance` for PR #8; local verification pending |
 | 6 | Event-domain V1 snapshot and serialization | Not started |
 | 7 | Root exports, public facade, examples and integration matrix | Not started |
 
@@ -448,10 +448,9 @@ Steps:
 - Create: src/core/services/event-context-service.ts
 - Modify: src/core/domain/event/majik-event.ts
 - Test: test/adapters/majik-ticket/event-ticket-mapper.test.ts
-- Test: test/adapters/majik-ticket/event-ticket-issuer.test.ts
-- Test: test/adapters/majik-ticket/issuance-parity.test.ts
-- Test: test/adapters/majik-ticket/authority-adapter.test.ts
-- Test: test/adapters/majik-ticket/trust-adapter.test.ts
+- Test: test/adapters/majik-ticket/event-ticket-eligibility.test.ts
+- Test: test/domain/event-authority-bootstrap.test.ts
+- Test: test/domain/event-fixtures.ts
 
 **Interfaces**
 - EventTicketIssueInput<TCustom> is the event-specific request type.
@@ -474,6 +473,18 @@ Steps:
 - The signed authority manifest must explicitly delegate issuer for ticket-issuance scope and bounded effective time.
 - A signer merely present in the roster is not sufficient.
 - A pending issue result is not a finalized ticket. Do not hide MajikTicket's proof/finalization lifecycle inside an event boolean.
+
+**Current implementation record (2026-12-24; PR #8 branch)**
+
+- Signed bootstrap creates the initial authority anchor, manifest, empty revoked-ticket status update, authenticated signer roster, and event-entry@1 authority context through MajikTicket's public signed-record helpers.
+- Issuer enrollment requires a public issuer-role signer descriptor matching the issuer principal and signer IDs. The delegation must include `ticket.issue`, and its validity interval must fit any signer-declared active interval. Revocation appends a new manifest revision; prior trust-bundle snapshots remain immutable.
+- Key rotation is dual-control: the replacement key proves possession, the previous key signs the transition manifest, and the new key signs activation/context records. The old private key is locked after successful activation; the event's AuthorityId and EventId remain stable.
+- `EventAuthority.createTicketSigningProvider(additionalSigners)` returns MajikTicket's signer/authority adapter while keeping the event's private key inside EventAuthority/provider state.
+- `event.toTicketDraftInput()` and `event.issueTicket()` share one mapper. The latter returns MajikTicket's PendingTicket. Access and inclusion redemption are narrowed to the ticket's selected dates/sessions; paid add-ons remain blocked until a host independently verifies settlement.
+- The context/roster adapters delegate to MajikTicket's AuthorityTrustService contract. The eligibility evaluator checks the authenticated context envelope, event identity/lifecycle, attendance mode, party-size bounds, access subset, seats and inclusions. It does not redeem tickets, lock seats, or enforce atomic quotas.
+- Regression tests cover mapping/issue parity, paid add-on and access-boundary failures, malformed context envelopes, signed bootstrap/context publication, issuer authorization/revocation, and dual-control key rotation. These tests have not been run in the local Windows environment; run `npm run check` before marking Task 5 verified.
+
+- First Windows `npm run check` feedback was addressed in follow-up commit `2c910d1`: restore the event-specific `EventTicketMetadata` import and drop unused `TicketMetadata`, narrow attendance mode only after comparing against parsed event admission, type the private context provider as an explicit function-or-undefined union, cast validated JSON records before key indexing in both canonicalizers, reuse the complete shared `EventAuthority` test fixture, and provide the physical venue required by the mapper test's issuance guard. This is a code-fix record only; the latest local test run is still pending.
 
 ## Task 6: Event-domain V1 protocol handler and exact version dispatch
 
@@ -1175,3 +1186,17 @@ The exact public package version must be checked when implementation starts. If 
 - Task 6 defines the V1 snapshot envelope, `serialize()` and `restore()`, with exact format/version selection and safe encrypted key persistence.
 - Task 7 creates the public facade/root barrels, verifies every root method/type, generic type preservation, package-root imports and the whole event-use-case matrix.
 
+
+
+### Task 5 verification retry — optional ticket policies and access-boundary fixture (2026-12-24)
+
+The latest local check reported that optional policy properties were read twice from untrusted input, so TypeScript could not prove the second read was defined under `exactOptionalPropertyTypes`. The mapper now captures each of `holderPolicy`, `transferPolicy` and `supersedes` once using the precise draft property type, and conditional spreads include only narrowed, defined values.
+
+The access-boundary regression test previously built its configured allowlist from every date in the schedule, then requested exactly those same dates. The fixture now configures only April 1 as ticketable while the schedule still contains April 1 and April 2; the two-date request is genuinely broader and must fail. The local Windows `npm run check` remains pending after this follow-up.
+
+
+### Task 5 verification retry — restricted event fixture consistency (2026-12-24)
+
+The restricted-access negative case must not narrow the shared event fixture used by unrelated mapper coverage. Doing so also narrowed the shared included benefit's event-level per-date redemption scope, causing the domain validator to reject event construction before the tests could run.
+
+The test fixture now retains the main event's full two-date access allowlist and two-date included benefit. The access-expansion test uses a dedicated event configured for April 1 only, with its included benefit also scoped to April 1; the test then requests access to both scheduled dates and expects the mapper to reject the expansion. This keeps the domain invariant intact and preserves the independent test of ticket-level inclusion narrowing. The local test/build verification remains pending.

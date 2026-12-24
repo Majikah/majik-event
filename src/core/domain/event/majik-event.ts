@@ -8,9 +8,13 @@ import {
   parseEventId,
   parseSignerId,
 } from "@majikah/majik-ticket";
-import type { TicketMetadata } from "@majikah/majik-ticket";
+import type { MajikTicket, PendingTicket, TicketMetadata } from "@majikah/majik-ticket";
 import type { AuthorityId, EventId } from "@majikah/majik-ticket";
 import type { EventMetadata, EventMetadataExtension, EventMetadataExtensionParser, EventMetadataCustomFields, EventTicketMetadata } from "../metadata/event-metadata.js";
+import type { EventTicketDraftInput, EventTicketIssueInput } from "../ticketing/event-ticket-issue-input.js";
+import { toEventTicketDraftInput } from "../../../adapters/majik-ticket/event-ticket-mapper.js";
+import { issueEventTicket } from "../../../adapters/majik-ticket/event-ticket-issuer.js";
+import { createEventAuthorityContext } from "../../services/event-context-service.js";
 import { eventMetadataFromTicketMetadata, eventMetadataToTicketMetadata } from "../metadata/event-metadata-conversions.js";
 import { parseEventMetadata } from "../metadata/event-metadata-parser.js";
 import type { MajikEventKeySource } from "../authority/majik-event-key-source.js";
@@ -114,6 +118,8 @@ export class MajikEvent<TCustom extends EventMetadataExtension=Record<never,neve
   return parseEventMetadata<TCustom>(combined);
  }
  toTicketMetadata():EventTicketMetadata<TCustom>{return eventMetadataToTicketMetadata<TCustom>(this.metadata);}
+ toTicketDraftInput(input:EventTicketIssueInput<TCustom>):EventTicketDraftInput<TCustom>{return toEventTicketDraftInput(this,input);}
+ issueTicket(ticket:MajikTicket,input:EventTicketIssueInput<TCustom>):Promise<PendingTicket>{return issueEventTicket(this,ticket,input);}
  get capabilities():readonly EventCapability[]{return deriveEventCapabilities({...(this.#schedule===undefined?{}:{schedule:this.#schedule}),...(this.#seating===undefined?{}:{seating:this.#seating}),admission:this.#admission,benefits:this.#benefits});}
  /** @internal Task 4's public factory calls this only with validated state. */
  static fromValidatedState<TCustom extends EventMetadataExtension>(state:MajikEventInternalState<TCustom>,authority:EventAuthority):MajikEvent<TCustom>{return new MajikEvent(state,authority);}
@@ -227,8 +233,12 @@ export async function createMajikEvent<TCustom extends EventMetadataExtension=Re
   const signer=await signerProvider.resolveSigner(signerId);
   const publicIdentity=await signerProvider.resolveAuthority(authorityId);
   if(signer===undefined||publicIdentity===undefined)throw new Error("MajikKey authority identity could not be resolved.");
+  let eventRef:MajikEvent<TCustom>|undefined;
   const authority=createEventAuthority({key,identity:{
    authorityId,signerId,authorityKeyId,keyFingerprint:key.fingerprint,signer,publicIdentity,
+  },contextProvider:()=>{
+   if(eventRef===undefined)throw new Error("MajikEvent is not initialized for authority context projection.");
+   return createEventAuthorityContext(eventRef);
   }});
   const event=MajikEvent.fromValidatedState<TCustom>({
    eventId,authorityId,lifecycle:createInitialEventLifecycle(),details,category,visibility,
@@ -237,6 +247,7 @@ export async function createMajikEvent<TCustom extends EventMetadataExtension=Re
    ...(seating===undefined?{}:{seating}),
    admission,benefits,content,metadataExtensions,
   },authority);
+  eventRef=event;
   // Validate the complete public projection before returning an aggregate or its recovery phrase.
   void event.metadata;
   return recoveryPhrase===undefined
