@@ -578,7 +578,12 @@ function parseScanContext(context: EventTicketVerificationContext): Readonly<Rec
   }
   const expectedEventId = parseEventId(readRequiredDataProperty(context, "expectedEventId"));
   const result: Record<string, unknown> = { expectedEventId };
-  for (const field of ["calendarDate", "sessionId", "gateId"] as const) {
+  for (const field of [
+    "calendarDate",
+    "sessionId",
+    "gateId",
+    "holderPublicKeyFingerprint",
+  ] as const) {
     const value = readOptionalDataProperty(context, field);
     if (value !== undefined) {
       if (typeof value !== "string" || value.length === 0 || value.trim() !== value || value.length > 256) {
