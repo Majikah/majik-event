@@ -85,8 +85,6 @@ export type {
 } from "./core/domain/seating/seat-assignment.js";
 
 export * from "./core/domain/admission/index.js";
-export { normalizeEventPartySize } from "./core/domain/admission/event-party-size.js";
-export type { EventPartySizeInput } from "./core/domain/admission/event-party-size.js";
 
 export * from "./core/domain/benefits/index.js";
 export * from "./core/domain/content/index.js";

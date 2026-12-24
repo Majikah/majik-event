@@ -129,7 +129,8 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 
 ## Documentation and release
 
-- [x] API reference export inventory is generated from the TypeScript root and Node entry points through `npm run docs:api`.
+- [x] TypeScript API export-inventory generator is implemented for the package root and Node entry points through `npm run docs:api`.
+- [ ] Run `npm run docs:api` and commit its complete export inventory before publishing the package.
 - [x] Public entry points, aggregate methods, factory/key-source variants, authority methods, ticket inputs, persistence contracts and operational boundaries are documented in `API_REFERENCE.md`.
 - [x] SECURITY.md documents key custody, dangerous JSON handling, trust provisioning, ticket/admission boundaries and repository operational limits.
 - [x] Architecture documentation preserves the one-way MajikEvent → MajikTicket dependency direction.
@@ -239,6 +240,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Add ESM `exports`, `types`, `main`, and package `files` metadata.
 - [x] Add root API runtime and generic-type tests; update existing public API tests to import through the root entry.
 - [x] Add `npm run docs:api` to generate a complete export inventory from the package entry points.
+- [ ] Run the generator and commit the generated export list in `API_REFERENCE.md`.
 - [x] Add `npm run test:package` to build, import the real package self-reference, and verify the npm pack contents.
 - [x] Add API, security, and changelog documentation.
 - [ ] Run `npm run check` on Windows and resolve all type, test, build, and package verification failures.

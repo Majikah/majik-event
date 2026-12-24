@@ -34,6 +34,10 @@ describe("MajikEvent package root", () => {
     expect(PublicApi.EVENT_PROTOCOL_V1.version).toBe(1);
     expect(PublicApi.EventRepositoryConflictError).toBeTypeOf("function");
     expect("NodeFileEventRepository" in PublicApi).toBe(false);
+    expect("EventRepositoryBusyError" in PublicApi).toBe(false);
+    expect("createMajikEventShell" in PublicApi).toBe(false);
+    expect("MajikEventInternalState" in PublicApi).toBe(false);
+    expect("parseMajikEventSnapshot" in PublicApi).toBe(false);
   });
 
   it("preserves caller metadata generics through aggregate and snapshot contracts", () => {
