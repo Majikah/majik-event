@@ -10,7 +10,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "tsc && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@majikah/majik-key": "1.4.0",
