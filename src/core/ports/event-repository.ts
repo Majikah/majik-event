@@ -14,9 +14,11 @@ export interface EventRepositoryRecord {
 
 /**
  * Host-owned persistence boundary. Implementations MUST enforce uniqueness of
- * both eventId and authorityKeyFingerprint atomically during save(). Updating
- * an existing eventId may retain its current fingerprint; assigning a
- * fingerprint already owned by another event must fail without partial writes.
+ * both eventId and authorityKeyFingerprint atomically during save(). An
+ * existing eventId may retain or replace its fingerprint during key rotation;
+ * the new fingerprint must not be owned by another event, and the old
+ * fingerprint is released in the same atomic update. Assigning an eventId or
+ * fingerprint owned by a different event must fail without partial writes.
  *
  * Returned records and input byte arrays must be detached copies. The SDK does
  * not ship a filesystem/database adapter until a concrete runtime consumer

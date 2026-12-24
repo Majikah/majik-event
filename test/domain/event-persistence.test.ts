@@ -33,6 +33,46 @@ function bootstrapInput() {
 }
 
 describe("MajikEvent V1 persistence", () => {
+  it("restores unbootstrapped events with their key locked and without inventing trust records", async () => {
+    const { event } = await createEvent("Unbootstrapped persistence event");
+
+    const restored = await MajikEvent.restore(await event.serialize());
+
+    expect(restored.eventId).toBe(event.eventId);
+    expect(restored.authority.state.lockState).toBe("locked");
+    expect(restored.authority.state.rotationRevision).toBe(0);
+    expect(restored.authority.toSnapshot().trustAnchor).toBeUndefined();
+    expect(restored.authority.toSnapshot().trustBundle).toBeUndefined();
+
+    restored.authority.lock();
+    event.authority.lock();
+  });
+
+  it("restores caller-typed metadata extensions through the supplied parser", async () => {
+    type CustomMetadata = { readonly campaign: string };
+    const mnemonic = await MajikKey.generateMnemonic(128, "en");
+    const key = await MajikKey.create(mnemonic, PASSPHRASE, "Typed extension persistence event");
+    const created = await MajikEvent.create<CustomMetadata>({
+      keySource: { kind: "instance", key },
+      details: { name: "Typed extension event" },
+      metadataExtensions: { campaign: "winter-release" },
+    });
+    const restored = await MajikEvent.restore<CustomMetadata>(
+      await created.event.serialize(),
+      (value) => {
+        if (typeof value !== "object" || value === null ||
+            !("campaign" in value) || typeof value.campaign !== "string") {
+          throw new TypeError("Custom campaign metadata is invalid.");
+        }
+        return { campaign: value.campaign };
+      },
+    );
+
+    expect(restored.metadataExtensions.campaign).toBe("winter-release");
+    restored.authority.lock();
+    created.event.authority.lock();
+  });
+
   it("round-trips event state and restores its dedicated MajikKey locked", async () => {
     const { event, key } = await createEvent();
     await event.authority.createBootstrap(bootstrapInput());
