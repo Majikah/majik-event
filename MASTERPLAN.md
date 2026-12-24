@@ -391,3 +391,8 @@ The first reported Windows `npm run check` identified exact-optional profile-fie
 
 This commit does not constitute verification. The complete Windows `npm run check` and generated API inventory remain outstanding until independently rerun.
 
+## Phase 6 follow-up — ticket-pinned roster fixture clock (2026-12-25)
+
+The next Windows run passed type checking and failed during lifecycle signer preflight because the fake clock preceded the real-time issuer-delegation manifest. MajikTicket correctly selects a ticket-pinned roster only when that roster's manifest was issued no later than the authorization time. The E2E fixture now advances its clock to one second after the exact signed delegation-manifest `issuedAt`. Authorization and historical roster verification remain strict.
+
+The full Windows `npm run check` is still required and is not marked passed.
