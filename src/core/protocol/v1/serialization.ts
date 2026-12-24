@@ -480,7 +480,7 @@ export function serializeEventProtocolV1<TCustom extends import("../../domain/me
   document: EventProtocolV1Document<TCustom>,
 ): Uint8Array {
   const descriptor = parseEventProtocolDescriptor(document.descriptor);
-  if (descriptor !== EVENT_PROTOCOL_V1) {
+  if (descriptor.format !== EVENT_PROTOCOL_V1.format || descriptor.version !== EVENT_PROTOCOL_V1.version) {
     throw new InvalidEventProtocolError("Only the exact MAJIKEVENT V1 descriptor can be serialized.");
   }
   const safeKey = parseSafeMajikKeyJSON(document.key);

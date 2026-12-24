@@ -1,4 +1,5 @@
 import { MajikKey } from "@majikah/majik-key";
+import type { MajikKeyJSON } from "@majikah/majik-key";
 import {
   MajikKeySigningProvider,
   UUIDv4Generator,
@@ -6,6 +7,11 @@ import {
   parseAuthorityKeyId,
   parseIssuerId,
   parseSignerId,
+  isTicketDigest,
+  parseTicketDigest,
+  digestSignedAuthorityManifest,
+  digestSignedAuthorityContextUpdate,
+  type AuthorityTrustAnchor,
   type AuthorityContextReference,
   type AuthorityIssuerDelegation,
   type AuthorityManifestCheckpoint,
@@ -15,6 +21,7 @@ import {
   type TicketTrustReference,
 } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "./event-authority-identity.js";
+import type { EventAuthoritySnapshot } from "./event-authority-snapshot.js";
 import type { EventAuthorityState } from "./event-authority-state.js";
 import type {
   EventAuthorityBootstrapInput,
@@ -40,6 +47,7 @@ import {
   rotateAuthorityRecords,
 } from "../../services/event-authority-service.js";
 import { canonicalEventContext } from "../../services/event-context-service.js";
+import { requireDataObject, assertAllowedKeys, requiredValue, optionalValue } from "../../validation/event-domain-common.js";
 
 export interface EventAuthority {
   readonly authorityId: EventAuthorityIdentity["authorityId"];
@@ -59,6 +67,10 @@ export interface EventAuthority {
   assertIssuerDelegated(issuerId: string, signingPolicy: unknown): void;
   /** Build MajikTicket's signing ports without exposing the private event key handle. */
   createTicketSigningProvider(additionalSigners?: readonly MajikKeySignerBinding[]): MajikKeySigningProvider;
+  /** @internal Key-free persisted authority state; never includes MajikKey. */
+  toSnapshot(): EventAuthoritySnapshot;
+  /** @internal Registry-only encrypted MajikKey JSON for the V1 event envelope. */
+  toPersistenceKeyJSON(): MajikKeyJSON;
 }
 
 export interface EventAuthorityCreationOptions {
@@ -68,6 +80,8 @@ export interface EventAuthorityCreationOptions {
   readonly allowLocked?: boolean;
   /** Internal event-state projection; it never returns a key or online join credential. */
   readonly contextProvider?: () => EventAuthorityContextState;
+  /** Existing key-free signed authority records; accepted only by the restore path. */
+  readonly snapshot?: EventAuthoritySnapshot;
 }
 
 class EventAuthorityImpl implements EventAuthority {
@@ -75,6 +89,7 @@ class EventAuthorityImpl implements EventAuthority {
   #identity: EventAuthorityIdentity;
   #rotationRevision: number;
   readonly #contextProvider: (() => EventAuthorityContextState) | undefined;
+  #trustAnchor: AuthorityTrustAnchor | undefined;
   #bundle: AuthorityTrustBundle | undefined;
   #checkpoint: AuthorityManifestCheckpoint | undefined;
   #authorityContext: AuthorityContextReference | undefined;
@@ -97,6 +112,15 @@ class EventAuthorityImpl implements EventAuthority {
     this.#rotationRevision = rotationRevision;
     this.#contextProvider = options.contextProvider;
     this.authorityId = this.#identity.authorityId;
+    if (options.snapshot !== undefined) {
+      const restored = validateEventAuthoritySnapshot(options.snapshot, this.#identity);
+      this.#rotationRevision = restored.rotationRevision;
+      this.#trustAnchor = restored.trustAnchor;
+      this.#bundle = restored.trustBundle;
+      this.#checkpoint = restored.checkpoint;
+      this.#authorityContext = restored.authorityContext;
+      this.#contextFingerprint = restored.contextFingerprint;
+    }
     Object.freeze(this);
   }
 
@@ -185,6 +209,7 @@ class EventAuthorityImpl implements EventAuthority {
       bootstrap: input,
       context,
     });
+    this.#trustAnchor = artifacts.trustAnchor;
     this.#bundle = artifacts.trustBundle;
     this.#checkpoint = artifacts.checkpoint;
     this.#authorityContext = artifacts.authorityContext;
@@ -453,6 +478,24 @@ class EventAuthorityImpl implements EventAuthority {
     }
   }
 
+  toSnapshot(): EventAuthoritySnapshot {
+    return cloneAuthoritySnapshot({
+      identity: this.#identity,
+      rotationRevision: this.#rotationRevision,
+      ...(this.#trustAnchor === undefined ? {} : { trustAnchor: this.#trustAnchor }),
+      ...(this.#bundle === undefined ? {} : { trustBundle: this.#bundle }),
+      ...(this.#checkpoint === undefined ? {} : { checkpoint: this.#checkpoint }),
+      ...(this.#authorityContext === undefined ? {} : { authorityContext: this.#authorityContext }),
+      ...(this.#contextFingerprint === undefined ? {} : { contextFingerprint: this.#contextFingerprint }),
+    });
+  }
+
+  toPersistenceKeyJSON(): MajikKeyJSON {
+    // MajikKey's registry-only form contains AES-GCM-encrypted secret entries.
+    // The raw-dangerous representation is deliberately never requested here.
+    return this.#majikKey.toJSON({ legacy: false });
+  }
+
   #assertUnlocked(): void {
     if (!this.#majikKey.isUnlocked || !this.#majikKey.isCoreComplete) {
       throw new TypeError("Event authority signing requires an explicitly unlocked, core-complete MajikKey.");
@@ -483,6 +526,22 @@ class EventAuthorityImpl implements EventAuthority {
 /** Internal constructor; concrete implementation and private key stay module-private. */
 export function createEventAuthority(options: EventAuthorityCreationOptions): EventAuthority {
   return new EventAuthorityImpl(options);
+}
+
+/** @internal Reconstruct a locked authority from a validated V1 event snapshot. */
+export function restoreEventAuthority(options: {
+  readonly key: MajikKey;
+  readonly snapshot: EventAuthoritySnapshot;
+  readonly contextProvider: () => EventAuthorityContextState;
+}): EventAuthority {
+  return new EventAuthorityImpl({
+    key: options.key,
+    identity: options.snapshot.identity,
+    rotationRevision: options.snapshot.rotationRevision,
+    allowLocked: true,
+    contextProvider: options.contextProvider,
+    snapshot: options.snapshot,
+  });
 }
 
 function stripDelegationSigner(input: EventIssuerDelegationInput): AuthorityIssuerDelegation {
@@ -578,5 +637,165 @@ function contextFingerprint(context: EventAuthorityContextState): string {
   return JSON.stringify({
     state: context.state,
     payload: JSON.parse(canonicalEventContext(context.payload)) as unknown,
+  });
+}
+
+
+function cloneAuthorityValue<T>(value: T, ancestors = new Set<object>()): T {
+  if (value === null || typeof value !== "object") return value;
+  if (value instanceof Uint8Array) return value.slice() as T;
+  if (value instanceof ArrayBuffer) return value.slice(0) as T;
+  if (isTicketDigest(value)) return parseTicketDigest(value.toJSON()) as T;
+  if (ancestors.has(value)) throw new TypeError("Authority snapshot cannot contain cycles.");
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return Object.freeze(value.map((entry) => cloneAuthorityValue(entry, ancestors))) as T;
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("Authority snapshot contains an unsupported object instance.");
+    }
+    const output: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") throw new TypeError("Authority snapshot cannot contain symbol keys.");
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
+        throw new TypeError("Authority snapshot members must be own enumerable data properties.");
+      }
+      if (descriptor.value === undefined) continue;
+      Object.defineProperty(output, key, {
+        value: cloneAuthorityValue(descriptor.value, ancestors),
+        enumerable: true,
+        configurable: false,
+        writable: false,
+      });
+    }
+    return Object.freeze(output) as T;
+  } finally {
+    ancestors.delete(value);
+  }
+}
+
+function cloneAuthoritySnapshot(snapshot: EventAuthoritySnapshot): EventAuthoritySnapshot {
+  return cloneAuthorityValue(snapshot);
+}
+
+function validateEventAuthoritySnapshot(
+  value: unknown,
+  activeIdentity: EventAuthorityIdentity,
+): EventAuthoritySnapshot {
+  const source = requireDataObject(value, "EventAuthority snapshot");
+  assertAllowedKeys(source, [
+    "identity", "rotationRevision", "trustAnchor", "trustBundle",
+    "checkpoint", "authorityContext", "contextFingerprint",
+  ], "EventAuthority snapshot");
+  const identitySource = requireDataObject(requiredValue(source, "identity"), "EventAuthority snapshot identity");
+  if (identitySource.authorityId !== activeIdentity.authorityId ||
+      identitySource.signerId !== activeIdentity.signerId ||
+      identitySource.authorityKeyId !== activeIdentity.authorityKeyId ||
+      identitySource.keyFingerprint !== activeIdentity.keyFingerprint) {
+    throw new TypeError("Restored EventAuthority snapshot identity does not match its active key identity.");
+  }
+  const rotationRevision = requiredValue(source, "rotationRevision");
+  if (typeof rotationRevision !== "number" || !Number.isSafeInteger(rotationRevision) || rotationRevision < 0) {
+    throw new RangeError("EventAuthority snapshot rotationRevision must be a non-negative safe integer.");
+  }
+  const trustAnchorValue = optionalValue(source, "trustAnchor");
+  const trustBundleValue = optionalValue(source, "trustBundle");
+  const checkpointValue = optionalValue(source, "checkpoint");
+  const authorityContextValue = optionalValue(source, "authorityContext");
+  const fingerprintValue = optionalValue(source, "contextFingerprint");
+  const values = [trustAnchorValue, trustBundleValue, checkpointValue, authorityContextValue, fingerprintValue];
+  const hasBootstrapState = values.some((entry) => entry !== undefined);
+  if (!hasBootstrapState) {
+    if (rotationRevision !== 0) throw new TypeError("An unbootstrapped authority cannot have a non-zero rotation revision.");
+    return Object.freeze({ identity: activeIdentity, rotationRevision });
+  }
+  if (values.some((entry) => entry === undefined)) {
+    throw new TypeError("Bootstrapped EventAuthority snapshots must include anchor, bundle, checkpoint, context and fingerprint.");
+  }
+
+  const anchor = requireDataObject(trustAnchorValue, "Authority trust anchor");
+  if (anchor.schema !== "MJKTIX-AUTHORITY-TRUST-ANCHOR" || anchor.version !== 1 ||
+      anchor.authorityId !== activeIdentity.authorityId) {
+    throw new TypeError("EventAuthority snapshot trust anchor does not match the authority identity.");
+  }
+  const bundle = requireDataObject(trustBundleValue, "Authority trust bundle");
+  if (bundle.schema !== "MJKTIX-AUTHORITY-TRUST-BUNDLE" || bundle.version !== 1 ||
+      bundle.authorityId !== activeIdentity.authorityId ||
+      !Array.isArray(bundle.manifests) || bundle.manifests.length === 0 ||
+      !Array.isArray(bundle.statusUpdates) || bundle.statusUpdates.length === 0 ||
+      !Array.isArray(bundle.contextUpdates) || bundle.contextUpdates.length === 0) {
+    throw new TypeError("EventAuthority snapshot trust bundle is incomplete or belongs to another authority.");
+  }
+  const checkpoint = requireDataObject(checkpointValue, "Authority manifest checkpoint");
+  if (checkpoint.schema !== "MJKTIX-AUTHORITY-CHECKPOINT" || checkpoint.version !== 1 ||
+      checkpoint.authorityId !== activeIdentity.authorityId ||
+      typeof checkpoint.revision !== "number" || !Number.isSafeInteger(checkpoint.revision) ||
+      checkpoint.revision !== bundle.manifests.length || !isTicketDigest(checkpoint.digest)) {
+    throw new TypeError("EventAuthority snapshot checkpoint is malformed or inconsistent with its manifest bundle.");
+  }
+  const firstManifest = bundle.manifests[0] as { readonly payload?: { readonly revision?: unknown } };
+  const latestManifest = bundle.manifests[bundle.manifests.length - 1] as {
+    readonly payload?: {
+      readonly revision?: unknown;
+      readonly signer?: { readonly signerId?: unknown; readonly keyId?: unknown; readonly publicKeyFingerprint?: unknown };
+      readonly authority?: { readonly authorityId?: unknown; readonly keyId?: unknown; readonly publicKeyFingerprint?: unknown };
+    };
+  };
+  if (firstManifest.payload?.revision !== 1 ||
+      latestManifest.payload?.revision !== bundle.manifests.length ||
+      latestManifest.payload.signer?.signerId !== activeIdentity.signerId ||
+      latestManifest.payload.signer?.keyId !== activeIdentity.authorityKeyId ||
+      latestManifest.payload.signer?.publicKeyFingerprint !== activeIdentity.keyFingerprint ||
+      latestManifest.payload.authority?.authorityId !== activeIdentity.authorityId ||
+      latestManifest.payload.authority?.keyId !== activeIdentity.authorityKeyId ||
+      latestManifest.payload.authority?.publicKeyFingerprint !== activeIdentity.keyFingerprint) {
+    throw new TypeError("EventAuthority snapshot active identity does not match its latest signed manifest.");
+  }
+  const expectedCheckpoint = digestSignedAuthorityManifest(bundle.manifests[checkpoint.revision - 1] as never);
+  if (!expectedCheckpoint.equals(checkpoint.digest)) {
+    throw new TypeError("EventAuthority snapshot checkpoint digest does not match its manifest chain.");
+  }
+  const initialDigest = (anchor.initialManifestDigest as unknown);
+  if (initialDigest !== undefined) {
+    if (!isTicketDigest(initialDigest) ||
+        !digestSignedAuthorityManifest(bundle.manifests[0] as never).equals(initialDigest)) {
+      throw new TypeError("EventAuthority snapshot initial manifest does not match its out-of-band anchor digest.");
+    }
+  }
+  const authorityContext = requireDataObject(authorityContextValue, "Authority context reference");
+  if (authorityContext.authorityId !== activeIdentity.authorityId ||
+      !Number.isSafeInteger(authorityContext.revision) || (authorityContext.revision as number) < 1 ||
+      typeof authorityContext.profile !== "object" || authorityContext.profile === null ||
+      !isTicketDigest((authorityContext as { readonly digest?: unknown }).digest) &&
+        (authorityContext as { readonly digest?: unknown }).digest !== undefined) {
+    throw new TypeError("EventAuthority snapshot context reference is malformed.");
+  }
+  const matchingContext = bundle.contextUpdates.find((entry) => {
+    const payload = (entry as { readonly payload?: { readonly profile?: { readonly id?: unknown; readonly version?: unknown }; readonly revision?: unknown } }).payload;
+    return payload?.profile?.id === (authorityContext.profile as { readonly id?: unknown }).id &&
+      payload?.profile?.version === (authorityContext.profile as { readonly version?: unknown }).version &&
+      payload?.revision === authorityContext.revision;
+  });
+  if (!matchingContext) throw new TypeError("EventAuthority snapshot context reference is absent from the signed context bundle.");
+  const referenceDigest = (authorityContext as { readonly digest?: unknown }).digest;
+  if (referenceDigest !== undefined &&
+      !digestSignedAuthorityContextUpdate(matchingContext as never).equals(referenceDigest as never)) {
+    throw new TypeError("EventAuthority snapshot context digest does not match its signed context update.");
+  }
+  if (typeof fingerprintValue !== "string" || fingerprintValue.length === 0 || fingerprintValue.length > 32 * 1024 * 1024) {
+    throw new TypeError("EventAuthority snapshot context fingerprint is malformed.");
+  }
+
+  return cloneAuthoritySnapshot({
+    identity: activeIdentity,
+    rotationRevision,
+    trustAnchor: trustAnchorValue as AuthorityTrustAnchor,
+    trustBundle: trustBundleValue as AuthorityTrustBundle,
+    checkpoint: checkpointValue as AuthorityManifestCheckpoint,
+    authorityContext: authorityContextValue as AuthorityContextReference,
+    contextFingerprint: fingerprintValue,
   });
 }

@@ -19,14 +19,14 @@ import {
 const RESERVED_KEYS = new Set([
   "name", "category", "startsAt", "endsAt", "timeZone", "color", "price",
   "venue", "image", "displayReference", "websiteUrl", "description", "organizer",
-  "metadataRefreshUrl",
+  "metadataRefreshUrl", "$majikEvent",
 ]);
 const MAX_ROOT_ENTRIES = 64;
 const MAX_COLLECTION_ENTRIES = 256;
 const MAX_DEPTH = 12;
 const MAX_TEXT = 4096;
 const MAX_IMAGE_BYTES = 65_536;
-const RESERVED_TAGS = new Set(["MajikMoney", "MajikTicketBytes"]);
+const RESERVED_TAGS = new Set(["MajikMoney", "MajikTicketBytes", "MajikEventWireValue"]);
 const SECRET_TOKENS = new Set([
   "seed", "seeds", "mnemonic", "mnemonics", "secret", "secrets",
   "passphrase", "passphrases", "password", "passwords", "passcode",
@@ -63,7 +63,7 @@ function safeKey(key: string, field: string): void {
     pair ||
     ["privatekey", "secretkey", "keymaterial", "keybackup", "apikey", "apitoken"].some(part => compact.includes(part))
   ) invalid(field, "property names that indicate secret or reusable credentials are not permitted.");
-  if (key === "__proto__" || key === "constructor" || key === "prototype" || key === "__type") {
+  if (key === "__proto__" || key === "constructor" || key === "prototype" || key === "__type" || key === "$majikEvent") {
     invalid(field, "reserved property names are not permitted.");
   }
 }
