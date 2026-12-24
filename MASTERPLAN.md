@@ -396,3 +396,9 @@ This commit does not constitute verification. The complete Windows `npm run chec
 The next Windows run passed type checking and failed during lifecycle signer preflight because the fake clock preceded the real-time issuer-delegation manifest. MajikTicket correctly selects a ticket-pinned roster only when that roster's manifest was issued no later than the authorization time. The E2E fixture now advances its clock to one second after the exact signed delegation-manifest `issuedAt`. Authorization and historical roster verification remain strict.
 
 The full Windows `npm run check` is still required and is not marked passed.
+
+## Phase 6 dependency correction — MajikTicket signer trust resolution (2026-12-25)
+
+The Windows E2E test now reaches the coordinator but fails because MajikTicket 1.0.0 drops the authorization context when calling `TrustResolver.resolveSigner()`. Its coordinator already possesses the exact roster snapshot, signer role/principal, and ticket `snapshot.issuedAt`; these must be forwarded so AuthorityTrustService can select the historical manifest and validate issuer delegation at the signed issue time. The failure is a real trust-boundary bug in the dependency, not a MajikEvent policy mismatch.
+
+[MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52) contains the upstream source/test/documentation correction. MajikEvent must adopt a corrected MajikTicket release before the full Phase 6 check can pass. Verification remains pending and no local workaround weakens resolver validation.
