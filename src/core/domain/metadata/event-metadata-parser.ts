@@ -342,8 +342,9 @@ function parseCustomFields<TCustom extends EventMetadataExtension>(
 /** Parse and freeze custom event extensions without allowing built-in key collisions. */
 export function parseEventMetadataExtensions<TCustom extends EventMetadataExtension>(
   value: unknown,
+  extensionParser?: EventMetadataExtensionParser<TCustom>,
 ): TCustom {
-  return parseCustomFields<TCustom>(value);
+  return parseCustomFields<TCustom>(value, extensionParser);
 }
 
 /** Validate untrusted display metadata and return a detached immutable value. */
