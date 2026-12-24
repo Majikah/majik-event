@@ -63,6 +63,8 @@ export class MajikEvent<TCustom extends object=Record<never,never>>{
  updateDetails(input:EventDetailsUpdate):Readonly<EventDetails>{this.#details=updateEventDetails(this.#details,input);return this.#details;}
  updateContent(input:EventContentUpdate):Readonly<EventContent>{this.#content=mergeEventContent(this.#content,input);return this.content;}
  transitionLifecycle(input:EventLifecycleTransitionInput):EventLifecycleTransitionRecord{const result=transitionEventLifecycle(this.#lifecycle,input);this.#lifecycle=result.lifecycle;return result.transition;}
+ /** @internal Backward-compatible lifecycle transition name from Task 2. */
+ applyLifecycleTransition(input:EventLifecycleTransitionInput):EventLifecycleTransitionRecord{return this.transitionLifecycle(input);}
  amendSchedule(input:EventScheduleAmendmentInput):EventScheduleAmendmentResult{
   const parsed=parseEventScheduleAmendmentInput(input);let result:EventScheduleAmendmentResult;
   if(this.#schedule===undefined){if(parsed.expectedRevision!==0)throw new Error("The initial schedule must use expectedRevision 0.");const schedule=createEventSchedule(parsed.schedule,parsed.occurredAt,parsed.reason);result=Object.freeze({schedule,revision:schedule.history[0]!});}
