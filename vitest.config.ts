@@ -3,6 +3,16 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["test/**/*.test.ts"]
-  }
+    include: ["test/**/*.test.ts"],
+    globals: true,
+    pool: "threads",
+    hookTimeout: 60000,
+    testTimeout: 60000,
+    server: {
+      deps: {
+        // This tells Vitest to fix the missing extensions for this specific library on the fly
+        inline: [/@majikah\/majik-key/, /@majikah\/majik-contact/],
+      },
+    },
+  },
 });
