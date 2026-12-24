@@ -109,12 +109,14 @@ export class EventTicketVerifier {
   ): Promise<TicketVerificationResult> {
     const document = isBinary(input) ? await this.#ticket.parse(input) : input;
     const scanContext = parseScanContext(context);
+    const holderPublicKeyFingerprint =
+      scanContext.holderPublicKeyFingerprint as EventTicketVerificationContext["holderPublicKeyFingerprint"] | undefined;
     return this.#ticket.verifier.verify(document, {
       verifierId: this.verifierId,
       profileContext: scanContext,
-      ...(context.holderPublicKeyFingerprint === undefined
+      ...(holderPublicKeyFingerprint === undefined
         ? {}
-        : { holderPublicKeyFingerprint: context.holderPublicKeyFingerprint }),
+        : { holderPublicKeyFingerprint }),
     });
   }
 }
@@ -155,12 +157,14 @@ export class EventTicketAdmissionService {
   ): Promise<TicketVerificationResult> {
     const document = isBinary(input) ? await this.#ticket.parse(input) : input;
     const scanContext = parseScanContext(context);
+    const holderPublicKeyFingerprint =
+      scanContext.holderPublicKeyFingerprint as EventTicketVerificationContext["holderPublicKeyFingerprint"] | undefined;
     return this.#ticket.verifier.verify(document, {
       verifierId: this.verifierId,
       profileContext: scanContext,
-      ...(context.holderPublicKeyFingerprint === undefined
+      ...(holderPublicKeyFingerprint === undefined
         ? {}
-        : { holderPublicKeyFingerprint: context.holderPublicKeyFingerprint }),
+        : { holderPublicKeyFingerprint }),
     });
   }
 
@@ -568,7 +572,8 @@ export async function createEventTicketLifecycle<
 }
 
 function parseScanContext(context: EventTicketVerificationContext): Readonly<Record<string, unknown>> {
-  if (!isPlainDataRecord(context)) {
+  try {
+    if (!isPlainDataRecord(context)) {
     throw new TypeError("Scan context must be a plain data object without accessors.");
   }
   const expectedEventId = parseEventId(readRequiredDataProperty(context, "expectedEventId"));
@@ -590,19 +595,34 @@ function parseScanContext(context: EventTicketVerificationContext): Readonly<Rec
   if (calendarDate !== undefined && sessionId !== undefined) {
     throw new TypeError("Supply calendarDate for date access or session access, not both.");
   }
-  return Object.freeze(result);
+    return Object.freeze(result);
+  } catch (cause) {
+    if (cause instanceof TypeError) throw cause;
+    throw new TypeError("Scan context could not be read as a safe data object.", { cause });
+  }
 }
 
 function isPlainDataRecord(input: unknown): input is Record<string, unknown> {
   if (input === null || typeof input !== "object" || Array.isArray(input)) return false;
-  const prototype = Object.getPrototypeOf(input);
-  if (prototype !== Object.prototype && prototype !== null) return false;
-  return Reflect.ownKeys(input).every((key) =>
-    typeof key === "string" &&
-    ["expectedEventId", "calendarDate", "sessionId", "gateId", "holderPublicKeyFingerprint"].includes(key) &&
-    Object.getOwnPropertyDescriptor(input, key) !== undefined &&
-    "value" in Object.getOwnPropertyDescriptor(input, key)!,
-  );
+  try {
+    const prototype = Object.getPrototypeOf(input);
+    if (prototype !== Object.prototype && prototype !== null) return false;
+    const allowed = new Set([
+      "expectedEventId",
+      "calendarDate",
+      "sessionId",
+      "gateId",
+      "holderPublicKeyFingerprint",
+    ]);
+    return Reflect.ownKeys(input).every((key) => {
+      if (typeof key !== "string" || !allowed.has(key)) return false;
+      const descriptor = Object.getOwnPropertyDescriptor(input, key);
+      return descriptor !== undefined && "value" in descriptor;
+    });
+  } catch {
+    // Proxies can throw from prototype, own-key, or descriptor traps.
+    return false;
+  }
 }
 
 function readRequiredDataProperty(record: Record<string, unknown>, key: string): unknown {
