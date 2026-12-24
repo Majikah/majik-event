@@ -15,15 +15,14 @@ export default defineConfig({
     testTimeout: 60000,
     server: {
       deps: {
-        // This tells Vitest to fix the missing extensions for this specific library on the fly
+        // Transform Ticket and its key/signature dependencies together so its
+        // strict MajikKey instanceof guard sees the factory's same constructor.
         inline: [
-        // The published Ticket adapter must be transformed with Key so both
-        // sides use the same MajikKey constructor for its strict instanceof guard.
-        /@majikah\/majik-ticket/,
-        /@majikah\/majik-key/,
-        /@majikah\/majik-signature/,
-        /@majikah\/majik-contact/,
-      ],
+          /@majikah\/majik-ticket/,
+          /@majikah\/majik-key/,
+          /@majikah\/majik-signature/,
+          /@majikah\/majik-contact/,
+        ],
       },
     },
   },
