@@ -19,6 +19,7 @@ import {
   type AuthoritySignerRosterSnapshot,
   type MajikKeySignerBinding,
   type TicketTrustReference,
+  type TicketJsonValue,
 } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "./event-authority-identity.js";
 import type { EventAuthoritySnapshot } from "./event-authority-snapshot.js";
@@ -718,8 +719,20 @@ function validateEventAuthoritySnapshot(
 
   const anchor = requireDataObject(trustAnchorValue, "Authority trust anchor");
   if (anchor.schema !== "MJKTIX-AUTHORITY-TRUST-ANCHOR" || anchor.version !== 1 ||
-      anchor.authorityId !== activeIdentity.authorityId) {
+      anchor.authorityId !== activeIdentity.authorityId ||
+      anchor.minimumManifestRevision !== 1 ||
+      typeof anchor.provisionedAt !== "string" || !Number.isFinite(Date.parse(anchor.provisionedAt))) {
     throw new TypeError("EventAuthority snapshot trust anchor does not match the authority identity.");
+  }
+  const rootSigner = requireDataObject(requiredValue(anchor, "rootSigner"), "Authority trust-anchor root signer");
+  const rootAuthority = requireDataObject(requiredValue(anchor, "rootAuthority"), "Authority trust-anchor root identity");
+  if (rootSigner.role !== "authority" ||
+      rootAuthority.authorityId !== activeIdentity.authorityId ||
+      rootAuthority.keyId !== rootSigner.keyId ||
+      rootAuthority.publicKeyFingerprint !== rootSigner.publicKeyFingerprint ||
+      !(rootAuthority.publicKey instanceof Uint8Array) ||
+      rootAuthority.publicKey.byteLength !== 32) {
+    throw new TypeError("Authority trust-anchor root signer and public identity do not agree.");
   }
   const bundle = requireDataObject(trustBundleValue, "Authority trust bundle");
   if (bundle.schema !== "MJKTIX-AUTHORITY-TRUST-BUNDLE" || bundle.version !== 1 ||
@@ -736,7 +749,37 @@ function validateEventAuthoritySnapshot(
       checkpoint.revision !== bundle.manifests.length || !isTicketDigest(checkpoint.digest)) {
     throw new TypeError("EventAuthority snapshot checkpoint is malformed or inconsistent with its manifest bundle.");
   }
-  const firstManifest = bundle.manifests[0] as { readonly payload?: { readonly revision?: unknown } };
+  let previousManifestDigest: ReturnType<typeof digestSignedAuthorityManifest> | undefined;
+  for (let index = 0; index < bundle.manifests.length; index += 1) {
+    const entry = bundle.manifests[index] as {
+      readonly payload?: {
+        readonly schema?: unknown;
+        readonly version?: unknown;
+        readonly authorityId?: unknown;
+        readonly revision?: unknown;
+        readonly previousDigest?: unknown;
+      };
+    };
+    const payload = requireDataObject(entry.payload, "Authority manifest payload");
+    if (payload.schema !== "MJKTIX-AUTHORITY-MANIFEST" || payload.version !== 1 ||
+        payload.authorityId !== activeIdentity.authorityId || payload.revision !== index + 1) {
+      throw new TypeError("Persisted authority manifests must be a contiguous V1 chain for this authority.");
+    }
+    const previousDigest = payload.previousDigest;
+    if (index === 0) {
+      if (previousDigest !== undefined) throw new TypeError("The initial authority manifest cannot have a predecessor digest.");
+    } else if (!isTicketDigest(previousDigest) || !previousDigest.equals(previousManifestDigest)) {
+      throw new TypeError("Persisted authority manifest predecessor digest does not match its previous revision.");
+    }
+    previousManifestDigest = digestSignedAuthorityManifest(entry as never);
+  }
+  const firstManifest = bundle.manifests[0] as {
+    readonly payload?: {
+      readonly revision?: unknown;
+      readonly signer?: Record<string, unknown>;
+      readonly authority?: Record<string, unknown>;
+    };
+  };
   const latestManifest = bundle.manifests[bundle.manifests.length - 1] as {
     readonly payload?: {
       readonly revision?: unknown;
@@ -754,6 +797,13 @@ function validateEventAuthoritySnapshot(
       latestManifest.payload.authority?.publicKeyFingerprint !== activeIdentity.keyFingerprint) {
     throw new TypeError("EventAuthority snapshot active identity does not match its latest signed manifest.");
   }
+  const firstPayload = requireDataObject(bundle.manifests[0]!.payload, "Initial authority manifest payload");
+  const firstSigner = requireDataObject(requiredValue(firstPayload, "signer"), "Initial authority manifest signer");
+  const firstAuthority = requireDataObject(requiredValue(firstPayload, "authority"), "Initial authority manifest authority");
+  if (!samePublicSigner(rootSigner, firstSigner) ||
+      !samePublicAuthority(rootAuthority, firstAuthority)) {
+    throw new TypeError("Persisted trust anchor root identity does not match the first signed authority manifest.");
+  }
   const expectedCheckpoint = digestSignedAuthorityManifest(bundle.manifests[checkpoint.revision - 1] as never);
   if (!expectedCheckpoint.equals(checkpoint.digest)) {
     throw new TypeError("EventAuthority snapshot checkpoint digest does not match its manifest chain.");
@@ -769,6 +819,8 @@ function validateEventAuthoritySnapshot(
   if (authorityContext.authorityId !== activeIdentity.authorityId ||
       !Number.isSafeInteger(authorityContext.revision) || (authorityContext.revision as number) < 1 ||
       typeof authorityContext.profile !== "object" || authorityContext.profile === null ||
+      (authorityContext.profile as { readonly id?: unknown }).id !== "event-entry" ||
+      (authorityContext.profile as { readonly version?: unknown }).version !== 1 ||
       !isTicketDigest((authorityContext as { readonly digest?: unknown }).digest) &&
         (authorityContext as { readonly digest?: unknown }).digest !== undefined) {
     throw new TypeError("EventAuthority snapshot context reference is malformed.");
@@ -788,6 +840,14 @@ function validateEventAuthoritySnapshot(
   if (typeof fingerprintValue !== "string" || fingerprintValue.length === 0 || fingerprintValue.length > 32 * 1024 * 1024) {
     throw new TypeError("EventAuthority snapshot context fingerprint is malformed.");
   }
+  const matchedPayload = requireDataObject(matchingContext.payload, "Signed event authority context payload");
+  const expectedFingerprint = JSON.stringify({
+    state: matchedPayload.state,
+    payload: JSON.parse(canonicalEventContext(matchedPayload.payload as TicketJsonValue)) as unknown,
+  });
+  if (fingerprintValue !== expectedFingerprint) {
+    throw new TypeError("Persisted EventAuthority context fingerprint does not match its signed context update.");
+  }
 
   return cloneAuthoritySnapshot({
     identity: activeIdentity,
@@ -798,4 +858,46 @@ function validateEventAuthoritySnapshot(
     authorityContext: authorityContextValue as AuthorityContextReference,
     contextFingerprint: fingerprintValue,
   });
+}
+
+
+function samePublicSigner(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+  const normalize = (value: unknown): string => {
+    if (!Array.isArray(value)) return "";
+    return JSON.stringify([...value].sort((a, b) => String(a).localeCompare(String(b))));
+  };
+  const keys = (value: unknown): string => {
+    if (!Array.isArray(value)) return "";
+    const rows = value.map((entry) => {
+      const record = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+      return { id: record.id, publicKey: record.publicKey };
+    }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return JSON.stringify(rows);
+  };
+  return left.signerId === right.signerId &&
+    left.role === right.role &&
+    left.keyId === right.keyId &&
+    left.publicKeyFingerprint === right.publicKeyFingerprint &&
+    left.principalId === right.principalId &&
+    normalize(left.algorithmCapabilities) === normalize(right.algorithmCapabilities) &&
+    keys(left.verificationKeys) === keys(right.verificationKeys);
+}
+
+function samePublicAuthority(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+  const leftKey = left.publicKey;
+  const rightKey = right.publicKey;
+  if (!(leftKey instanceof Uint8Array) || !(rightKey instanceof Uint8Array) ||
+      leftKey.byteLength !== rightKey.byteLength) return false;
+  let difference = 0;
+  for (let index = 0; index < leftKey.byteLength; index += 1) {
+    difference |= leftKey[index]! ^ rightKey[index]!;
+  }
+  const algorithms = (value: unknown): string => Array.isArray(value)
+    ? JSON.stringify([...value].sort((a, b) => String(a).localeCompare(String(b))))
+    : "";
+  return difference === 0 &&
+    left.authorityId === right.authorityId &&
+    left.keyId === right.keyId &&
+    left.publicKeyFingerprint === right.publicKeyFingerprint &&
+    algorithms(left.algorithmCapabilities) === algorithms(right.algorithmCapabilities);
 }
