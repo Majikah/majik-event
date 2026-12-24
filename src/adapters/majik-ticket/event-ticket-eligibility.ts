@@ -2,6 +2,7 @@ import {
   MAJIK_TICKET_ERROR,
   type EventTicketInclusion,
   type MajikTicketDocument,
+  type MajikTicketErrorCode,
   type TicketAuthorizationResult,
   type TicketEligibilityContext,
   type TicketEligibilityEvaluator,
@@ -62,6 +63,7 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
         };
       };
       readonly schedule?: {
+        readonly timeZone?: unknown;
         readonly dates?: readonly { readonly calendarDate?: string }[];
         readonly sessions?: readonly { readonly sessionId?: string }[];
       };
@@ -115,14 +117,16 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
     }
     if (access.mode === "dates") {
       const dates = new Set((schedule.dates ?? []).map((item) => item.calendarDate).filter(isString));
-      if (access.timeZone !== (schedule as { readonly timeZone?: unknown }).timeZone ||
-          access.dates?.length === 0 || access.dates?.some((date) => !dates.has(date))) {
+      if (typeof access.timeZone !== "string" || access.timeZone !== schedule.timeZone ||
+          !Array.isArray(access.dates) || access.dates.length === 0 ||
+          access.dates.some((date) => !dates.has(date))) {
         return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
           "Ticket date access is not part of the current signed event schedule.");
       }
     } else if (access.mode === "sessions") {
       const sessions = new Set((schedule.sessions ?? []).map((item) => item.sessionId).filter(isString));
-      if (access.sessionIds?.length === 0 || access.sessionIds?.some((sessionId) => !sessions.has(sessionId))) {
+      if (!Array.isArray(access.sessionIds) || access.sessionIds.length === 0 ||
+          access.sessionIds.some((sessionId) => !sessions.has(sessionId))) {
         return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
           "Ticket session access is not part of the current signed event schedule.");
       }
@@ -165,19 +169,16 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
   }
 }
 
+type EventAccessShape = {
+  readonly mode?: unknown;
+  readonly timeZone?: unknown;
+  readonly dates?: readonly string[];
+  readonly sessionIds?: readonly string[];
+};
+
 function isAccessSubset(
-  requested: NonNullable<Parameters<EventTicketEligibilityEvaluator["evaluate"]>[1]["authorityContext"]>["payload"] extends never ? never : {
-    readonly mode?: unknown;
-    readonly timeZone?: unknown;
-    readonly dates?: readonly string[];
-    readonly sessionIds?: readonly string[];
-  },
-  configured: {
-    readonly mode?: unknown;
-    readonly timeZone?: unknown;
-    readonly dates?: readonly string[];
-    readonly sessionIds?: readonly string[];
-  },
+  requested: EventAccessShape,
+  configured: EventAccessShape,
 ): boolean {
   if (requested.mode !== configured.mode) return false;
   if (requested.mode === "dates") {
@@ -199,7 +200,7 @@ function isAccessSubset(
 function outcome(
   status: "denied" | "indeterminate",
   ticketId: MajikTicketDocument["ticketId"],
-  reasonCode: typeof MAJIK_TICKET_ERROR[keyof typeof MAJIK_TICKET_ERROR],
+  reasonCode: MajikTicketErrorCode,
   reason: string,
 ): TicketAuthorizationResult {
   return { status, ticketId, reasonCode, reasons: [reason] };
@@ -217,5 +218,5 @@ function canonicalJson(value: unknown): string {
       JSON.stringify(key) + ":" + canonicalJson(object[key])
     ).join(",") + "}";
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "null";
 }
