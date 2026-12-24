@@ -1214,3 +1214,14 @@ The test fixture now retains the main event's full two-date access allowlist and
 The Phase 7 consolidation is one cohesive change set: exact MAJIKEVENT V1 protocol dispatch; deterministic strict JSON envelope encoding/decoding; preservation of byte strings and MajikTicket digest values; bounded parsing with duplicate-member, malformed UTF-8, accessors, unsafe-key, cycle and structural-limit rejection; key-free event snapshots; lifecycle history replay and schedule revision continuity checks; registry-only encrypted MajikKey JSON; locked restore; authority root/checkpoint/context continuity checks; a host-owned EventRepository interface documenting atomic EventId and authority-key-fingerprint uniqueness; and a Node filesystem adapter with process locking, an atomic manifest commit point, integrity-checked immutable payloads, and same-event key rotation.
 
 The Node filesystem adapter is included as the Phase 7 runtime reference implementation. Browser and database adapters remain consumer-specific because their durability, transaction and concurrency guarantees depend on the host environment. No clock abstraction is added until behavior requires it. Public package root/facade exports and release hardening remain Task 7 / Phase 8.
+
+## PR #9 verification retry — protocol typing and repository adapter imports (2026-12-24)
+
+The first Windows run for the Phase 7 consolidation exposed four categories of follow-up:
+
+1. Explicitly annotate the V1 handler's `parse(input: Uint8Array | ArrayBuffer)` and `serialize(snapshot: EventProtocolV1Document<EventMetadataExtension>)` parameters so strict inference does not leave implicit `any` parameters inside the frozen handler object.
+2. Remove the cast from the lifecycle history parser. `transitionEventLifecycle()` intentionally accepts unknown input and delegates to `parseEventLifecycleTransitionInput()`, which validates transition fields before constructing trusted state.
+3. Resolve the Node adapter test's three source imports from the repository root (`../../../src`, not `../../src`).
+4. Implement `EventAuthority.toSnapshot()` and `toPersistenceKeyJSON()` on the shared test double. The fixture can provide a key-free identity/revision snapshot; encrypted key serialization deliberately throws because this fixture has no real MajikKey.
+
+The supplied result showed 212 passing assertions, with the Node repository test suite unable to load due to its incorrect relative imports. The full Windows `npm run check` must be rerun after this commit; the earlier run did not establish a successful build.

@@ -3,14 +3,14 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MajikKey } from "@majikah/majik-key";
-import { MajikEvent } from "../../src/core/domain/event/majik-event.js";
+import { MajikEvent } from "../../../src/core/domain/event/majik-event.js";
 import {
   EventRepositoryConflictError,
-} from "../../src/core/ports/event-repository.js";
+} from "../../../src/core/ports/event-repository.js";
 import {
   EventRepositoryBusyError,
   NodeFileEventRepository,
-} from "../../src/adapters/node/file-event-repository.js";
+} from "../../../src/adapters/node/file-event-repository.js";
 
 const PASSPHRASE = "MajikEvent Node repository test passphrase";
 const directories: string[] = [];

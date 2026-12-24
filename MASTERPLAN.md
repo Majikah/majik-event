@@ -350,3 +350,7 @@ Use a versioned event-domain protocol independent of MJKTIX, with exact V1 dispa
 ## Phase 7 implementation boundary
 
 The consolidated persistence phase introduces the versioned MAJIKEVENT V1 document, validated event snapshots, strict deterministic encoding/decoding, and locked restoration from MajikKey registry-only encrypted JSON. The portable SDK exposes an EventRepository contract requiring atomic uniqueness of EventId and authority-key fingerprint, plus a Node filesystem adapter with an exclusive lock file, atomic manifest commit point and SHA-256 payload integrity checks. Browser and database adapters remain consumer-specific and must be designed around real transaction, durability and concurrency requirements.
+
+## Phase 7 verification correction — PR #9 (2026-12-24)
+
+The V1 handler explicitly annotates binary parse and typed snapshot serialization parameters. Lifecycle replay passes decoded records into the lifecycle transition service through its `unknown` input boundary so the dedicated transition parser remains responsible for validation; no cast is needed. Node adapter tests import source from the repository root using the correct three-level relative path. Shared test authorities implement the newly required key-free snapshot and encrypted persistence-key interface methods, with persistence-key access intentionally failing when a fixture without a real MajikKey is used. Full Windows verification remains pending.

@@ -120,3 +120,14 @@ The latest Windows run reached Vitest with 193 tests passing but the mapper test
 ## Phase 7 consolidated implementation (PR #9)
 
 The single Phase 7 PR completes the persistence boundary: strict MAJIKEVENT V1 serialization and parsing, deterministic wire encoding, typed byte/digest preservation, key-free event snapshots, lifecycle/schedule history validation, safe encrypted MajikKey registry persistence, locked restore, an atomic-uniqueness repository interface, and a Node filesystem adapter with cross-process exclusive locking, an atomic manifest commit point, integrity-checked immutable payloads, and key-rotation-aware fingerprint indexes. Browser and database adapters remain host-specific because their transaction and concurrency guarantees depend on the consumer. A clock abstraction is deferred until a behavior actually needs an injected clock. Phase 7 verification remains pending until the Windows `npm run check` result is reported.
+
+## PR #9 verification follow-up — TypeScript and Node adapter test fixes (2026-12-24)
+
+The latest Windows `npm run check` reported seven TypeScript errors and one test-suite loading failure. The implementation corrections are:
+
+- The V1 protocol handler now explicitly types its binary parse input and typed snapshot serialization input. This preserves the generic handler contract without relying on contextual parameter inference through `Object.freeze()`.
+- Lifecycle history replay now passes the untrusted record to `transitionEventLifecycle()` as `unknown`; the existing `parseEventLifecycleTransitionInput()` remains the single runtime validation boundary. The unnecessary unsafe cast and import are removed.
+- The Node repository test imports now traverse three parent directories from `test/adapters/node` to the repository-root `src` directory.
+- The shared EventAuthority test double now implements the key-free `toSnapshot()` contract and a fail-closed `toPersistenceKeyJSON()` stub. Tests that need real encrypted key persistence continue to use real authorities.
+
+The supplied run reached 212 passing assertions across 22 suites; the remaining suite failed during module loading because its source imports resolved under `test/src`. The complete Windows `npm run check` must be rerun after this correction; Phase 7 remains unverified until that result is recorded.

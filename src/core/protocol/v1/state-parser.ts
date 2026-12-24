@@ -29,7 +29,7 @@ import {
   createInitialEventLifecycle,
   transitionEventLifecycle,
 } from "../../services/event-lifecycle-service.js";
-import type { EventLifecycleTransitionInput, EventLifecycleTransitionRecord } from "../../domain/event/event-lifecycle-transition.js";
+import type { EventLifecycleTransitionRecord } from "../../domain/event/event-lifecycle-transition.js";
 import type { EventVenue } from "../../domain/venue/event-venue.js";
 import type { EventSeatingPlan } from "../../domain/seating/event-seating-plan.js";
 import type { EventContent } from "../../domain/content/event-content.js";
@@ -72,7 +72,7 @@ function parseLifecycle(value: unknown): EventLifecycle {
     const move = optionalValue(record, "move");
     if (reason !== undefined) input.reason = reason;
     if (move !== undefined) input.move = move;
-    const applied = transitionEventLifecycle(lifecycle, input as EventLifecycleTransitionInput);
+    const applied = transitionEventLifecycle(lifecycle, input);
     const expected: EventLifecycleTransitionRecord = applied.transition;
     if (stableJson(expected) !== stableJson(record)) {
       throw new TypeError("Event lifecycle history contains a transition that does not replay exactly.");

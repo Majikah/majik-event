@@ -1,5 +1,6 @@
 import {parseAuthorityId,parseAuthorityKeyId,parseEventId,parseSignerId} from "@majikah/majik-ticket";
 import type {EventAuthority} from "../../src/core/domain/authority/event-authority.js";
+import type {EventAuthoritySnapshot} from "../../src/core/domain/authority/event-authority-snapshot.js";
 import type {EventAuthorityIdentity} from "../../src/core/domain/authority/event-authority-identity.js";
 import {createInitialEventLifecycle} from "../../src/core/services/event-lifecycle-service.js";
 import {createMajikEventShell,type MajikEventInternalState} from "../../src/core/domain/event/majik-event.js";
@@ -20,7 +21,9 @@ export const testEventAuthority:EventAuthority={
  async createBootstrap(){throw new Error("Not configured in fixture.");},
  async delegateIssuer(){throw new Error("Not configured in fixture.");},async revokeIssuer(){throw new Error("Not configured in fixture.");},
  async rotateKey(){throw new Error("Not configured in fixture.");},async publishContext(){throw new Error("Not configured in fixture.");},
- assertContextCurrent(){},assertIssuerDelegated(){}
+ assertContextCurrent(){},assertIssuerDelegated(){},
+ toSnapshot():EventAuthoritySnapshot{return Object.freeze({identity,rotationRevision:0});},
+ toPersistenceKeyJSON(){throw new Error("Not configured in fixture.");}
 };
 export function createTestEvent(overrides:Partial<Omit<MajikEventInternalState,"eventId"|"authorityId"|"details"|"lifecycle">> & {readonly details?:MajikEventInternalState["details"];readonly lifecycle?:MajikEventInternalState["lifecycle"];readonly authority?:EventAuthority}={}){
  const state:MajikEventInternalState={

@@ -221,3 +221,11 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Avoid `Object.freeze()`'s `Readonly<MajikMoney>` return type around MajikMoney's private-field value object.
 - [x] Inline the published `@majikah/majik-ticket` adapter and its `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-contact` dependency graph in Vitest, while deduplicating MajikKey so the adapter and factory share one runtime constructor.
 - [ ] Verify `npm run check` in the Windows development environment.
+
+### PR #9 local-check follow-up — protocol typing and Node test resolution
+
+- [x] Give V1 handler methods explicit input types under strict TypeScript.
+- [x] Keep lifecycle snapshot input untrusted until the existing lifecycle parser validates it; remove the unsafe cast.
+- [x] Correct Node adapter test imports to resolve from the repository root.
+- [x] Complete the shared EventAuthority fixture with snapshot and persistence-key methods.
+- [ ] Rerun the complete Windows `npm run check` against the updated PR head and record the result.
