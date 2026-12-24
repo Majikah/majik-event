@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@majikah/majik-key": "1.4.0",
-    "@majikah/majik-ticket": "1.0.0",
+    "@majikah/majik-ticket": "^1.0.1",
     "@thezelijah/majik-money": "2.2.0"
   },
   "devDependencies": {
