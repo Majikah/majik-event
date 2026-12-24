@@ -16,7 +16,7 @@ let identity: EventAuthorityIdentity;
 beforeAll(async () => {
   key = await MajikKey.create(mnemonic, passphrase, "event-authority-test");
   identity = createIdentity(key);
-});
+}, 30000);
 
 describe("EventAuthority", () => {
   it("owns the MajikKey privately and exposes only the authority identity", () => {
@@ -63,6 +63,18 @@ describe("EventAuthority", () => {
     const mismatched = {
       ...identity,
       keyFingerprint: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    } as EventAuthorityIdentity;
+
+    expect(() => createEventAuthority({ key, identity: mismatched })).toThrow();
+  });
+
+  it("rejects a public identity whose X25519 key does not match the MajikKey", () => {
+    const mismatched = {
+      ...identity,
+      publicIdentity: {
+        ...identity.publicIdentity,
+        publicKey: new Uint8Array(32)
+      }
     } as EventAuthorityIdentity;
 
     expect(() => createEventAuthority({ key, identity: mismatched })).toThrow();

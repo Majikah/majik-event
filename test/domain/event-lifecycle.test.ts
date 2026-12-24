@@ -76,6 +76,52 @@ describe("event lifecycle state machine", () => {
     expect(result.transition.revision).toBe(lifecycle.history.length + 1);
   });
 
+  it.each(
+    (["draft", "scheduled", "ongoing", "postponed", "moved", "cancelled", "completed"] as const)
+      .flatMap((from) =>
+        (["draft", "scheduled", "ongoing", "postponed", "moved", "cancelled", "completed"] as const)
+          .map((to) => [from, to] as const)
+      )
+  )("enforces the full transition matrix: %s -> %s", (from, to) => {
+    const lifecycle = createLifecycleAt(from);
+    const move = {
+      kind: "schedule" as const,
+      scheduleRevision: 4
+    };
+    const confirmedMove = {
+      ...move,
+      confirmedAt: "2026-12-24T10:05:00.000Z",
+      publishedAt: "2026-12-24T10:06:00.000Z"
+    };
+    const input = {
+      to,
+      occurredAt: "2026-12-24T10:07:00.000Z",
+      actor,
+      ...(["postponed", "moved", "cancelled"].includes(to)
+        ? { reason: "Matrix test" }
+        : {}),
+      ...(to === "moved" ? { move } : {}),
+      ...(from === "moved" && (to === "scheduled" || to === "ongoing")
+        ? { move: confirmedMove }
+        : {})
+    };
+    const allowed: Readonly<Record<EventStatus, readonly EventStatus[]>> = {
+      draft: ["scheduled", "cancelled"],
+      scheduled: ["ongoing", "postponed", "moved", "cancelled"],
+      ongoing: ["postponed", "moved", "completed", "cancelled"],
+      postponed: ["moved", "scheduled", "cancelled"],
+      moved: ["scheduled", "ongoing", "cancelled"],
+      cancelled: [],
+      completed: []
+    };
+
+    if (allowed[from].includes(to)) {
+      expect(() => transitionEventLifecycle(lifecycle, input)).not.toThrow();
+    } else {
+      expect(() => transitionEventLifecycle(lifecycle, input)).toThrow();
+    }
+  });
+
   it.each(["cancelled", "completed"] as const)(
     "treats %s as terminal",
     (status) => {

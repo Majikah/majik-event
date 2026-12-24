@@ -8,7 +8,7 @@ let key: MajikKey;
 
 beforeAll(async () => {
   key = await MajikKey.create(mnemonic, passphrase, "event-key-source-test");
-});
+}, 30000);
 
 describe("MajikEventKeySource validation", () => {
   it("accepts the explicit generate source", () => {
