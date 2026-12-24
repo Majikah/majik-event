@@ -34,6 +34,7 @@ function createTicket(accessDates: readonly string[] = ["2027-04-01"]): MajikTic
 function createContext(status: string = "scheduled", allowedDates: readonly string[] = ["2027-04-01"]): TicketEligibilityContext {
   return {
     now: new Date("2027-03-01T00:00:00.000Z"),
+    callerContext: { expectedEventId: eventId, calendarDate: "2027-04-01" },
     authorityContext: {
       reference,
       freshness: "current",
@@ -96,6 +97,44 @@ describe("EventTicketEligibilityEvaluator", () => {
       status: "denied",
     });
     await expect(evaluator.evaluate(createTicket(), createContext("moved"))).resolves.toMatchObject({
+      status: "denied",
+    });
+  });
+
+
+  it("requires an independent scanner event identity", async () => {
+    const context = { ...createContext(), callerContext: undefined };
+    await expect(
+      new EventTicketEligibilityEvaluator().evaluate(createTicket(), context),
+    ).resolves.toMatchObject({ status: "indeterminate" });
+  });
+
+  it("denies a ticket for a different independently configured event occurrence", async () => {
+    const otherEventId = parseEventId("123e4567-e89b-42d3-a456-426614174099");
+    const context = {
+      ...createContext(),
+      callerContext: { expectedEventId: otherEventId, calendarDate: "2027-04-01" },
+    };
+    await expect(
+      new EventTicketEligibilityEvaluator().evaluate(createTicket(), context),
+    ).resolves.toMatchObject({ status: "denied" });
+  });
+
+  it("requires and enforces the actual visit date for date-based access", async () => {
+    const evaluator = new EventTicketEligibilityEvaluator();
+    const noDate = {
+      ...createContext(),
+      callerContext: { expectedEventId: eventId },
+    };
+    await expect(evaluator.evaluate(createTicket(), noDate)).resolves.toMatchObject({
+      status: "indeterminate",
+    });
+
+    const otherDate = {
+      ...createContext(),
+      callerContext: { expectedEventId: eventId, calendarDate: "2027-04-02" },
+    };
+    await expect(evaluator.evaluate(createTicket(), otherDate)).resolves.toMatchObject({
       status: "denied",
     });
   });

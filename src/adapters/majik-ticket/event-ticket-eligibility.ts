@@ -1,4 +1,5 @@
 import {
+  parseEventId,
   MAJIK_TICKET_ERROR,
   type EventTicketInclusion,
   type MajikTicketDocument,
@@ -109,12 +110,29 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
       readonly inclusions?: readonly EventTicketInclusion[];
     };
 
-    if (payload.eventId !== profileData.eventId) {
+    const scanContext = parseIndependentScanContext(context.callerContext);
+    if (!scanContext) {
+      return outcome(
+        "indeterminate",
+        ticketId,
+        MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+        "An independently configured scanner event identity and visit context are required.",
+      );
+    }
+    if (scanContext.expectedEventId !== payload.eventId) {
       return outcome(
         "denied",
         ticketId,
-        MAJIK_TICKET_ERROR.UNAUTHORIZED_ISSUER,
-        "Ticket eventId does not match independently authenticated event context.",
+        MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+        "The authenticated event context does not match this scanner's configured event occurrence.",
+      );
+    }
+    if (scanContext.expectedEventId !== profileData.eventId) {
+      return outcome(
+        "denied",
+        ticketId,
+        MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+        "The ticket eventId does not match the scanner's independently configured event occurrence.",
       );
     }
     if (
@@ -210,6 +228,22 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
           "Ticket date access is not part of the current signed event schedule.",
         );
       }
+      if (scanContext.calendarDate === undefined) {
+        return outcome(
+          "indeterminate",
+          ticketId,
+          MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+          "Date-based admission requires the scanner's actual calendarDate.",
+        );
+      }
+      if (!access.dates.includes(scanContext.calendarDate)) {
+        return outcome(
+          "denied",
+          ticketId,
+          MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "The ticket does not grant access on the scanned calendar date.",
+        );
+      }
     } else if (access.mode === "sessions") {
       const sessions = new Set(
         (schedule.sessions ?? [])
@@ -226,6 +260,22 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
           ticketId,
           MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
           "Ticket session access is not part of the current signed event schedule.",
+        );
+      }
+      if (scanContext.sessionId === undefined) {
+        return outcome(
+          "indeterminate",
+          ticketId,
+          MAJIK_TICKET_ERROR.PROFILE_CONTEXT_UNAVAILABLE,
+          "Session-based admission requires the scanner's actual sessionId.",
+        );
+      }
+      if (!access.sessionIds.includes(scanContext.sessionId)) {
+        return outcome(
+          "denied",
+          ticketId,
+          MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
+          "The ticket does not grant access to the scanned session.",
         );
       }
     } else {
@@ -292,6 +342,47 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
       ],
     };
   }
+}
+
+interface IndependentScanContext {
+  readonly expectedEventId: string;
+  readonly calendarDate?: string;
+  readonly sessionId?: string;
+  readonly gateId?: string;
+}
+
+function parseIndependentScanContext(input: unknown): IndependentScanContext | undefined {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) return undefined;
+  const record = input as Record<string, unknown>;
+  let expectedEventId: string;
+  try {
+    if (typeof record.expectedEventId !== "string") return undefined;
+    expectedEventId = parseEventId(record.expectedEventId);
+  } catch {
+    return undefined;
+  }
+  const optional: Record<string, string> = {};
+  for (const field of ["calendarDate", "sessionId", "gateId"] as const) {
+    const value = record[field];
+    if (value !== undefined) {
+      if (typeof value !== "string" || value.length === 0 || value.trim() !== value || value.length > 256) {
+        return undefined;
+      }
+      optional[field] = value;
+    }
+  }
+  if (optional.calendarDate !== undefined && !isCalendarDate(optional.calendarDate)) return undefined;
+  if (optional.calendarDate !== undefined && optional.sessionId !== undefined) return undefined;
+  return Object.freeze({ expectedEventId, ...optional });
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year!, month! - 1, day!));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month! - 1 &&
+    date.getUTCDate() === day;
 }
 
 type EventAccessShape = {

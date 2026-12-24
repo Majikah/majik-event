@@ -1,0 +1,492 @@
+import {
+  MajikTicket,
+  MajikTicketIssuanceCoordinator,
+  MajikTicketIssuer,
+  MajikTicketRedeemer,
+  MajikTicketVerificationService,
+  MajikTicketVerifier,
+  TICKET_ISSUANCE_SCOPE,
+  parseEventId,
+  parseVerifierId,
+  type AuthorityManifestCheckpoint,
+  type AuthorityTrustAnchor,
+  type AuthorityTrustBundle,
+  type ClockProvider,
+  type EventId,
+  type FinalizedTicket,
+  type MajikKeySignerBinding,
+  type MajikTicketDocument,
+  type PendingTicket,
+  type RedemptionResult,
+  type RedemptionStore,
+  type SignerId,
+  type TicketAuthorityIdentity,
+  type TicketProfileRegistry,
+  type TicketRedemptionAttempt,
+  type TicketRedemptionReceiptSigner,
+  type TicketVerificationResult,
+  type ValidTicketVerificationResult,
+  type VerifierId,
+} from "@majikah/majik-ticket";
+import type { MajikEvent } from "../../core/domain/event/majik-event.js";
+import type { EventMetadataExtension } from "../../core/domain/metadata/event-metadata.js";
+import { createEventTicketTrustService } from "./event-ticket-trust.js";
+import { EventTicketEligibilityEvaluator } from "./event-ticket-eligibility.js";
+
+export interface EventTicketTrustMaterial {
+  /** Root authority identity provisioned out of band from tickets and bundles. */
+  readonly trustAnchor: AuthorityTrustAnchor;
+  /** Signed manifest, status, and event-context history supplied by the host. */
+  readonly trustBundle: AuthorityTrustBundle;
+  /** Monotonic manifest high-water mark stored separately from the replaceable bundle. */
+  readonly checkpoint: AuthorityManifestCheckpoint;
+}
+
+export interface EventTicketVerificationOptions extends EventTicketTrustMaterial {
+  /** Stable identity of this verifier/operator; not read from the ticket. */
+  readonly verifierId: string | VerifierId;
+  readonly clock?: ClockProvider;
+  readonly profiles?: TicketProfileRegistry;
+  readonly clockSkewToleranceMs?: number;
+}
+
+/**
+ * Independently supplied scan facts. expectedEventId must come from the
+ * scanner's configured event/venue, never from the presented ticket.
+ * Date-based access requires calendarDate; session-based access requires
+ * sessionId. A configured event gate requires gateId.
+ */
+export interface EventTicketVerificationContext {
+  readonly expectedEventId: EventId;
+  readonly calendarDate?: string;
+  readonly sessionId?: string;
+  readonly gateId?: string;
+  readonly holderPublicKeyFingerprint?: TicketAuthorityIdentity["publicKeyFingerprint"];
+}
+
+export interface EventTicketLifecycleOptions extends EventTicketTrustMaterial {
+  /**
+   * Issuer/staff/holder bindings. The event authority signer is added privately
+   * by EventAuthority and cannot be supplied or replaced here.
+   */
+  readonly signerBindings: readonly MajikKeySignerBinding[];
+  /** Atomic application-owned store. It must persist the receipt in the same commit as consumption. */
+  readonly redemptionStore: RedemptionStore;
+  /** Separate operator key used to sign redemption receipts. */
+  readonly receiptSigner: TicketRedemptionReceiptSigner;
+  readonly verifierId: string | VerifierId;
+  readonly clock?: ClockProvider;
+  readonly profiles?: TicketProfileRegistry;
+  readonly clockSkewToleranceMs?: number;
+}
+
+/** Public scanner-side verifier that needs no event private key or issuer key. */
+export class EventTicketVerifier {
+  readonly #ticket: MajikTicket;
+  readonly verifierId: VerifierId;
+
+  /** @internal Construct through createEventTicketVerifier or createEventTicketLifecycle. */
+  constructor(ticket: MajikTicket, verifierId: VerifierId) {
+    this.#ticket = ticket;
+    this.verifierId = verifierId;
+  }
+
+  /** Parsing is not signature verification or admission authorization. */
+  parse(input: Uint8Array | ArrayBuffer): Promise<MajikTicketDocument> {
+    return this.#ticket.parse(input);
+  }
+
+  /**
+   * Verify a parsed ticket or MJKTIX bytes. An independent event/date/session
+   * context is mandatory; cryptographic validity alone is not admission.
+   */
+  async verify(
+    input: MajikTicketDocument | Uint8Array | ArrayBuffer,
+    context: EventTicketVerificationContext,
+  ): Promise<TicketVerificationResult> {
+    const document = isBinary(input) ? await this.#ticket.parse(input) : input;
+    const scanContext = parseScanContext(context);
+    return this.#ticket.verifier.verify(document, {
+      verifierId: this.verifierId,
+      profileContext: scanContext,
+      ...(context.holderPublicKeyFingerprint === undefined
+        ? {}
+        : { holderPublicKeyFingerprint: context.holderPublicKeyFingerprint }),
+    });
+  }
+}
+
+/**
+ * Composes the event-entry@1 lifecycle while delegating ticket protocol,
+ * proof collection, signature verification, and atomic consumption to
+ * MajikTicket's pinned public services.
+ */
+export class EventTicketLifecycle<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+> {
+  readonly #event: MajikEvent<TCustom>;
+  readonly #ticket: MajikTicket;
+  readonly #verifier: EventTicketVerifier;
+  readonly #redeemer: MajikTicketRedeemer;
+  readonly verifierId: VerifierId;
+
+  /** @internal Construct through createEventTicketLifecycle. */
+  constructor(
+    event: MajikEvent<TCustom>,
+    ticket: MajikTicket,
+    redeemer: MajikTicketRedeemer,
+    verifierId: VerifierId,
+  ) {
+    this.#event = event;
+    this.#ticket = ticket;
+    this.#redeemer = redeemer;
+    this.verifierId = verifierId;
+    this.#verifier = new EventTicketVerifier(ticket, verifierId);
+  }
+
+  /** Map event-owned claims and begin authority + issuer proof collection. */
+  issue(input: Parameters<MajikEvent<TCustom>["issueTicket"]>[1]): Promise<PendingTicket> {
+    return this.#event.issueTicket(this.#ticket, input);
+  }
+
+  /** Collect an authorized staff or bound-holder proof when the policy requires it. */
+  collectSignature(pending: PendingTicket, signerId: SignerId): Promise<PendingTicket> {
+    return this.#ticket.issuer.collectSignature(pending, signerId);
+  }
+
+  /** Revalidate current trust, verify proofs, and finalize the immutable ticket. */
+  finalize(pending: PendingTicket): Promise<FinalizedTicket> {
+    return this.#ticket.issuer.finalize(pending);
+  }
+
+  /** Serialize a finalized ticket with MajikTicket's canonical MJKTIX V1 container. */
+  serialize(ticket: FinalizedTicket): Promise<Uint8Array> {
+    return this.#ticket.serialize(ticket);
+  }
+
+  /** Parse bytes only. Call verify() before trusting the document or admitting a holder. */
+  parse(input: Uint8Array | ArrayBuffer): Promise<MajikTicketDocument> {
+    return this.#verifier.parse(input);
+  }
+
+  /** Verify against independently supplied scanner event/date/session context. */
+  verify(
+    input: MajikTicketDocument | Uint8Array | ArrayBuffer,
+    context: EventTicketVerificationContext,
+  ): Promise<TicketVerificationResult> {
+    return this.#verifier.verify(input, context);
+  }
+
+  /**
+   * Create a stable attempt before redemption. Persist and reuse this exact
+   * value after uncertain responses; never create a new attempt for a retry.
+   */
+  createRedemptionAttempt(): TicketRedemptionAttempt {
+    return this.#redeemer.createAttempt();
+  }
+
+  /**
+   * Consume one ticket-wide use after successful verification. This does not
+   * allocate seats or enforce per-date/session/inclusion quotas.
+   */
+  redeem(
+    ticket: FinalizedTicket,
+    verification: TicketVerificationResult,
+    attempt?: TicketRedemptionAttempt,
+  ): Promise<RedemptionResult> {
+    if (ticket.authorityId !== this.#event.authorityId || ticket.profile.id !== "event-entry") {
+      throw new TypeError("Redemption accepts only finalized event-entry tickets for this event authority.");
+    }
+    if (verification.status !== "valid" || verification.eligible !== true ||
+        verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
+      throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
+    }
+    return this.#redeemer.redeem(
+      ticket,
+      verification as ValidTicketVerificationResult,
+      this.verifierId,
+      attempt,
+    );
+  }
+}
+
+/**
+ * Create a scanner-side verifier using only independently provisioned public
+ * trust material. It does not need an unlocked event authority or issuer key.
+ */
+export async function createEventTicketVerifier(
+  options: EventTicketVerificationOptions,
+): Promise<EventTicketVerifier> {
+  const verifierId = parseVerifierId(options.verifierId);
+  const trustService = createEventTicketTrustService({
+    anchor: options.trustAnchor,
+    bundle: options.trustBundle,
+    checkpoint: options.checkpoint,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+  });
+  const authenticated = await trustService.verifyBundle();
+  if (authenticated.status !== "authenticated") {
+    throw new TypeError(
+      "Event ticket verification requires an authenticated, current trust bundle: " +
+      authenticated.reason,
+    );
+  }
+  const verificationService = new MajikTicketVerificationService({
+    trustResolver: trustService,
+    rosterResolver: trustService,
+    statusResolver: trustService,
+    authorityContextResolver: trustService,
+    eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
+    ...(options.clockSkewToleranceMs === undefined
+      ? {}
+      : { clockSkewToleranceMs: options.clockSkewToleranceMs }),
+  });
+  const ticket = new MajikTicket({
+    ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
+    verifier: new MajikTicketVerifier(verificationService),
+  });
+  return new EventTicketVerifier(ticket, verifierId);
+}
+
+/**
+ * Build a complete issuer/verifier/redeemer composition for one event.
+ * The event authority key must be unlocked. Every supplied signer must
+ * already exist in the current authenticated roster; at least one separate,
+ * delegated issuer signer is mandatory.
+ */
+export async function createEventTicketLifecycle<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+>(
+  event: MajikEvent<TCustom>,
+  options: EventTicketLifecycleOptions,
+): Promise<EventTicketLifecycle<TCustom>> {
+  if (event.authority.state.lockState !== "unlocked") {
+    throw new TypeError("Unlock the event authority before configuring ticket issuance.");
+  }
+  if (event.authorityId !== options.trustAnchor.authorityId) {
+    throw new TypeError("The out-of-band trust anchor does not belong to this event authority.");
+  }
+  if (!Array.isArray(options.signerBindings) ||
+      !options.signerBindings.some((binding) => binding.role === "issuer")) {
+    throw new TypeError("At least one separate issuer signer binding is required.");
+  }
+  if (!options.redemptionStore || !options.receiptSigner) {
+    throw new TypeError("An atomic redemption store and independent receipt signer are required.");
+  }
+
+  const verifierId = parseVerifierId(options.verifierId);
+  const trustService = createEventTicketTrustService({
+    anchor: options.trustAnchor,
+    bundle: options.trustBundle,
+    checkpoint: options.checkpoint,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+  });
+  const authenticated = await trustService.verifyBundle();
+  if (authenticated.status !== "authenticated") {
+    throw new TypeError(
+      "Ticket lifecycle requires an authenticated, current authority trust bundle: " +
+      authenticated.reason,
+    );
+  }
+  if (authenticated.authorityId !== event.authorityId ||
+      authenticated.manifest.authority.authorityId !== event.authorityId) {
+    throw new TypeError("Authenticated authority records do not match the event identity.");
+  }
+
+  const authorityState = event.authority.state;
+  const currentRoster = event.authority.signerRoster;
+  if (authorityState.manifestRevision !== authenticated.manifestRevision ||
+      !currentRoster ||
+      !authorityState.signerRoster ||
+      currentRoster.version !== authenticated.roster.version ||
+      !currentRoster.digest.equals(authenticated.roster.digest) ||
+      authorityState.signerRoster.version !== authenticated.roster.version ||
+      !authorityState.signerRoster.digest.equals(authenticated.roster.digest)) {
+    throw new TypeError("The event's active authority manifest or signer roster does not match the authenticated trust bundle.");
+  }
+
+  const authorityIdentity = event.authority.identity;
+  const authoritySigner = authenticated.roster.signers.find(
+    (signer) => signer.signerId === authorityIdentity.signerId && signer.role === "authority",
+  );
+  if (!authoritySigner ||
+      !sameSignerIdentity(authoritySigner, authorityIdentity.signer) ||
+      authenticated.activeSigner.signerId !== authorityIdentity.signerId ||
+      authenticated.manifest.authority.keyId !== authorityIdentity.publicIdentity.keyId ||
+      authenticated.manifest.authority.publicKeyFingerprint !== authorityIdentity.publicIdentity.publicKeyFingerprint ||
+      !sameBytes(authenticated.manifest.authority.publicKey, authorityIdentity.publicIdentity.publicKey)) {
+    throw new TypeError("The event's active authority key is not the authority authenticated by its trust bundle.");
+  }
+
+  event.authority.assertContextCurrent();
+  const contextReference = authorityState.authorityContext;
+  if (!contextReference) {
+    throw new TypeError("The event has no signed event-entry@1 authority context.");
+  }
+  const contextResolution = await trustService.resolve(contextReference);
+  if (contextResolution.status !== "current") {
+    throw new TypeError("The event's signed context is not current in the authenticated trust bundle.");
+  }
+  const contextPayload = contextResolution.snapshot.payload as unknown;
+  if (!isRecord(contextPayload) || !isRecord(contextPayload.value) ||
+      contextPayload.value.eventId !== event.eventId) {
+    throw new TypeError("The authenticated event context does not describe this event occurrence.");
+  }
+
+  const signerProvider = event.authority.createTicketSigningProvider(options.signerBindings);
+  const issuerBindings = options.signerBindings.filter((binding) => binding.role === "issuer");
+  if (options.receiptSigner.identity.keyFingerprint === authorityIdentity.keyFingerprint ||
+      options.signerBindings.some((binding) =>
+        binding.key.fingerprint === authorityIdentity.keyFingerprint ||
+        binding.key.fingerprint === options.receiptSigner.identity.keyFingerprint
+      )) {
+    throw new TypeError("Authority, issuer/staff/holder, and redemption receipt signing keys must be distinct.");
+  }
+
+  const now = options.clock?.now() ?? new Date();
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+    throw new TypeError("Ticket lifecycle clock returned an invalid Date.");
+  }
+  const authorizedAt = now.toISOString();
+  for (const binding of options.signerBindings) {
+    const identity = await signerProvider.resolveSigner(binding.signerId);
+    if (!identity) throw new TypeError("A configured signer could not be resolved from its MajikKey binding.");
+    const rosterIdentity = authenticated.roster.signers.find(
+      (signer) => signer.signerId === identity.signerId,
+    );
+    if (!rosterIdentity || !sameSignerIdentity(rosterIdentity, identity)) {
+      throw new TypeError("A configured issuer/staff/holder signer is not exactly enrolled in the current authenticated roster.");
+    }
+    const authorization = await trustService.resolveSigner(
+      event.authorityId,
+      identity.signerId,
+      { version: authenticated.roster.version, digest: authenticated.roster.digest },
+      {
+        role: identity.role,
+        ...(identity.principalId === undefined ? {} : { principalId: identity.principalId }),
+        ...(identity.role === "issuer"
+          ? { requiredScope: TICKET_ISSUANCE_SCOPE, authorizedAt }
+          : {}),
+      },
+    );
+    if (authorization.status !== "trusted") {
+      throw new TypeError(
+        "A configured signer is not currently authorized by the signed authority roster: " +
+        authorization.reason,
+      );
+    }
+  }
+  if (issuerBindings.length === 0) {
+    throw new TypeError("At least one delegated issuer is required.");
+  }
+
+  const profiles = options.profiles;
+  const coordinator = new MajikTicketIssuanceCoordinator({
+    signerProvider,
+    authorityProvider: signerProvider,
+    trustResolver: trustService,
+    rosterResolver: trustService,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(profiles === undefined ? {} : { profiles }),
+  });
+  const verificationService = new MajikTicketVerificationService({
+    trustResolver: trustService,
+    rosterResolver: trustService,
+    statusResolver: trustService,
+    authorityContextResolver: trustService,
+    holderSignerResolver: signerProvider,
+    eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(profiles === undefined ? {} : { profiles }),
+    ...(options.clockSkewToleranceMs === undefined
+      ? {}
+      : { clockSkewToleranceMs: options.clockSkewToleranceMs }),
+  });
+  const redeemer = new MajikTicketRedeemer({
+    store: options.redemptionStore,
+    receiptSigner: options.receiptSigner,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(profiles === undefined ? {} : { profiles }),
+  });
+  const ticket = new MajikTicket({
+    ...(profiles === undefined ? {} : { profiles }),
+    issuer: new MajikTicketIssuer(coordinator),
+    verifier: new MajikTicketVerifier(verificationService),
+    redeemer,
+  });
+  return new EventTicketLifecycle(event, ticket, redeemer, verifierId);
+}
+
+function parseScanContext(context: EventTicketVerificationContext): Readonly<Record<string, unknown>> {
+  if (!context || typeof context !== "object") {
+    throw new TypeError("An independent event ticket scan context is required.");
+  }
+  const expectedEventId = parseEventId(context.expectedEventId);
+  const result: Record<string, unknown> = { expectedEventId };
+  for (const [field, value] of [
+    ["calendarDate", context.calendarDate],
+    ["sessionId", context.sessionId],
+    ["gateId", context.gateId],
+  ] as const) {
+    if (value !== undefined) {
+      if (typeof value !== "string" || value.length === 0 || value.trim() !== value || value.length > 256) {
+        throw new TypeError("Scan context " + field + " must be a non-empty bounded string.");
+      }
+      result[field] = value;
+    }
+  }
+  if (context.calendarDate !== undefined && !isCalendarDate(context.calendarDate)) {
+    throw new TypeError("Scan context calendarDate must be a real YYYY-MM-DD calendar date.");
+  }
+  if (context.calendarDate !== undefined && context.sessionId !== undefined) {
+    throw new TypeError("Supply calendarDate for date access or sessionId for session access, not both.");
+  }
+  return Object.freeze(result);
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year!, month! - 1, day!));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month! - 1 &&
+    date.getUTCDate() === day;
+}
+
+function sameSignerIdentity(
+  left: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: Uint8Array }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
+  right: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: Uint8Array }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
+): boolean {
+  const stringsEqual = (a: readonly string[], b: readonly string[]) =>
+    [...a].sort().join("\u0000") === [...b].sort().join("\u0000");
+  const leftKeys = [...left.verificationKeys].sort((a, b) => a.id.localeCompare(b.id));
+  const rightKeys = [...right.verificationKeys].sort((a, b) => a.id.localeCompare(b.id));
+  return left.signerId === right.signerId &&
+    left.role === right.role &&
+    left.keyId === right.keyId &&
+    left.publicKeyFingerprint === right.publicKeyFingerprint &&
+    left.principalId === right.principalId &&
+    left.notBefore === right.notBefore &&
+    left.expiresAt === right.expiresAt &&
+    stringsEqual(left.algorithmCapabilities, right.algorithmCapabilities) &&
+    stringsEqual(left.scopes ?? [], right.scopes ?? []) &&
+    leftKeys.length === rightKeys.length &&
+    leftKeys.every((key, index) =>
+      key.id === rightKeys[index]?.id && sameBytes(key.publicKey, rightKeys[index]!.publicKey)
+    );
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.byteLength === right.byteLength &&
+    left.every((value, index) => value === right[index]);
+}
+
+function isBinary(input: unknown): input is Uint8Array | ArrayBuffer {
+  return input instanceof Uint8Array || input instanceof ArrayBuffer;
+}
+
+function isRecord(input: unknown): input is Record<string, unknown> {
+  return input !== null && typeof input === "object" && !Array.isArray(input);
+}
