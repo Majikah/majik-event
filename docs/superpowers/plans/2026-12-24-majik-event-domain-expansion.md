@@ -1263,3 +1263,30 @@ The first reported Phase 8 test run reported 221 passing assertions and one fail
 The Windows run on Node 26.15.1 reached `scripts/verify-package.mjs` and failed because the verifier expected `npm pack --dry-run --json` to return a one-element array. npm 12 changed the JSON shape to an object keyed by package name, while npm 11 and earlier use an array.
 
 The verifier now accepts both documented CLI shapes, requires exactly one package manifest matching the local package name, validates the file list, and runs synthetic compatibility assertions for both shapes. Re-run the full Windows `npm run check`; no successful result is claimed for this updated commit.
+
+
+## Phase 6 consolidated lifecycle implementation — PR #11 (2026-12-25)
+
+### Public composition
+
+Add `EventTicketLifecycle<TCustom>`, `EventTicketVerifier`, and `EventTicketAdmissionService` under the existing MajikTicket adapter boundary and export them through the deliberate package facade/root. `createEventTicketLifecycle(event, options)` composes the event-owned authority with MajikTicket 1.0.0's `MajikTicketIssuanceCoordinator`, `MajikTicketIssuer`, `MajikTicketVerificationService`, `MajikTicketVerifier`, and `MajikTicketRedeemer`. MajikTicket remains responsible for MJKTIX ticket encoding, proof collection, signature verification, ticket-wide usage, and signed receipt creation.
+
+The issuer-side factory requires the event authority to be unlocked, the out-of-band anchor and current authenticated trust bundle to match the event authority, the in-memory authority manifest/roster to match the authenticated roster, and every configured issuer/staff/holder signer descriptor to be enrolled and currently authorized. At least one separate signer with the bounded `ticket.issue` delegation is mandatory. The receipt signer must use a fingerprint different from the event authority and all signers in the authenticated roster.
+
+### Scanner-side boundaries
+
+`createEventTicketVerifier()` builds a verification-only scanner service from public trust material. `createEventTicketAdmissionService()` additionally receives an application-owned `RedemptionStore` and separate receipt signer, but no event or issuer private key. Both require a verifier identity and use MajikTicket's independent trust, roster, status, context, and eligibility resolution.
+
+Every scan requires an independently configured `expectedEventId`; date-based admission requires the actual `calendarDate`, session-based admission requires the actual `sessionId`, and a gate-restricted policy requires the actual matching `gateId`. Scan input is constrained to a plain own-data object; getters, inherited properties, unknown keys, symbols, and malformed values are rejected without evaluating untrusted getters. The optional holder-key fingerprint must come from the authenticated presenter.
+
+### Redemption and operational limits
+
+A verification result is not admission. Call redemption as a separate step only after current trust and event eligibility validate. Create one stable redemption attempt before the operation, persist it in the host workflow, and reuse that exact attempt after uncertain results. MajikTicket's `RedemptionStore` must atomically check the ticket-wide usage policy, allocate the ordinal, sign and persist the receipt in the same commit, and replay the receipt for exact retries.
+
+The integration test uses real MajikKeys for authority, issuer, and receipt signer, a signed authority bootstrap/delegation, the Node `FileRedemptionStore`, the issuer-side lifecycle, a verification-only scanner, and an independent scanner-side admission service. It verifies ticket finalization, serialization, scanner validation, sequential ticket-wide uses, exact retry replay, and rejection of receipt-key reuse.
+
+This phase does not add distributed scanner synchronization, global atomicity, per-date/session/inclusion quotas, seat inventory, booking, payment settlement, refunds, or benefit fulfilment. The MajikTicket file store is same-host Node storage. Those broader controls remain host-application responsibilities.
+
+### Verification gate
+
+The source, tests, public API docs, README, security policy, roadmap, checklist, and masterplan are included in one consolidated Phase 6 PR. The complete Windows `npm run check` and `npm run docs:api` generation/commit remain pending until run and reported against the final PR head. No CI/workflow files are part of the change.

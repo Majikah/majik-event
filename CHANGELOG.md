@@ -10,6 +10,8 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - Stable `src/majik-event.ts` domain facade and root declaration entry point.
 - Explicit Node filesystem adapter entry point through `@majikah/majik-event/node`.
 - Generated public-export inventory and TypeScript API reference.
+- End-to-end `EventTicketLifecycle`, `EventTicketVerifier`, and scanner-only `EventTicketAdmissionService` compositions over MajikTicket 1.0.0.
+- Independent scanner EventId/date/session/gate context validation and a complete issuance/verification/redemption integration test.
 - Security policy covering event key custody, dangerous import, trust provisioning, ticket boundaries, and filesystem persistence.
 - Package verification command that imports both built entry points and inspects npm pack contents.
 
@@ -28,5 +30,5 @@ All notable changes to MajikEvent are documented here. This project follows sema
 
 - No CommonJS build or browser-specific adapter is claimed.
 - No database adapter is introduced without a consumer-defined transaction/durability contract.
-- Full MajikTicket issuance-coordinator, verification, and redemption compatibility remains a separately tracked Phase 6 gate.
-- No payment settlement, atomic seat inventory, or quota-consumption service is added.
+- Phase 6 composes MajikTicket's coordinator/issuer, verifier, and redeemer without duplicating ticket protocol logic.
+- No payment settlement, atomic seat inventory, distributed redemption coordination, or per-date/session/inclusion quota-consumption service is added.
