@@ -174,6 +174,18 @@ export type {
   TicketSignerIdentity,
   TicketTrustReference,
   AuthorityContextSnapshot,
+  FinalizedTicket,
+  MajikTicketDocument,
+  TicketVerificationResult,
+  ValidTicketVerificationResult,
+  RedemptionResult,
+  TicketRedemptionAttempt,
+  RedemptionStore,
+  TicketRedemptionReceiptSigner,
+  TicketRedemptionReceiptSignerIdentity,
+  ClockProvider,
+  TicketProfileRegistry,
+  HolderSignerResolver,
   AuthorityContextResolution,
   AuthoritySignerRosterResolver,
   TicketStatusResolver,
@@ -190,3 +202,20 @@ export type {
   MajikKeyJSON,
   MnemonicLanguage,
 } from "@majikah/majik-key";
+
+/** Complete MajikTicket issuance, verification, and redemption integration. */
+export {
+  EventTicketLifecycle,
+  EventTicketVerifier,
+  EventTicketAdmissionService,
+  createEventTicketLifecycle,
+  createEventTicketVerifier,
+  createEventTicketAdmissionService,
+} from "./adapters/majik-ticket/event-ticket-lifecycle.js";
+export type {
+  EventTicketTrustMaterial,
+  EventTicketVerificationOptions,
+  EventTicketVerificationContext,
+  EventTicketLifecycleOptions,
+  EventTicketAdmissionOptions,
+} from "./adapters/majik-ticket/event-ticket-lifecycle.js";

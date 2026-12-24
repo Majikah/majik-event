@@ -20,6 +20,12 @@ assert.equal(rootApi.createEvent, rootApi.createMajikEvent);
 assert.equal(typeof rootApi.MajikEvent.create, "function");
 assert.equal(rootApi.EVENT_PROTOCOL_V1.version, 1);
 assert.equal(typeof rootApi.EventRepositoryConflictError, "function");
+assert.equal(typeof rootApi.EventTicketLifecycle, "function");
+assert.equal(typeof rootApi.EventTicketVerifier, "function");
+assert.equal(typeof rootApi.EventTicketAdmissionService, "function");
+assert.equal(typeof rootApi.createEventTicketLifecycle, "function");
+assert.equal(typeof rootApi.createEventTicketVerifier, "function");
+assert.equal(typeof rootApi.createEventTicketAdmissionService, "function");
 assert.equal("NodeFileEventRepository" in rootApi, false,
   "The package root must not pull the Node filesystem adapter into consumers.");
 

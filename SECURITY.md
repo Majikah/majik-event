@@ -25,7 +25,7 @@ The event-owned key is the event authority signer only. Ticket issuers use separ
 
 Signed trust anchor/checkpoint data in a restored event are historical continuity records. Do not treat records embedded in a replaceable event document as an independently trusted root. Provision the root trust anchor out of band and maintain a monotonic rollback checkpoint independently. Verifiers must fail closed on missing, stale, forked, invalid, or rolled-back trust/context state.
 
-MajikEvent's event-entry@1 mapper and eligibility evaluator do not replace MajikTicket's complete issuance, verification, or redemption lifecycle. A valid draft or verification result is not proof of unused quota or completed admission.
+MajikEvent now composes MajikTicket 1.0.0's existing coordinator/issuer, verifier/verification service, and redeemer through its public event-ticket lifecycle API. MajikTicket remains the owner of ticket serialization, proof cryptography, validity/signature verification, ticket-wide usage counters, and redemption receipts. A valid draft or verification result is not proof of unused quota or completed admission.
 
 ## Admission, seats, benefits, and payment
 
@@ -34,7 +34,15 @@ MajikEvent's event-entry@1 mapper and eligibility evaluator do not replace Majik
 - Applications must enforce seat inventory and per-date/session/inclusion quotas using an atomic store/transaction appropriate to their deployment.
 - A purchase reference is not payment proof. Paid benefits must not be granted until the host independently verifies settlement.
 - Online join credentials and reusable access secrets must not be placed in public event metadata, display images, or ticket display metadata.
-- Cancellation, ticket revocation, successful verification, and completed admission are distinct states; do not infer one from another.
+- Cancellation, ticket revocation, successful verification, redemption, and completed admission are distinct states; do not infer one from another.
+- Scanner verification must use an independently configured expected EventId and the actual date or session being admitted. A configured gate must match the scanner's actual gate.
+- Do not take expectedEventId, calendarDate, sessionId, gateId, or holder identity from the presented ticket as scanner facts. Missing context is indeterminate and mismatched context is denied.
+- Parsing only creates a structured ticket document. It does not authenticate signatures, trust, event context, eligibility, or redemption status.
+- Redemption requires the configured atomic RedemptionStore and a separate receipt signer. Keep the receipt-signing fingerprint distinct from the event authority and every issuer/staff/holder signer.
+- Redemption accepts only the original valid verification-result object issued by this adapter's verifier/admission service; caller-constructed or copied result objects are rejected.
+- The verifier-issued result is immutable and includes the MajikTicket payload digest; the redeemer validates that digest against the exact ticket document.
+- Keep the same verifier-issued result object and exact attempt for a retry. MajikTicket's atomic store resolves an existing attempt before enforcing a new ticket-use window, allowing exact replay after expiry.
+- Persist the exact redemption attempt before processing; reuse it unchanged with the original verifier-issued result after an uncertain response. MajikTicket's store resolves exact retries to the original signed receipt.
 
 ## Persistence and filesystem repository
 
@@ -57,7 +65,9 @@ SHA-256 payload integrity is not authenticity. Protect repository directories wi
 3. Keep issuer and authority credentials separate.
 4. Provision verifier trust roots independently from event documents and tickets.
 5. Store generated recovery phrases and vault passphrases separately from event records.
-6. Use atomic application storage for seat/quota/redemption state.
+6. Use atomic application storage for seat/quota/redemption state; the MajikTicket FileRedemptionStore is same-host Node storage only.
+7. Persist the authority rollback checkpoint independently from the replaceable trust bundle.
+8. Retain exact redemption attempts for retry; do not generate a new redemption ID after an uncertain outcome.
 7. Avoid logging serialized event bytes, encrypted key JSON, recovery phrases, passphrases, or private operational data.
 
 ## Reporting a vulnerability

@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-24):** PR #9 is merged and Phase 7 persistence implementation is on `main`; the updated full Windows check result has not been reported here. Phase 8 release work is consolidated in PR #10 (`feat/phase-8-public-api-release`). All verification checkboxes remain evidence-based and must not be checked solely because a PR was opened.
+**Status (2026-12-25):** PRs #4–#10 are merged. Phase 6 lifecycle completion is consolidated in PR #11 (`feat/phase-6-ticket-lifecycle`). Its implementation checkboxes reflect committed source/tests/docs, while full Windows verification remains unchecked until the current branch's `npm run check` result is reported. All verification checkboxes remain evidence-based.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
@@ -24,10 +24,11 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 5 test-fixture follow-up: preserve the two-date shared event/inclusion fixture for inclusion projection coverage, and isolate the one-date access-boundary case in a separate event with a matching one-date benefit scope.
 - [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after the isolated restricted-access fixture correction; TypeScript/typecheck reached Vitest, but the previous run failed during mapper-suite fixture setup and the build step did not run.
 - [x] Phase 7 implementation: strict MAJIKEVENT V1 envelope, deterministic serialization, key-free snapshots, replay-validated restore, registry-only encrypted MajikKey persistence, EventRepository contract, and Node filesystem repository adapter are implemented in consolidated PR #9.
-- [ ] Phase 6 remaining integration gate: full issuance-coordinator and MajikTicket verification/redemption lifecycle with real providers and an application-owned atomic RedemptionStore.
+- [x] Phase 6 implementation: coordinated issuance, current authenticated trust validation, independent scanner verification, explicit event/date/session/gate eligibility, and ticket-wide redemption composition are implemented in consolidated PR #11 using MajikTicket 1.0.0 public services.
+- [ ] Phase 6 verification: run the complete Windows `npm run check` against PR #11; no local result has been reported for this branch.
 - [ ] Phase 7 verification: the latest full Windows `npm run check` after the final PR #9 fix has not been reported in this thread.
 - [x] Phase 8 implementation: deliberate root/facade exports, separate Node adapter subpath, package export map, package verification, API reference, security policy, changelog and release docs are implemented in consolidated PR #10.
-- [ ] Phase 8 verification: rerun the full Windows `npm run check` against PR #10 before treating the release phase as verified.
+- [ ] Phase 8 verification: no independent Windows `npm run check` result for the merged PR #10 head was recorded in this conversation. Preserve the release gate until that result is confirmed.
 - [ ] Browser/database adapters remain deferred until a consumer defines runtime, transaction, durability and concurrency requirements.
 
 ## Phase 7 — persistence and repository contract
@@ -144,23 +145,24 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 
 ## Additional MajikTicket V1 compatibility gates
 
-- [ ] The event-owned MajikKey is configured only as the event authority signer.
-- [ ] Every ticket issuer uses a separate issuer principal, signer ID, authority key ID, and MajikKey fingerprint/account.
-- [ ] Authority and issuer signer IDs and authority key IDs are distinct; no MajikKey fingerprint is reused across roles.
-- [ ] The signed authority manifest explicitly delegates each issuer for the ticket-issuance scope and a bounded validity interval.
-- [ ] The authenticated roster includes the event authority, every issuer, and any authorized staff/holder signers.
-- [ ] The root trust anchor is provisioned out of band, independent from tickets and replaceable bundles.
-- [ ] The rollback checkpoint is persisted separately from the replaceable trust bundle.
-- [ ] An initial cumulative status snapshot and event-entry@1 authority-context snapshot are signed and provisioned.
-- [ ] AuthorityTrustService is used for local validation; MajikEvent/host application owns publishing, storage, distribution, and scanner provisioning.
-- [ ] Issuance uses MajikTicketIssuanceCoordinator and MajikTicketIssuer and collects both mandatory authority and issuer proofs.
-- [ ] Verification uses MajikTicketVerificationService and MajikTicketVerifier with independent trust, roster, status, and required context/eligibility resolvers.
-- [ ] A valid verification result is not treated as proof of unused redemption allowance or as a completed admission.
-- [ ] Redemption uses MajikTicketRedeemer with an application-configured RedemptionStore and TicketRedemptionReceiptSigner; exact attempts are persisted and reused for retries.
-- [ ] Convenience in-person/online/hybrid issue helpers receive profileData without attendanceMode; generic event-entry entitlement drafting includes attendanceMode, access, and partySize.
-- [ ] V1 date/session/inclusion quota limitations are documented; per-date, per-session, or per-inclusion usage is enforced only by an application-owned atomic transaction/store.
-- [ ] Paid-add-on purchaseRef is not treated as payment proof; settlement is verified before granting the inclusion.
-- [ ] Node FileRedemptionStore, if used, is documented as same-host only, not global/distributed coordination.
+- [x] The event-owned MajikKey is configured only as the event authority signer; issuer bindings are separately supplied.
+- [x] Every ticket issuer uses a separate issuer principal, signer ID, authority key ID, and MajikKey fingerprint/account.
+- [x] Authority and issuer signer IDs and authority key IDs are distinct; no MajikKey fingerprint is reused across those roles.
+- [x] The signed authority manifest explicitly delegates each issuer for the ticket-issuance scope and a bounded validity interval; lifecycle construction checks that delegation at the current clock time.
+- [x] The authenticated roster includes the event authority and every configured issuer/staff/holder signer; configured descriptors must match the authenticated roster.
+- [x] The root trust anchor is accepted as out-of-band input, independent from tickets and replaceable bundles.
+- [x] The rollback checkpoint is required as a separate input from the replaceable trust bundle; persistence of that checkpoint remains a host-application responsibility.
+- [x] The initial cumulative status snapshot and event-entry@1 authority-context snapshot are validated through the authenticated trust bundle.
+- [x] AuthorityTrustService is used for local validation; MajikEvent/host application owns publication, storage, distribution, and scanner provisioning.
+- [x] Issuance uses MajikTicketIssuanceCoordinator and MajikTicketIssuer for mandatory authority and issuer proof collection.
+- [x] Verification uses MajikTicketVerificationService and MajikTicketVerifier with independent trust, roster, status, authority-context, and event eligibility resolvers.
+- [x] A valid verification result is not treated as proof of unused redemption allowance or completed admission; redemption is an explicit subsequent operation.
+- [x] Redemption uses MajikTicketRedeemer with an application-configured RedemptionStore and separate TicketRedemptionReceiptSigner; the same attempt is reused for exact retries in the end-to-end test.
+- [x] In-person/online/hybrid issuance routes through MajikTicket's matching convenience helpers; tests prove each receives `profileData` without caller-supplied `attendanceMode`, while the generic event-entry mapper retains the full entitlement shape.
+- [x] V1 date/session/inclusion quota limitations are documented; per-date, per-session, or per-inclusion usage is enforced only by an application-owned atomic transaction/store.
+- [x] Paid-add-on purchaseRef is not treated as payment proof; settlement is verified by the host before granting an inclusion.
+- [x] Node FileRedemptionStore is documented as same-host only, not global/distributed coordination.
+- [x] Scanner verification requires independently configured expected EventId and actual date or session; configured gate restrictions require the scanned gate to match.
 
 
 ## Expanded event-use-case acceptance
@@ -260,3 +262,40 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Require exactly one manifest for `@majikah/majik-event`, with a matching package name and a files array.
 - [x] Add regression assertions for both supported npm output shapes.
 - [ ] Rerun the complete Windows `npm run check`; the supplied run reached package verification and failed only because the verifier assumed the pre-npm-12 JSON shape. Phase 8 remains unverified until the updated full check succeeds.
+
+
+### Phase 6 consolidated lifecycle implementation — PR #11
+
+- [x] Add `EventTicketLifecycle` to compose MajikEvent mapping with MajikTicket coordinator, issuer, verifier, and redeemer.
+- [x] Add independent `EventTicketVerifier` and scanner-only `EventTicketAdmissionService`; scanner construction accepts public trust, a host store, and receipt signer rather than the event or issuer private keys.
+- [x] Validate the out-of-band trust anchor, independently supplied checkpoint, authenticated current manifest/roster/status/context, and exact configured signer descriptors before issuing.
+- [x] Require an issuer signer distinct from the event authority and check the signed `ticket.issue` delegation at the injected current time.
+- [x] Enforce receipt-signer signer ID, key ID, and key fingerprint separation from authority, issuer, staff, and holder identities.
+- [x] Require independently supplied EventId plus actual date or session; enforce configured gate against scanner gate context.
+- [x] Reject malformed, inherited, accessor-backed, symbol-bearing, or otherwise unsafe scanner context without invoking getters.
+- [x] Exercise issuance, finalization, canonical serialization, scanner-side verification, two atomic ticket-wide redemptions, and exact retry replay against MajikTicket's Node FileRedemptionStore in an end-to-end test.
+- [ ] Run `npm run check` on Windows against the PR #11 head and resolve every type, test, build, and package-verification failure.
+- [ ] Run `npm run docs:api` and commit the regenerated public export inventory.
+
+## PR #11 verification follow-up — first Windows run (2026-12-25)
+
+The first reported Phase 6 Windows `npm run check` exposed exact-optional profile-field typing, the missing `EventTicketAdmissionOptions` interface, the event-entry attendance union mismatch, an import of a MajikTicket adapter not exported by MajikTicket 1.0.0, and a fixed bootstrap timestamp later than the system clock used by issuer delegation. The follow-up defines the exported options contract, uses an explicit optional union for private registry storage, validates and narrows the complete attendance entitlement shape, implements receipt signing in the test through the Majik Signature public API, and makes event/delegation/trust fixture times runtime-relative.
+
+- [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
+- [ ] Run `npm run docs:api` and commit the generated public export inventory.
+
+## PR #11 verification follow-up — roster timestamp alignment (2026-12-25)
+
+The next reported Windows run passed TypeScript and 234 of 235 tests, then failed when lifecycle signer preflight requested the newly delegated roster at the injected test time. `EventAuthority.delegateIssuer()` timestamps its signed manifest using the system clock; the fixture's injected clock was still one second before that manifest. The test now advances its injected clock to one second after the exact signed delegation-manifest timestamp before constructing the lifecycle. The trust resolver and historical-roster authorization checks remain enabled.
+
+- [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
+
+## Phase 6 upstream dependency blocker — MajikTicket signer trust (2026-12-25)
+
+The next Windows run passes TypeScript and reaches the E2E issuance path, where the pinned MajikTicket 1.0.0 `MajikTicketIssuanceCoordinator` calls `TrustResolver.resolveSigner()` without forwarding the ticket-pinned roster, signer role/principal, or frozen ticket issuance time. `AuthorityTrustService` therefore cannot validate the issuer delegation and correctly fails closed.
+
+The upstream correction is proposed in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52). It forwards the exact roster version/digest, role/principal, issuer `ticket.issue` scope, and `snapshot.issuedAt`, with regression coverage.
+
+- [ ] Merge and release the MajikTicket correction.
+- [ ] Update MajikEvent's pinned MajikTicket dependency and lockfile to the corrected release.
+- [ ] Rerun the complete Windows `npm run check` and `npm run docs:api`.

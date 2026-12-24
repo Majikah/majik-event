@@ -6,7 +6,7 @@ MajikEvent is the domain model for representing one event as a durable, independ
 
 MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
 
-> **Project status (2026-12-24):** PRs #4–#9 are merged. The event aggregate, metadata/factory, event-entry@1 mapping/authority/eligibility foundations, MAJIKEVENT V1 persistence, and the portable EventRepository contract are implemented. Consolidated Phase 8 release work is in PR #10: deliberate package exports, package-level verification, security/API documentation, and release notes. A public package release has not yet been cut.
+> **Project status (2026-12-25):** PRs #4–#10 are merged. The event aggregate, authority, event-entry@1 mapping, MAJIKEVENT V1 persistence, and public package/release contract are on `main`. Consolidated Phase 6 completion is in PR #11: coordinated issuance, independent scanner verification, explicit event/date/session/gate eligibility, and atomic ticket-wide redemption composition. Its Windows verification gate remains pending; a public package release has not been cut.
 
 ## Core idea
 
@@ -119,9 +119,21 @@ MajikEvent composes the existing MajikTicket contracts and adapters, including:
 
 For event tickets, MajikEvent maps its event identity and admission decisions into MajikTicket's existing **event-entry@1** profile. It does not create another ticket format, identity system, signer protocol, or event-entry profile version.
 
-The event-entry profile's signed data can carry the event ID, schedule revision at issue, attendance mode, an explicit date or session allowlist, party size, optional admission class/section/gate/seat assignments, and inclusion entitlements. Ticket parsing, proof validation, signing, verification, and redemption remain MajikTicket responsibilities.
+The event-entry profile's signed data can carry the event ID, schedule revision at issue, attendance mode, an explicit date or session allowlist, party size, optional admission class/section/gate/seat assignments, and inclusion entitlements. MajikEvent's public `EventTicketLifecycle` composes MajikTicket's existing issuance coordinator/issuer, verifier/verification service, and redeemer for an event-specific workflow. MajikTicket remains the owner of ticket parsing/serialization, proof validation, signature cryptography, verification semantics, redemption counters, and signed receipts.
 
 A schedule revision and MajikTicket's generic authority-context revision are separate counters. They may advance together when the implementation chooses to do so, but they must not be conflated.
+
+
+
+### Complete event-ticket workflow
+
+Use `createEventTicketLifecycle(event, options)` on the issuer side to validate the current authenticated authority/roster/context, start coordinated issuance, collect any additional required proofs, finalize and serialize the ticket, verify it against independently supplied scanner context, and redeem a ticket-wide use through the supplied atomic store.
+
+A scanner deployment can use `createEventTicketAdmissionService()` with out-of-band trust material, an application-provided `RedemptionStore`, and a separate receipt signer. The scanner does not need the event authority or issuer private keys.
+
+Scanner context is independent of ticket content: supply the expected EventId from the scanner configuration and the actual calendar date or session. If a gate is configured, supply the actual gate ID. Missing scan facts fail indeterminate; mismatches are denied. The scanner must pass its original valid result from `verify()` to `redeem()`; caller-constructed results are rejected and the result's payload digest is checked against the ticket. Reuse the same result object and exact redemption attempt after an uncertain response so the store can replay the original receipt even after expiry.
+
+The event authority key, issuer key, and receipt signer key must all be separate. MajikTicket V1's usage counter is ticket-wide; seat inventory, payment settlement, and per-date/session/inclusion quotas remain host-application responsibilities. The Node FileRedemptionStore is a same-host reference adapter, not distributed coordination.
 
 ## Domain boundaries
 
@@ -132,7 +144,7 @@ The initial domain is intentionally focused:
 - **Venue:** physical, online, and hybrid venue details; no reusable online-access secrets.
 - **Content:** hosts, sponsors, tags, images, and social links.
 - **Authority:** one event-owned MajikKey, public authority identity, key lifecycle, and signed context updates.
-- **MajikTicket integration:** mapping trusted event context and admission decisions into MajikTicket's generic ports and event-entry profile.
+- **MajikTicket integration:** event-entry@1 mapping plus issuer-side lifecycle and scanner-side admission compositions over MajikTicket's existing public services.
 
 Bookings, ticket inventory, checkout, payment settlement, refunds, catalogue commerce, marketing automation, event discovery, and organizer-account management are outside the first foundation.
 
@@ -180,7 +192,7 @@ The event-owned MajikKey is the event authority signer only. MajikTicket require
 
 The complete trust bootstrap includes an authority-signed signer roster and manifest, an explicit issuer delegation, an initial cumulative ticket-status snapshot, and an initial event-entry@1 authority-context snapshot. Provision the root trust anchor out of band and persist the rollback checkpoint separately from the replaceable trust bundle. Use MajikTicket's AuthorityTrustService and public record helpers; it validates trust material but does not publish or distribute it. MajikEvent or the host application owns that storage and distribution.
 
-Use MajikTicket's public services as separate stages: MajikTicketIssuanceCoordinator and MajikTicketIssuer for issuance; MajikTicketVerificationService and MajikTicketVerifier for verification; and MajikTicketRedeemer for stateful redemption. Parsing, verification, eligibility, and redemption are not interchangeable. Never report admission success until required redemption and application-owned atomic consumption have succeeded.
+MajikEvent's `EventTicketLifecycle` composes MajikTicket's public services as separate stages: MajikTicketIssuanceCoordinator and MajikTicketIssuer for issuance; MajikTicketVerificationService and MajikTicketVerifier for verification; and MajikTicketRedeemer for stateful redemption. A scanner can instead use `EventTicketAdmissionService` with public trust material and an application-owned store, without event/issuer private keys. Parsing, verification, eligibility, and redemption are not interchangeable. Never report admission success until required redemption and application-owned atomic consumption have succeeded. Scanner calls must independently supply expected EventId plus actual date/session and any configured gate.
 
 For in-person, online, and hybrid convenience issue helpers, MajikTicket supplies attendanceMode; omit that field from profileData passed to those helpers. When creating a generic event-entry draft, the full entitlement shape requires attendanceMode, access, and partySize. Delegate profile validation and canonical encoding to MajikTicket.
 

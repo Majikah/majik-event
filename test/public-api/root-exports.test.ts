@@ -33,6 +33,12 @@ describe("MajikEvent package root", () => {
     expect(PublicApi.EVENT_PROTOCOL_FORMAT).toBe("MAJIKEVENT");
     expect(PublicApi.EVENT_PROTOCOL_V1.version).toBe(1);
     expect(PublicApi.EventRepositoryConflictError).toBeTypeOf("function");
+    expect(PublicApi.EventTicketLifecycle).toBeTypeOf("function");
+    expect(PublicApi.EventTicketVerifier).toBeTypeOf("function");
+    expect(PublicApi.EventTicketAdmissionService).toBeTypeOf("function");
+    expect(PublicApi.createEventTicketLifecycle).toBeTypeOf("function");
+    expect(PublicApi.createEventTicketVerifier).toBeTypeOf("function");
+    expect(PublicApi.createEventTicketAdmissionService).toBeTypeOf("function");
     expect("NodeFileEventRepository" in PublicApi).toBe(false);
     expect("EventRepositoryBusyError" in PublicApi).toBe(false);
     expect("createMajikEventShell" in PublicApi).toBe(false);
