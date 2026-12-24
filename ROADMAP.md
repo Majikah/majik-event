@@ -171,3 +171,9 @@ The complete Windows `npm run check` and generated API inventory remain pending.
 The next Windows run passed type checking and reached the Phase 6 end-to-end test. The failure was a fixture-clock ordering mismatch: the issuer delegation manifest is timestamped using the system clock, while the injected lifecycle clock remained one second earlier. The fixture now reads the exact signed manifest `issuedAt` and advances the injected clock beyond it before lifecycle construction. This retains the exact ticket-pinned roster and delegation checks; it does not bypass trust resolution.
 
 The complete Windows `npm run check` remains pending.
+
+## Phase 6 upstream compatibility blocker — MajikTicket 1.0.0 (2026-12-25)
+
+The latest Windows run passes TypeScript and fails at delegated issuer resolution. This is an upstream MajikTicket 1.0.0 coordinator defect: `#resolveRosterSigner()` currently calls the signer trust resolver with only authority ID and signer ID, discarding the exact ticket-pinned roster and authorization context already available to the coordinator. The authenticated trust service correctly refuses issuer resolution without the principal and the frozen signed issue timestamp.
+
+The fix is proposed in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52). MajikEvent remains pinned to 1.0.0 until that upstream correction is merged and released; no local trust bypass or vendored dependency patch is being introduced. The Phase 6 Windows check therefore remains pending.
