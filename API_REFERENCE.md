@@ -55,7 +55,10 @@ Principal methods:
 - `amendSchedule(input)`, `amendVenue(input)`, and `amendAdmission(input)` validate domain changes and revisions.
 - `toTicketMetadata()`, `parseMetadata(input, parser?)`, and `fromTicketMetadata(metadata, parser?)` provide detached display-metadata conversions.
 - `toTicketDraftInput(input)` maps to MajikTicket's existing `event-entry@1` draft contract.
-- `issueTicket(ticketSdk, input)` delegates to MajikTicket and returns a `PendingTicket`; proof collection/finalization remain MajikTicket responsibilities.
+- `issueTicket(ticketSdk, input)` maps validated event state and starts MajikTicket issuance, returning a `PendingTicket`.
+- `createEventTicketLifecycle(event, options)` composes coordinated issuance, proof collection/finalization, independent trust-backed verification, and ticket-wide redemption.
+- `createEventTicketVerifier(options)` creates an independent verification-only service from public trust material.
+- `createEventTicketAdmissionService(options)` creates scanner-side verification and atomic redemption without event or issuer private keys.
 - `toSnapshot()` returns a detached, key-free snapshot.
 - `serialize()` writes the MAJIKEVENT V1 envelope with registry-form encrypted MajikKey JSON.
 - `MajikEvent.restore(bytes, extensionParser?)` validates and reconstructs the event. The restored authority is locked and must be explicitly unlocked before signing.
@@ -84,6 +87,49 @@ The package re-exports selected MajikTicket and MajikKey types used by public si
 
 MajikTicket V1 date/session/inclusion scopes do not provide atomic consumption quotas. Seat allocation, payment settlement, quota consumption, and final admission remain application-owned or MajikTicket lifecycle responsibilities.
 
+## End-to-end event ticket lifecycle
+
+The root API composes MajikEvent with the pinned MajikTicket 1.0.0 public services; it does not implement a second ticket/signature protocol.
+
+```ts
+import { createEventTicketLifecycle } from "@majikah/majik-event";
+
+const lifecycle = await createEventTicketLifecycle(event, {
+  trustAnchor,       // provisioned out of band
+  trustBundle,       // current authenticated authority records
+  checkpoint,        // retained independently from the replaceable bundle
+  signerBindings: [issuerBinding], // issuer key is distinct from event authority
+  redemptionStore,   // application-owned atomic store
+  receiptSigner,     // separate receipt-signing identity/key
+  verifierId,
+});
+
+const pending = await lifecycle.issue(issueInput);
+// Collect extra staff/holder proofs when the signing policy requires them.
+const finalized = await lifecycle.finalize(pending);
+const bytes = await lifecycle.serialize(finalized);
+
+const verification = await lifecycle.verify(bytes, {
+  expectedEventId: event.eventId, // from scanner configuration, not from the ticket
+  calendarDate: "2027-04-01",     // required for date-based access
+});
+if (verification.status !== "valid" || !verification.eligible) {
+  throw new Error("Ticket is not eligible for this scan.");
+}
+
+const attempt = lifecycle.createRedemptionAttempt();
+// Persist this exact attempt in the host workflow and reuse it after uncertain responses.
+const redemption = await lifecycle.redeem(finalized, verification, attempt);
+```
+
+Use `collectSignature(pending, signerId)` before finalization when explicit staff or bound-holder proofs remain outstanding. `createEventTicketLifecycle` validates the out-of-band root, current signed manifest/roster/context, configured signer descriptors, and bounded ticket-issuance delegation before returning the issuer-side composition.
+
+For a scanner that must not hold event or issuer private keys, use `createEventTicketAdmissionService({ trustAnchor, trustBundle, checkpoint, verifierId, redemptionStore, receiptSigner, ... })`. It exposes `parse`, `verify`, `createRedemptionAttempt`, and `redeem`. A verification-only deployment can use `createEventTicketVerifier({ trustAnchor, trustBundle, checkpoint, verifierId, ... })`.
+
+`EventTicketVerificationContext` requires an independently configured `expectedEventId`. Date-access tickets require the actual `calendarDate`; session-access tickets require the actual `sessionId`; an event configured with a gate requires the actual `gateId`. Missing context is indeterminate; mismatched event/date/session/gate context is denied. The optional holder-key fingerprint must come from the authenticated presenter, not the ticket.
+
+Parsing is not verification. Verification is not redemption. A successful ticket-wide redemption is not proof that host-owned seat inventory, payment settlement, or item fulfilment succeeded. Persist the same redemption attempt and let MajikTicket's atomic store return the original receipt for an exact retry.
+
 ## Persistence and protocol
 
 The root exports the portable `EventRepository` contract and `EventRepositoryConflictError`. The contract requires atomic uniqueness for EventId and the active authority-key fingerprint and detached byte-array semantics.
@@ -98,7 +144,7 @@ The Node filesystem adapter is imported from `@majikah/majik-event/node`. It use
 - Minimum runtime: Node.js 22.12.0.
 - Direct dependencies are pinned: MajikTicket 1.0.0, MajikKey 1.4.0, and MajikMoney 2.2.0.
 - The Node filesystem adapter is same-host storage, not distributed coordination.
-- Full MajikTicket issuance-coordinator/verification/redemption integration remains a separate Phase 6 gate.
+- Phase 6 issuer, independent verifier, and scanner admission compositions are exposed through the public event-ticket lifecycle API.
 - No CommonJS or browser-specific distribution is claimed.
 
 ## Public export inventory
@@ -113,7 +159,7 @@ The generated inventory is maintained by `npm run docs:api`. Until that command 
 
 | Entry point | Public surface |
 | --- | --- |
-| `@majikah/majik-event` | MajikEvent aggregate and factories; authority interfaces and inputs; event details, lifecycle, schedule, venue, seating, admission, benefits, content and metadata types; event ticket input and metadata projection types; selected MajikTicket/MajikKey interoperability types; MAJIKEVENT protocol dispatcher, registry, errors and V1 descriptor; portable EventRepository contract and conflict error. |
+| `@majikah/majik-event` | MajikEvent aggregate and factories; event-ticket issuer/verifier/admission lifecycle and options; authority interfaces; event details, lifecycle, schedule, venue, seating, admission, benefits, content and metadata types; ticket input/verification/redemption interoperability types; selected MajikTicket/MajikKey types; MAJIKEVENT protocol contracts; portable EventRepository contract. |
 | `@majikah/majik-event/node` | `NodeFileEventRepository`, `EventRepositoryBusyError`, and `NodeFileEventRepositoryOptions`. |
 
 <!-- API-EXPORTS:END -->
