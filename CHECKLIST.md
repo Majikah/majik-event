@@ -284,3 +284,8 @@ The first reported Phase 6 Windows `npm run check` exposed exact-optional profil
 - [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
 - [ ] Run `npm run docs:api` and commit the generated public export inventory.
 
+## PR #11 verification follow-up — roster timestamp alignment (2026-12-25)
+
+The next reported Windows run passed TypeScript and 234 of 235 tests, then failed when lifecycle signer preflight requested the newly delegated roster at the injected test time. `EventAuthority.delegateIssuer()` timestamps its signed manifest using the system clock; the fixture's injected clock was still one second before that manifest. The test now advances its injected clock to one second after the exact signed delegation-manifest timestamp before constructing the lifecycle. The trust resolver and historical-roster authorization checks remain enabled.
+
+- [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
