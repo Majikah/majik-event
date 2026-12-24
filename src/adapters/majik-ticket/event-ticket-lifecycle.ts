@@ -184,7 +184,7 @@ export class EventTicketAdmissionService {
     }
     // Re-verify at the redemption boundary. Never trust a caller-supplied
     // verification object as an admission capability.
-    const verification = await this.verify(ticket.toData(), context);
+    const verification = await this.verify(ticket, context);
     if (verification.status !== "valid" || verification.eligible !== true ||
         verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
       throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
@@ -276,7 +276,7 @@ export class EventTicketLifecycle<
     }
     // Re-verify at the redemption boundary. A previous result or a caller-
     // fabricated object must never act as an admission capability.
-    const verification = await this.verify(ticket.toData(), context);
+    const verification = await this.verify(ticket, context);
     if (verification.status !== "valid" || verification.eligible !== true ||
         verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
       throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
