@@ -842,7 +842,7 @@ function validateEventAuthoritySnapshot(
   for (let index = 0; index < eventContextUpdates.length; index += 1) {
     const contextRecord = requireDataObject(eventContextUpdates[index], "Signed event authority context update");
     const contextPayload = requireDataObject(requiredValue(contextRecord, "payload"), "Signed event authority context payload");
-    if (contextPayload.schema !== "MJKTIX-AUTHORITY-CONTEXT-UPDATE" ||
+    if (contextPayload.schema !== "MJKTIX-AUTHORITY-CONTEXT" ||
         contextPayload.version !== 1 ||
         contextPayload.authorityId !== activeIdentity.authorityId ||
         contextPayload.revision !== index + 1 ||
