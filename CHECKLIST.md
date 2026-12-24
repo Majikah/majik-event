@@ -53,7 +53,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [ ] Every amendment links to the exact predecessor revision/digest.
 - [ ] ScheduleRevision is not confused with MajikTicket AuthorityContextReference.revision.
 - [x] Physical, online, and hybrid venue forms are represented explicitly.
-- [x] Join secrets are not embedded in event metadata or tickets.
+- [ ] Join credentials are excluded by the eventual event-metadata and ticket-serialization boundaries.
 - [x] Hosts, sponsors, tags, images, and social links are display/content data only.
 
 ## MajikTicket compatibility

@@ -27,6 +27,7 @@ import {createEventSchedule,amendEventSchedule} from "../../services/event-sched
 import {validateEventAdmission} from "../../services/event-admission-service.js";
 import {deriveEventCapabilities} from "./event-capabilities.js";
 import {assertEventCanIssueTicket,transitionEventLifecycle} from "../../services/event-lifecycle-service.js";
+/** @internal */
 export interface MajikEventInternalState<TCustom extends object=Record<never,never>>{
  readonly eventId:EventId;readonly authorityId:AuthorityId;readonly lifecycle:EventLifecycle;readonly details:EventDetails;
  readonly category?:EventCategory;readonly visibility?:EventVisibility;readonly schedule?:EventSchedule;readonly venue?:EventVenue;
