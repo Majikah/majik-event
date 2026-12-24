@@ -384,7 +384,14 @@ function assertPlainKeyJson(value: unknown, depth = 0, state = { count: 0 }): vo
   if (state.count > 100_000 || depth > 32) {
     throw new InvalidEventProtocolError("Persisted MajikKey exceeds the V1 JSON structure limits.");
   }
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
+  if (value === null || typeof value === "boolean") return;
+  if (typeof value === "string") {
+    if (value.length > MAX_JSON_STRING_LENGTH) {
+      throw new InvalidEventProtocolError("Persisted MajikKey string is too large.");
+    }
+    assertWellFormedString(value, "Persisted MajikKey string");
+    return;
+  }
   if (typeof value === "number") {
     if (!Number.isFinite(value)) throw new InvalidEventProtocolError("Persisted MajikKey numbers must be finite.");
     return;
@@ -392,6 +399,10 @@ function assertPlainKeyJson(value: unknown, depth = 0, state = { count: 0 }): vo
   if (Array.isArray(value)) {
     if (Object.getPrototypeOf(value) !== Array.prototype) {
       throw new InvalidEventProtocolError("Persisted MajikKey arrays must be ordinary arrays.");
+    }
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== value.length + 1 || !keys.includes("length")) {
+      throw new InvalidEventProtocolError("Persisted MajikKey arrays cannot contain holes or extra properties.");
     }
     for (let index = 0; index < value.length; index += 1) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
@@ -409,6 +420,10 @@ function assertPlainKeyJson(value: unknown, depth = 0, state = { count: 0 }): vo
     if (typeof key !== "string" || key === WIRE_TAG || key === "__proto__" || key === "prototype" || key === "constructor") {
       throw new InvalidEventProtocolError("Persisted MajikKey contains an unsafe property name.");
     }
+    if (key.length > MAX_JSON_STRING_LENGTH) {
+      throw new InvalidEventProtocolError("Persisted MajikKey property name is too large.");
+    }
+    assertWellFormedString(key, "Persisted MajikKey property name");
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
     if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
       throw new InvalidEventProtocolError("Persisted MajikKey properties must be own enumerable data values.");
@@ -466,9 +481,9 @@ export function parseSafeMajikKeyJSON(value: unknown): MajikKeyJSON {
     for (const [key, item] of Object.entries(entry)) {
       const normalized = key.toLowerCase().replace(/[-_]/g, "");
       if (
-        ["privatekey", "privatekeybase64", "secretkey", "secretkeys", "secretkeysbase64",
-          "mlkemsecretkeybase64", "edsecretkeybase64", "mldsasecretkeybase64",
-          "btcsecretkeybase64"].includes(normalized)
+        ["privatekey", "privatekeybase64", "secretkey", "secretkeybase64", "secretkeys", "secretkeysbase64",
+          "mlkemsecretkey", "mlkemsecretkeybase64", "edsecretkey", "edsecretkeybase64",
+          "mldsasecretkey", "mldsasecretkeybase64", "btcsecretkey", "btcsecretkeybase64"].includes(normalized)
       ) {
         throw new InvalidEventProtocolError("Persisted MajikKey contains raw private-key material.");
       }
@@ -519,18 +534,40 @@ function sortForJson(value: unknown): unknown {
   return value;
 }
 
+function parseSerializationDocument<TCustom extends import("../../domain/metadata/event-metadata.js").EventMetadataExtension>(
+  value: unknown,
+): EventProtocolV1Document<TCustom> {
+  if (!isPlainRecord(value)) {
+    throw new InvalidEventProtocolError("V1 serialization input must be a plain data object.");
+  }
+  const expected = ["descriptor", "key", "snapshot"];
+  const keys = Reflect.ownKeys(value);
+  if (keys.some((key) => typeof key !== "string") ||
+      [...keys as string[]].sort().join("|") !== expected.join("|")) {
+    throw new InvalidEventProtocolError("V1 serialization input must contain only descriptor, snapshot, and key.");
+  }
+  for (const key of expected) {
+    const property = Object.getOwnPropertyDescriptor(value, key);
+    if (!property || !("value" in property) || !property.enumerable) {
+      throw new InvalidEventProtocolError("V1 serialization input members must be own enumerable data properties.");
+    }
+  }
+  return value as unknown as EventProtocolV1Document<TCustom>;
+}
+
 /** Deterministic UTF-8 JSON encoding independent of property insertion order. */
 export function serializeEventProtocolV1<TCustom extends import("../../domain/metadata/event-metadata.js").EventMetadataExtension>(
   document: EventProtocolV1Document<TCustom>,
 ): Uint8Array {
-  const descriptor = parseEventProtocolDescriptor(document.descriptor);
+  const source = parseSerializationDocument<TCustom>(document);
+  const descriptor = parseEventProtocolDescriptor(source.descriptor);
   if (descriptor.format !== EVENT_PROTOCOL_V1.format || descriptor.version !== EVENT_PROTOCOL_V1.version) {
     throw new InvalidEventProtocolError("Only the exact MAJIKEVENT V1 descriptor can be serialized.");
   }
-  const safeKey = parseSafeMajikKeyJSON(document.key);
+  const safeKey = parseSafeMajikKeyJSON(source.key);
   const wire = {
     descriptor: EVENT_PROTOCOL_V1,
-    snapshot: encodeWireValue(document.snapshot, new Set(), 0, { count: 0 }),
+    snapshot: encodeWireValue(source.snapshot, new Set(), 0, { count: 0 }),
     key: encodeWireValue(safeKey, new Set(), 0, { count: 0 }),
   };
   const serialized = JSON.stringify(sortForJson(wire));

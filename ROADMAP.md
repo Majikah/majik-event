@@ -10,7 +10,7 @@
 | 3 | EventAuthority composed with a dedicated MajikKey | Completed (PRs #5, #7 and #8) |
 | 4 | Schedule, sessions, venue, and event content | Completed (PR #6) |
 | 5 | Signed authority context, schedule amendments, and key transitions | Completed (PR #8) |
-| 6 | MajikTicket authority and event-entry@1 integration | Completed (PR #8) |
+| 6 | MajikTicket authority and event-entry@1 integration | Core mapping/authority/eligibility merged in PR #8; full issuer/verification/redemption coordinator compatibility remains open |
 | 7 | Safe serialization, persistence ports, and runtime adapters | In progress — consolidated PR #9 |
 | 8 | Security hardening, compatibility tests, documentation, and release | Planned |
 
@@ -30,7 +30,7 @@ PR #5 established the explicit lifecycle state machine and aggregate shell. PR #
 
 ### Phase 3 — Event-owned key
 
-PR #5 added EventAuthority's private MajikKey ownership boundary and strict explicit key-source parsing. PR #7 implements generate, mnemonic, instance and explicitly dangerous-JSON factory paths, derives authority identity through MajikTicket's public MajikKeySigningProvider, and returns a generated recovery phrase only once. Bootstrap/delegation/rotation and safe persistence remain later work.
+PR #5 added EventAuthority's private MajikKey ownership boundary and strict explicit key-source parsing. PR #7 implements generate, mnemonic, instance and explicitly dangerous-JSON factory paths, derives authority identity through MajikTicket's public MajikKeySigningProvider, and returns a generated recovery phrase only once. PR #8 adds signed bootstrap, issuer delegation/revocation, context publication and dual-control rotation. Safe persistence is Phase 7.
 
 ### Phase 4 — Event information domains
 
@@ -42,7 +42,7 @@ Compose MajikTicket's existing authority record and trust lifecycle. Implement a
 
 ### Phase 6 — Ticket compatibility
 
-Supply MajikTicket's generic authority, signer roster, trust, context, and eligibility ports. Map event admission decisions to event-entry@1. Do not fork or modify MajikTicket protocol code.
+PR #8 supplies the event authority, signer roster, trust, context, issue-mapping, and eligibility adapters for event-entry@1 without forking MajikTicket. The remaining acceptance gate is a full issuance-coordinator and verification/redemption integration against real issuer/authority providers, including the distinction between verified tickets and atomic redemption/admission.
 
 ### Phase 7 — Persistence and runtime adapters
 

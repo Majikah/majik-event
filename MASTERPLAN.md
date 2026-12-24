@@ -1,6 +1,6 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-24):** PRs #4–#8 are merged, including composable event domains, the metadata/factory surface, and MajikTicket event-entry@1/authority integration. Phase 7 persistence is being completed in consolidated PR #9 (`feat/event-persistence-v1`); local verification is pending. Root exports, consumer-specific storage adapters, and release hardening remain in Phase 8.
+**Status (2026-12-24):** PRs #4–#8 are merged, including composable event domains, the metadata/factory surface, and the core MajikTicket event-entry@1 mapping/authority/eligibility integration; full issuance/verification/redemption coordinator compatibility remains an explicit gate. Phase 7 persistence is being completed in consolidated PR #9 (`feat/event-persistence-v1`); local verification is pending. Root exports, consumer-specific storage adapters, and release hardening remain in Phase 8.
 
 ## 1. Vision
 
