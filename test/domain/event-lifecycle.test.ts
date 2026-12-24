@@ -29,8 +29,12 @@ const scheduleMove: EventMoveReference = {
 };
 
 function movedLifecycle(): ReturnType<typeof createInitialEventLifecycle> {
-  const initial = createInitialEventLifecycle();
-  return transitionEventLifecycle(initial, {
+  const scheduled = transitionEventLifecycle(createInitialEventLifecycle(), {
+    to: "scheduled",
+    occurredAt: "2026-12-24T09:00:00.000Z",
+    actor
+  }).lifecycle;
+  return transitionEventLifecycle(scheduled, {
     to: "moved",
     occurredAt: "2026-12-24T10:00:00.000Z",
     actor,
