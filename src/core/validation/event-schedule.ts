@@ -1,6 +1,6 @@
 import type {EventDate,EventSession} from "../domain/schedule/index.js";
 import type {ParsedEventScheduleInput} from "../domain/schedule/event-schedule.js";
-import type {EventScheduleAmendmentInput,ParsedEventScheduleAmendmentInput} from "../domain/schedule/schedule-amendment.js";
+import type {ParsedEventScheduleAmendmentInput} from "../domain/schedule/schedule-amendment.js";
 import {assertAllowedKeys,boundedString,calendarDate,isoTimestamp,isIanaTimeZone,optionalIsoTimestamp,optionalString,requireDataObject,requiredValue,optionalValue} from "./event-domain-common.js";
 
 export function parseEventScheduleInput(value:unknown):ParsedEventScheduleInput {
