@@ -7,13 +7,13 @@ import {
   type MajikTicket,
   type PendingTicket,
 } from "@majikah/majik-ticket";
-import { createEventSchedule } from "../../src/core/services/event-schedule-service.js";
-import { createInitialEventLifecycle, transitionEventLifecycle } from "../../src/core/services/event-lifecycle-service.js";
-import { parseEventAdmission, eventAccessFromSchedule } from "../../src/core/validation/event-admission.js";
-import type { EventPartySizeInput } from "../../src/core/domain/admission/event-party-size.js";
-import type { EventTicketIssueInput } from "../../src/core/domain/ticketing/event-ticket-issue-input.js";
-import { toEventTicketDraftInput } from "../../src/adapters/majik-ticket/event-ticket-mapper.js";
-import { createTestEvent } from "../../test/domain/event-fixtures.js";
+import { createEventSchedule } from "../../../src/core/services/event-schedule-service.js";
+import { createInitialEventLifecycle, transitionEventLifecycle } from "../../../src/core/services/event-lifecycle-service.js";
+import { parseEventAdmission, eventAccessFromSchedule } from "../../../src/core/validation/event-admission.js";
+import type { EventPartySizeInput } from "../../../src/core/domain/admission/event-party-size.js";
+import type { EventTicketIssueInput } from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
+import { toEventTicketDraftInput } from "../../../src/adapters/majik-ticket/event-ticket-mapper.js";
+import { createTestEvent } from "../../domain/event-fixtures.js";
 
 const schedule = createEventSchedule({
   timeZone: "Asia/Manila",

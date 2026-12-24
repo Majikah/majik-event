@@ -320,6 +320,7 @@ export async function rotateAuthorityRecords(input: {
     throw new RangeError("Key transition effectiveAt must not precede the latest event context.");
   }
 
+  const transitionRevision = latestManifest.payload.revision + 1;
   const newRecordSigner = createAuthorityRecordSigner(input.newKey, input.newIdentity.signer);
   const transition = await createAuthorityKeyTransition({
     authorityId: input.oldIdentity.authorityId,
@@ -327,14 +328,15 @@ export async function rotateAuthorityRecords(input: {
     nextAuthority: input.newIdentity.publicIdentity,
     effectiveAt,
     manifestIssuedAt: effectiveAt,
-    previousManifestRevision: latestManifest.payload.revision,
+    // MajikTicket 1.0.0 verifies this proof against the transition manifest's
+    // revision, so pass the revision that carries the transition record.
+    previousManifestRevision: transitionRevision,
   });
 
   const allSigners = normalizeRosterSigners(
     input.oldIdentity.signer,
     [...input.roster.signers.filter((entry) => entry.signerId !== input.oldIdentity.signerId), input.newIdentity.signer],
   );
-  const transitionRevision = latestManifest.payload.revision + 1;
   const transitionRoster = createRoster(
     input.oldIdentity.authorityId,
     String(transitionRevision),

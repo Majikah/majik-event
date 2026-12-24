@@ -5,7 +5,7 @@ import {
   type MajikTicketDocument,
   type TicketEligibilityContext,
 } from "@majikah/majik-ticket";
-import { EventTicketEligibilityEvaluator } from "../../src/adapters/majik-ticket/event-ticket-eligibility.js";
+import { EventTicketEligibilityEvaluator } from "../../../src/adapters/majik-ticket/event-ticket-eligibility.js";
 
 const authorityId = parseAuthorityId("event-eligibility-authority");
 const eventId = parseEventId("123e4567-e89b-42d3-a456-426614174000");
