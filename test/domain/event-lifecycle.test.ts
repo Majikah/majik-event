@@ -86,7 +86,7 @@ describe("event lifecycle state machine", () => {
     const lifecycle = createLifecycleAt(from);
     const move = {
       kind: "schedule" as const,
-      scheduleRevision: 4
+      scheduleRevision: from === "moved" ? 2 : 4
     };
     const confirmedMove = {
       ...move,
