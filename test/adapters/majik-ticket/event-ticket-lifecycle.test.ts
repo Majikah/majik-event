@@ -67,6 +67,7 @@ import { createMajikEvent } from "../../../src/core/domain/event/majik-event.js"
 import {
   createEventTicketAdmissionService,
   createEventTicketLifecycle,
+  createEventTicketVerifier,
 } from "../../../src/adapters/majik-ticket/event-ticket-lifecycle.js";
 
 const E2E_PASSPHRASE = "MajikEvent-Phase6-E2E-Only!";
@@ -203,8 +204,10 @@ describe("event ticket lifecycle end-to-end", () => {
       clock,
     });
 
-    const commonAlgorithms = event.authority.identity.signer.algorithmCapabilities.filter(
-      (algorithm) => issuerIdentity.algorithmCapabilities.includes(algorithm),
+    const commonAlgorithms = E2E_ALGORITHMS.filter(
+      (algorithm) =>
+        event.authority.identity.signer.algorithmCapabilities.includes(algorithm) &&
+        issuerIdentity.algorithmCapabilities.includes(algorithm),
     );
     if (commonAlgorithms.length === 0) {
       throw new Error("E2E authority and issuer do not share a ticket-signing algorithm.");
@@ -252,6 +255,23 @@ describe("event ticket lifecycle end-to-end", () => {
       ordinal: 1,
       remainingUses: 1,
       replayed: false,
+    });
+
+    // A read-only verification deployment needs no receipt signer or private event key.
+    const readOnlyVerifier = await createEventTicketVerifier({
+      trustAnchor: bootstrap.trustAnchor,
+      trustBundle: delegated.trustBundle,
+      checkpoint: delegated.checkpoint,
+      verifierId: parseVerifierId("phase6-read-only-verifier"),
+      clock,
+    });
+    await expect(
+      readOnlyVerifier.verify(bytes, scanContext),
+    ).resolves.toMatchObject({
+      status: "valid",
+      eligible: true,
+      authorityTrusted: true,
+      contextFreshness: "current",
     });
 
     // The scanner receives public trust material and the application store only.

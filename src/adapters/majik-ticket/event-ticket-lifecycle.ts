@@ -574,39 +574,48 @@ export async function createEventTicketLifecycle<
 function parseScanContext(context: EventTicketVerificationContext): Readonly<Record<string, unknown>> {
   try {
     if (!isPlainDataRecord(context)) {
-    throw new TypeError("Scan context must be a plain data object without accessors.");
-  }
-  const expectedEventId = parseEventId(readRequiredDataProperty(context, "expectedEventId"));
-  const result: Record<string, unknown> = { expectedEventId };
-  for (const field of [
-    "calendarDate",
-    "sessionId",
-    "gateId",
-    "holderPublicKeyFingerprint",
-  ] as const) {
-    const value = readOptionalDataProperty(context, field);
-    if (value !== undefined) {
-      if (typeof value !== "string" || value.length === 0 || value.trim() !== value || value.length > 256) {
+      throw new TypeError("Scan context must be a plain data object without accessors.");
+    }
+
+    const expectedEventId = parseEventId(
+      readRequiredDataProperty(context, "expectedEventId"),
+    );
+    const result: Record<string, unknown> = { expectedEventId };
+
+    for (const field of [
+      "calendarDate",
+      "sessionId",
+      "gateId",
+      "holderPublicKeyFingerprint",
+    ] as const) {
+      const value = readOptionalDataProperty(context, field);
+      if (value === undefined) continue;
+      if (
+        typeof value !== "string" ||
+        value.length === 0 ||
+        value.trim() !== value ||
+        value.length > 256
+      ) {
         throw new TypeError("Scan context " + field + " must be a non-empty bounded string.");
       }
       result[field] = value;
     }
-  }
-  const calendarDate = result.calendarDate;
-  const sessionId = result.sessionId;
-  if (calendarDate !== undefined && !isCalendarDate(calendarDate as string)) {
-    throw new TypeError("Scan context calendarDate must be a real YYYY-MM-DD calendar date.");
-  }
-  if (calendarDate !== undefined && sessionId !== undefined) {
-    throw new TypeError("Supply calendarDate for date access or session access, not both.");
-  }
+
+    const calendarDate = result.calendarDate;
+    const sessionId = result.sessionId;
+    if (calendarDate !== undefined && !isCalendarDate(calendarDate as string)) {
+      throw new TypeError("Scan context calendarDate must be a real YYYY-MM-DD calendar date.");
+    }
+    if (calendarDate !== undefined && sessionId !== undefined) {
+      throw new TypeError("Supply calendarDate for date access or session access, not both.");
+    }
+
     return Object.freeze(result);
   } catch (cause) {
     if (cause instanceof TypeError) throw cause;
     throw new TypeError("Scan context could not be read as a safe data object.", { cause });
   }
 }
-
 function isPlainDataRecord(input: unknown): input is Record<string, unknown> {
   if (input === null || typeof input !== "object" || Array.isArray(input)) return false;
   try {
