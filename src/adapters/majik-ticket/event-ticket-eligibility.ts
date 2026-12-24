@@ -369,28 +369,44 @@ interface IndependentScanContext {
   readonly gateId?: string;
 }
 
-function parseIndependentScanContext(input: unknown): IndependentScanContext | undefined {
-  if (input === null || typeof input !== "object" || Array.isArray(input)) return undefined;
+function parseIndependentScanContext(
+  input: unknown,
+): IndependentScanContext | undefined {
+  if (input === null || typeof input !== "object" || Array.isArray(input))
+    return undefined;
 
   try {
     const prototype = Object.getPrototypeOf(input);
     if (prototype !== Object.prototype && prototype !== null) return undefined;
 
-    const allowed = new Set(["expectedEventId", "calendarDate", "sessionId", "gateId"]);
-    if (Reflect.ownKeys(input).some((key) => typeof key !== "string" || !allowed.has(key))) {
+    const allowed = new Set([
+      "expectedEventId",
+      "calendarDate",
+      "sessionId",
+      "gateId",
+    ]);
+    if (
+      Reflect.ownKeys(input).some(
+        (key) => typeof key !== "string" || !allowed.has(key),
+      )
+    ) {
       return undefined;
     }
 
     const record = input as Record<string, unknown>;
-    const readDataProperty = (field: string): { readonly present: boolean; readonly value?: unknown } => {
+    const readDataProperty = (
+      field: string,
+    ): { readonly present: boolean; readonly value?: unknown } => {
       const descriptor = Object.getOwnPropertyDescriptor(record, field);
       if (!descriptor) return { present: false };
-      if (!("value" in descriptor)) return { present: true, value: ACCESSOR_SENTINEL };
+      if (!("value" in descriptor))
+        return { present: true, value: ACCESSOR_SENTINEL };
       return { present: true, value: descriptor.value };
     };
 
     const expected = readDataProperty("expectedEventId");
-    if (!expected.present || typeof expected.value !== "string") return undefined;
+    if (!expected.present || typeof expected.value !== "string")
+      return undefined;
 
     let expectedEventId: string;
     try {
@@ -409,12 +425,18 @@ function parseIndependentScanContext(input: unknown): IndependentScanContext | u
         property.value.length === 0 ||
         property.value.trim() !== property.value ||
         property.value.length > 256
-      ) return undefined;
+      )
+        return undefined;
       optional[field] = property.value;
     }
 
-    if (optional.calendarDate !== undefined && !isCalendarDate(optional.calendarDate)) return undefined;
-    if (optional.calendarDate !== undefined && optional.sessionId !== undefined) return undefined;
+    if (
+      optional.calendarDate !== undefined &&
+      !isCalendarDate(optional.calendarDate)
+    )
+      return undefined;
+    if (optional.calendarDate !== undefined && optional.sessionId !== undefined)
+      return undefined;
     return Object.freeze({ expectedEventId, ...optional });
   } catch {
     // Proxies can throw from prototype/key/descriptor traps. Treat them as untrusted input.
@@ -428,9 +450,11 @@ function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(Date.UTC(year!, month! - 1, day!));
-  return date.getUTCFullYear() === year &&
+  return (
+    date.getUTCFullYear() === year &&
     date.getUTCMonth() === month! - 1 &&
-    date.getUTCDate() === day;
+    date.getUTCDate() === day
+  );
 }
 
 type EventAccessShape = {

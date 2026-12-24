@@ -70,11 +70,19 @@ describe("EventTicketLifecycle attendance helper routing", () => {
       const event = {
         toTicketDraftInput: vi.fn(() => draft),
       } as unknown as MajikEvent;
-      const pending = { ticketId: "pending-phase6" } as unknown as PendingTicket;
+      const pending = {
+        ticketId: "pending-phase6",
+      } as unknown as PendingTicket;
       const helpers = {
-        issueInPersonEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
-        issueOnlineEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
-        issueHybridEvent: vi.fn(async (_input: EventAttendanceDraftInput) => pending),
+        issueInPersonEvent: vi.fn(
+          async (_input: EventAttendanceDraftInput) => pending,
+        ),
+        issueOnlineEvent: vi.fn(
+          async (_input: EventAttendanceDraftInput) => pending,
+        ),
+        issueHybridEvent: vi.fn(
+          async (_input: EventAttendanceDraftInput) => pending,
+        ),
       };
       const ticket = helpers as unknown as MajikTicket;
       const lifecycle = new EventTicketLifecycle(
@@ -89,7 +97,8 @@ describe("EventTicketLifecycle attendance helper routing", () => {
 
       const helper = helpers[helperName];
       expect(helper).toHaveBeenCalledOnce();
-      const helperInput = helper.mock.calls[0]?.[0] as EventAttendanceDraftInput;
+      const helperInput = helper.mock
+        .calls[0]?.[0] as EventAttendanceDraftInput;
       expect(helperInput.profileData).toEqual({
         eventId,
         scheduleRevisionAtIssue: 1,
@@ -119,32 +128,37 @@ describe("event ticket lifecycle factories", () => {
   it("refuses to construct an admission service from unauthenticated trust material", async () => {
     const redemptionStore = {
       consume: async () => {
-        throw new Error("The redemption store must not be reached before trust authenticates.");
+        throw new Error(
+          "The redemption store must not be reached before trust authenticates.",
+        );
       },
     } as unknown as RedemptionStore;
     const receiptSigner = {
       identity: {},
       sign: async () => {
-        throw new Error("The receipt signer must not be reached before trust authenticates.");
+        throw new Error(
+          "The receipt signer must not be reached before trust authenticates.",
+        );
       },
     } as unknown as TicketRedemptionReceiptSigner;
 
-    await expect(createEventTicketAdmissionService({
-      ...invalidTrust,
-      redemptionStore,
-      receiptSigner,
-    })).rejects.toThrow();
+    await expect(
+      createEventTicketAdmissionService({
+        ...invalidTrust,
+        redemptionStore,
+        receiptSigner,
+      }),
+    ).rejects.toThrow();
   });
 });
-
 
 const E2E_PASSPHRASE = "MajikEvent-Phase6-E2E-Only!";
 const E2E_DAY_MS = 24 * 60 * 60 * 1000;
 // Bootstrap slightly before wall time so EventAuthority's system-clock manifest append is monotonic.
 const E2E_NOW = new Date(Date.now() - 1_000).toISOString();
-const E2E_EVENT_DATE = new Date(
-  Date.parse(E2E_NOW) + 30 * E2E_DAY_MS,
-).toISOString().slice(0, 10);
+const E2E_EVENT_DATE = new Date(Date.parse(E2E_NOW) + 30 * E2E_DAY_MS)
+  .toISOString()
+  .slice(0, 10);
 const E2E_EVENT_START = `${E2E_EVENT_DATE}T09:00:00+08:00`;
 const E2E_EVENT_END = `${E2E_EVENT_DATE}T18:00:00+08:00`;
 const E2E_TICKET_EXPIRES_AT = new Date(E2E_EVENT_END).toISOString();
@@ -186,7 +200,8 @@ function createMajikKeyReceiptSigner(
         {
           algorithms: [...request.requiredAlgorithms],
           hashAlgorithm: HASH_ALGORITHM_ID.SHA3_512,
-          contentType: "application/vnd.majikah.mjktix; purpose=ticket-redemption-receipt",
+          contentType:
+            "application/vnd.majikah.mjktix; purpose=ticket-redemption-receipt",
           timestamp: request.timestamp,
         },
       );
@@ -210,15 +225,24 @@ describe("event ticket lifecycle end-to-end", () => {
   it("issues, finalizes, verifies, and atomically redeems with an independent scanner service", async () => {
     e2eClockNow = E2E_NOW;
     const clock = { now: () => new Date(e2eClockNow) };
-    const [authorityMnemonic, issuerMnemonic, receiptMnemonic] = await Promise.all([
-      MajikKey.generateMnemonic(128, "en"),
-      MajikKey.generateMnemonic(128, "en"),
-      MajikKey.generateMnemonic(128, "en"),
-    ]);
+    const [authorityMnemonic, issuerMnemonic, receiptMnemonic] =
+      await Promise.all([
+        MajikKey.generateMnemonic(128, "en"),
+        MajikKey.generateMnemonic(128, "en"),
+        MajikKey.generateMnemonic(128, "en"),
+      ]);
     const [authorityKey, issuerKey, receiptKey] = await Promise.all([
-      MajikKey.create(authorityMnemonic, E2E_PASSPHRASE, "MajikEvent E2E event authority"),
+      MajikKey.create(
+        authorityMnemonic,
+        E2E_PASSPHRASE,
+        "MajikEvent E2E event authority",
+      ),
       MajikKey.create(issuerMnemonic, E2E_PASSPHRASE, "MajikEvent E2E issuer"),
-      MajikKey.create(receiptMnemonic, E2E_PASSPHRASE, "MajikEvent E2E receipt signer"),
+      MajikKey.create(
+        receiptMnemonic,
+        E2E_PASSPHRASE,
+        "MajikEvent E2E receipt signer",
+      ),
     ]);
     e2eKeys.push(authorityKey, issuerKey, receiptKey);
 
@@ -227,12 +251,14 @@ describe("event ticket lifecycle end-to-end", () => {
       details: { name: "MajikEvent Phase 6 E2E" },
       schedule: {
         timeZone: "Asia/Manila",
-        dates: [{
-          dateId: "day-one",
-          calendarDate: E2E_EVENT_DATE,
-          startsAt: E2E_EVENT_START,
-          endsAt: E2E_EVENT_END,
-        }],
+        dates: [
+          {
+            dateId: "day-one",
+            calendarDate: E2E_EVENT_DATE,
+            startsAt: E2E_EVENT_START,
+            endsAt: E2E_EVENT_END,
+          },
+        ],
       },
       venue: {
         type: "physical",
@@ -288,9 +314,12 @@ describe("event ticket lifecycle end-to-end", () => {
       algorithms: E2E_ALGORITHMS,
       principalId: issuerId,
     };
-    const signerProvider = event.authority.createTicketSigningProvider([issuerBinding]);
+    const signerProvider = event.authority.createTicketSigningProvider([
+      issuerBinding,
+    ]);
     const issuerIdentity = await signerProvider.resolveSigner(issuerSignerId);
-    if (!issuerIdentity) throw new Error("E2E issuer identity could not be resolved.");
+    if (!issuerIdentity)
+      throw new Error("E2E issuer identity could not be resolved.");
     const delegated = await event.authority.delegateIssuer({
       issuerId,
       signerId: issuerSignerId,
@@ -326,11 +355,14 @@ describe("event ticket lifecycle end-to-end", () => {
 
     const commonAlgorithms = E2E_ALGORITHMS.filter(
       (algorithm) =>
-        event.authority.identity.signer.algorithmCapabilities.includes(algorithm) &&
-        issuerIdentity.algorithmCapabilities.includes(algorithm),
+        event.authority.identity.signer.algorithmCapabilities.includes(
+          algorithm,
+        ) && issuerIdentity.algorithmCapabilities.includes(algorithm),
     );
     if (commonAlgorithms.length === 0) {
-      throw new Error("E2E authority and issuer do not share a ticket-signing algorithm.");
+      throw new Error(
+        "E2E authority and issuer do not share a ticket-signing algorithm.",
+      );
     }
     const pending = await lifecycle.issue({
       issuerId,
@@ -349,7 +381,10 @@ describe("event ticket lifecycle end-to-end", () => {
         authorityKeyId: event.authority.identity.authorityKeyId,
         issuerKeyId,
         requiredAlgorithms: commonAlgorithms,
-        roster: { version: delegated.roster.version, digest: delegated.roster.digest },
+        roster: {
+          version: delegated.roster.version,
+          digest: delegated.roster.digest,
+        },
         staff: { mode: "none" },
       },
     });
@@ -380,11 +415,19 @@ describe("event ticket lifecycle end-to-end", () => {
 
     const forgedVerification = { ...verification } as typeof verification;
     await expect(
-      lifecycle.redeem(finalized, forgedVerification, lifecycle.createRedemptionAttempt()),
+      lifecycle.redeem(
+        finalized,
+        forgedVerification,
+        lifecycle.createRedemptionAttempt(),
+      ),
     ).rejects.toThrow(/original valid result/i);
 
     const firstAttempt = lifecycle.createRedemptionAttempt();
-    const firstRedemption = await lifecycle.redeem(finalized, verification, firstAttempt);
+    const firstRedemption = await lifecycle.redeem(
+      finalized,
+      verification,
+      firstAttempt,
+    );
     expect(firstRedemption).toMatchObject({
       status: "redeemed",
       ordinal: 1,
@@ -400,7 +443,10 @@ describe("event ticket lifecycle end-to-end", () => {
       verifierId: parseVerifierId("phase6-read-only-verifier"),
       clock,
     });
-    const readOnlyVerification = await readOnlyVerifier.verify(bytes, scanContext);
+    const readOnlyVerification = await readOnlyVerifier.verify(
+      bytes,
+      scanContext,
+    );
     expect(readOnlyVerification).toMatchObject({
       status: "valid",
       eligible: true,
@@ -408,7 +454,11 @@ describe("event ticket lifecycle end-to-end", () => {
       contextFreshness: "current",
     });
     await expect(
-      lifecycle.redeem(finalized, readOnlyVerification, lifecycle.createRedemptionAttempt()),
+      lifecycle.redeem(
+        finalized,
+        readOnlyVerification,
+        lifecycle.createRedemptionAttempt(),
+      ),
     ).rejects.toThrow(/exact verifier instance/i);
 
     // The scanner receives public trust material and the application store only.
@@ -432,10 +482,18 @@ describe("event ticket lifecycle end-to-end", () => {
 
     const scannerDocument = await scanner.parse(bytes);
     const scannerAttempt = scanner.createRedemptionAttempt();
-    const secondRedemption = await scanner.redeem(scannerDocument, scannerVerification, scannerAttempt);
+    const secondRedemption = await scanner.redeem(
+      scannerDocument,
+      scannerVerification,
+      scannerAttempt,
+    );
     // The same attempt/result must replay even after the signed validity window.
     e2eClockNow = E2E_AFTER_TICKET_EXPIRY;
-    const retry = await scanner.redeem(scannerDocument, scannerVerification, scannerAttempt);
+    const retry = await scanner.redeem(
+      scannerDocument,
+      scannerVerification,
+      scannerAttempt,
+    );
     expect(secondRedemption).toMatchObject({
       status: "redeemed",
       ordinal: 2,
@@ -454,44 +512,50 @@ describe("event ticket lifecycle end-to-end", () => {
       "phase6-invalid-receipt-signer",
       "phase6-invalid-receipt-key",
     );
-    await expect(createEventTicketAdmissionService({
-      trustAnchor: bootstrap.trustAnchor,
-      trustBundle: delegated.trustBundle,
-      checkpoint: delegated.checkpoint,
-      verifierId: parseVerifierId("phase6-invalid-scanner"),
-      redemptionStore,
-      receiptSigner: reusedAuthorityKeyAsReceiptSigner,
-      clock,
-    })).rejects.toThrow(/distinct/i);
+    await expect(
+      createEventTicketAdmissionService({
+        trustAnchor: bootstrap.trustAnchor,
+        trustBundle: delegated.trustBundle,
+        checkpoint: delegated.checkpoint,
+        verifierId: parseVerifierId("phase6-invalid-scanner"),
+        redemptionStore,
+        receiptSigner: reusedAuthorityKeyAsReceiptSigner,
+        clock,
+      }),
+    ).rejects.toThrow(/distinct/i);
 
     const collidingSignerId = createMajikKeyReceiptSigner(
       receiptKey,
       issuerSignerId,
       "phase6-distinct-receipt-key",
     );
-    await expect(createEventTicketAdmissionService({
-      trustAnchor: bootstrap.trustAnchor,
-      trustBundle: delegated.trustBundle,
-      checkpoint: delegated.checkpoint,
-      verifierId: parseVerifierId("phase6-duplicate-signer-scanner"),
-      redemptionStore,
-      receiptSigner: collidingSignerId,
-      clock,
-    })).rejects.toThrow(/distinct/i);
+    await expect(
+      createEventTicketAdmissionService({
+        trustAnchor: bootstrap.trustAnchor,
+        trustBundle: delegated.trustBundle,
+        checkpoint: delegated.checkpoint,
+        verifierId: parseVerifierId("phase6-duplicate-signer-scanner"),
+        redemptionStore,
+        receiptSigner: collidingSignerId,
+        clock,
+      }),
+    ).rejects.toThrow(/distinct/i);
 
     const collidingKeyId = createMajikKeyReceiptSigner(
       receiptKey,
       "phase6-distinct-receipt-signer",
       issuerKeyId,
     );
-    await expect(createEventTicketAdmissionService({
-      trustAnchor: bootstrap.trustAnchor,
-      trustBundle: delegated.trustBundle,
-      checkpoint: delegated.checkpoint,
-      verifierId: parseVerifierId("phase6-duplicate-key-scanner"),
-      redemptionStore,
-      receiptSigner: collidingKeyId,
-      clock,
-    })).rejects.toThrow(/distinct/i);
+    await expect(
+      createEventTicketAdmissionService({
+        trustAnchor: bootstrap.trustAnchor,
+        trustBundle: delegated.trustBundle,
+        checkpoint: delegated.checkpoint,
+        verifierId: parseVerifierId("phase6-duplicate-key-scanner"),
+        redemptionStore,
+        receiptSigner: collidingKeyId,
+        clock,
+      }),
+    ).rejects.toThrow(/distinct/i);
   }, 60_000);
 });

@@ -15,7 +15,10 @@ const reference = {
   revision: 1,
 };
 
-function createTicket(accessDates: readonly string[] = ["2027-04-01"], gateId?: string): MajikTicketDocument {
+function createTicket(
+  accessDates: readonly string[] = ["2027-04-01"],
+  gateId?: string,
+): MajikTicketDocument {
   return {
     ticketId: "123e4567-e89b-42d3-a456-426614174001",
     authorityId,
@@ -60,12 +63,21 @@ function createContext(
             mode: "general-admission",
             minPartySize: 1,
             maxPartySize: 4,
-            access: { mode: "dates", timeZone: "Asia/Manila", dates: allowedDates },
-            ...(configuredGateId === undefined ? {} : { gateId: configuredGateId }),
+            access: {
+              mode: "dates",
+              timeZone: "Asia/Manila",
+              dates: allowedDates,
+            },
+            ...(configuredGateId === undefined
+              ? {}
+              : { gateId: configuredGateId }),
           },
           schedule: {
             timeZone: "Asia/Manila",
-            dates: [{ calendarDate: "2027-04-01" }, { calendarDate: "2027-04-02" }],
+            dates: [
+              { calendarDate: "2027-04-01" },
+              { calendarDate: "2027-04-02" },
+            ],
             sessions: [],
           },
           inclusions: [],
@@ -96,7 +108,9 @@ describe("EventTicketEligibilityEvaluator", () => {
       },
     } as TicketEligibilityContext;
 
-    await expect(evaluator.evaluate(createTicket(), malformed)).resolves.toMatchObject({
+    await expect(
+      evaluator.evaluate(createTicket(), malformed),
+    ).resolves.toMatchObject({
       status: "indeterminate",
     });
   });
@@ -104,14 +118,17 @@ describe("EventTicketEligibilityEvaluator", () => {
   it("denies admission while the event is postponed or moved", async () => {
     const evaluator = new EventTicketEligibilityEvaluator();
 
-    await expect(evaluator.evaluate(createTicket(), createContext("postponed"))).resolves.toMatchObject({
+    await expect(
+      evaluator.evaluate(createTicket(), createContext("postponed")),
+    ).resolves.toMatchObject({
       status: "denied",
     });
-    await expect(evaluator.evaluate(createTicket(), createContext("moved"))).resolves.toMatchObject({
+    await expect(
+      evaluator.evaluate(createTicket(), createContext("moved")),
+    ).resolves.toMatchObject({
       status: "denied",
     });
   });
-
 
   it("requires an independent scanner event identity", async () => {
     const context = { ...createContext(), callerContext: undefined };
@@ -124,7 +141,10 @@ describe("EventTicketEligibilityEvaluator", () => {
     const otherEventId = parseEventId("123e4567-e89b-42d3-a456-426614174099");
     const context = {
       ...createContext(),
-      callerContext: { expectedEventId: otherEventId, calendarDate: "2027-04-01" },
+      callerContext: {
+        expectedEventId: otherEventId,
+        calendarDate: "2027-04-01",
+      },
     };
     await expect(
       new EventTicketEligibilityEvaluator().evaluate(createTicket(), context),
@@ -137,7 +157,9 @@ describe("EventTicketEligibilityEvaluator", () => {
       ...createContext(),
       callerContext: { expectedEventId: eventId },
     };
-    await expect(evaluator.evaluate(createTicket(), noDate)).resolves.toMatchObject({
+    await expect(
+      evaluator.evaluate(createTicket(), noDate),
+    ).resolves.toMatchObject({
       status: "indeterminate",
     });
 
@@ -145,22 +167,32 @@ describe("EventTicketEligibilityEvaluator", () => {
       ...createContext(),
       callerContext: { expectedEventId: eventId, calendarDate: "2027-04-02" },
     };
-    await expect(evaluator.evaluate(createTicket(), otherDate)).resolves.toMatchObject({
+    await expect(
+      evaluator.evaluate(createTicket(), otherDate),
+    ).resolves.toMatchObject({
       status: "denied",
     });
   });
 
-
   it("requires the configured gate to match the scanner location", async () => {
     const evaluator = new EventTicketEligibilityEvaluator();
     await expect(
-      evaluator.evaluate(createTicket(["2027-04-01"], "gate-a"), createContext("scheduled", ["2027-04-01"], "gate-a")),
+      evaluator.evaluate(
+        createTicket(["2027-04-01"], "gate-a"),
+        createContext("scheduled", ["2027-04-01"], "gate-a"),
+      ),
     ).resolves.toMatchObject({ status: "indeterminate" });
     await expect(
-      evaluator.evaluate(createTicket(["2027-04-01"], "gate-a"), createContext("scheduled", ["2027-04-01"], "gate-a", "gate-b")),
+      evaluator.evaluate(
+        createTicket(["2027-04-01"], "gate-a"),
+        createContext("scheduled", ["2027-04-01"], "gate-a", "gate-b"),
+      ),
     ).resolves.toMatchObject({ status: "denied" });
     await expect(
-      evaluator.evaluate(createTicket(["2027-04-01"], "gate-a"), createContext("scheduled", ["2027-04-01"], "gate-a", "gate-a")),
+      evaluator.evaluate(
+        createTicket(["2027-04-01"], "gate-a"),
+        createContext("scheduled", ["2027-04-01"], "gate-a", "gate-a"),
+      ),
     ).resolves.toMatchObject({ status: "authorized" });
   });
 
@@ -222,7 +254,6 @@ describe("EventTicketEligibilityEvaluator", () => {
     ).resolves.toMatchObject({ status: "authorized" });
   });
 
-
   it("rejects accessor-backed and custom-prototype scanner contexts without executing getters", async () => {
     const evaluator = new EventTicketEligibilityEvaluator();
     let getterCalled = false;
@@ -251,7 +282,6 @@ describe("EventTicketEligibilityEvaluator", () => {
       } as TicketEligibilityContext),
     ).resolves.toMatchObject({ status: "indeterminate" });
   });
-
 
   it("rejects accessor-backed or custom-prototype scan context without evaluating getters", async () => {
     const evaluator = new EventTicketEligibilityEvaluator();

@@ -128,7 +128,9 @@ export class EventTicketVerifier {
       profileContext: scanContext.profileContext,
       ...(scanContext.holderPublicKeyFingerprint === undefined
         ? {}
-        : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
+        : {
+            holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint,
+          }),
     });
     return registerVerifiedResult(result, eventTicketVerifierTokens.get(this)!);
   }
@@ -179,7 +181,9 @@ export class EventTicketAdmissionService {
       profileContext: scanContext.profileContext,
       ...(scanContext.holderPublicKeyFingerprint === undefined
         ? {}
-        : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
+        : {
+            holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint,
+          }),
     });
     return registerVerifiedResult(result, this.#verificationToken);
   }
@@ -198,12 +202,25 @@ export class EventTicketAdmissionService {
     verification: TicketVerificationResult,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
-    if (ticket.authorityId !== this.authorityId || ticket.profile.id !== "event-entry") {
-      throw new TypeError("Redemption accepts only event-entry documents for this authority.");
+    if (
+      ticket.authorityId !== this.authorityId ||
+      ticket.profile.id !== "event-entry"
+    ) {
+      throw new TypeError(
+        "Redemption accepts only event-entry documents for this authority.",
+      );
     }
-    const trustedVerification = requireIssuedVerification(verification, this.#verificationToken);
+    const trustedVerification = requireIssuedVerification(
+      verification,
+      this.#verificationToken,
+    );
     const finalized = toFinalizedTicket(ticket, this.#profiles);
-    return this.#redeemer.redeem(finalized, trustedVerification, this.verifierId, attempt);
+    return this.#redeemer.redeem(
+      finalized,
+      trustedVerification,
+      this.verifierId,
+      attempt,
+    );
   }
 }
 
@@ -243,7 +260,9 @@ export class EventTicketLifecycle<
    * helper supplies the signed attendanceMode itself, so profileData passed
    * to the shortcut never contains a caller-controlled attendanceMode.
    */
-  issue(input: Parameters<MajikEvent<TCustom>["issueTicket"]>[1]): Promise<PendingTicket> {
+  issue(
+    input: Parameters<MajikEvent<TCustom>["issueTicket"]>[1],
+  ): Promise<PendingTicket> {
     const draft = this.#event.toTicketDraftInput(input);
     const entitlementData = draft.profileData;
     if (
@@ -256,7 +275,9 @@ export class EventTicketLifecycle<
       );
     }
     const { attendanceMode, ...profileData } = entitlementData;
-    const attendanceDraft: EventAttendanceDraftInput<EventTicketMetadata<TCustom>> = {
+    const attendanceDraft: EventAttendanceDraftInput<
+      EventTicketMetadata<TCustom>
+    > = {
       ...draft,
       profileData,
     };
@@ -274,7 +295,10 @@ export class EventTicketLifecycle<
   }
 
   /** Collect an authorized staff or bound-holder proof when the policy requires it. */
-  collectSignature(pending: PendingTicket, signerId: SignerId): Promise<PendingTicket> {
+  collectSignature(
+    pending: PendingTicket,
+    signerId: SignerId,
+  ): Promise<PendingTicket> {
     return this.#ticket.issuer.collectSignature(pending, signerId);
   }
 
@@ -318,16 +342,31 @@ export class EventTicketLifecycle<
     verification: TicketVerificationResult,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
-    if (ticket.authorityId !== this.#event.authorityId || ticket.profile.id !== "event-entry") {
-      throw new TypeError("Redemption accepts only event-entry documents for this event authority.");
+    if (
+      ticket.authorityId !== this.#event.authorityId ||
+      ticket.profile.id !== "event-entry"
+    ) {
+      throw new TypeError(
+        "Redemption accepts only event-entry documents for this event authority.",
+      );
     }
     const verifierToken = eventTicketVerifierTokens.get(this.#verifier);
     if (!verifierToken) {
-      throw new TypeError("This lifecycle has no registered verifier identity.");
+      throw new TypeError(
+        "This lifecycle has no registered verifier identity.",
+      );
     }
-    const trustedVerification = requireIssuedVerification(verification, verifierToken);
+    const trustedVerification = requireIssuedVerification(
+      verification,
+      verifierToken,
+    );
     const finalized = toFinalizedTicket(ticket, this.#profiles);
-    return this.#redeemer.redeem(finalized, trustedVerification, this.verifierId, attempt);
+    return this.#redeemer.redeem(
+      finalized,
+      trustedVerification,
+      this.verifierId,
+      attempt,
+    );
   }
 }
 
@@ -349,7 +388,7 @@ export async function createEventTicketVerifier(
   if (authenticated.status !== "authenticated") {
     throw new TypeError(
       "Event ticket verification requires an authenticated, current trust bundle: " +
-      authenticated.reason,
+        authenticated.reason,
     );
   }
   const verificationService = new MajikTicketVerificationService({
@@ -393,11 +432,13 @@ export async function createEventTicketAdmissionService(
   if (authenticated.status !== "authenticated") {
     throw new TypeError(
       "Event ticket admission requires an authenticated, current trust bundle: " +
-      authenticated.reason,
+        authenticated.reason,
     );
   }
   if (!options.redemptionStore || !options.receiptSigner) {
-    throw new TypeError("An atomic redemption store and independent receipt signer are required.");
+    throw new TypeError(
+      "An atomic redemption store and independent receipt signer are required.",
+    );
   }
   assertReceiptSignerIsIndependent(
     options.receiptSigner,
@@ -454,17 +495,27 @@ export async function createEventTicketLifecycle<
   options: EventTicketLifecycleOptions,
 ): Promise<EventTicketLifecycle<TCustom>> {
   if (event.authority.state.lockState !== "unlocked") {
-    throw new TypeError("Unlock the event authority before configuring ticket issuance.");
+    throw new TypeError(
+      "Unlock the event authority before configuring ticket issuance.",
+    );
   }
   if (event.authorityId !== options.trustAnchor.authorityId) {
-    throw new TypeError("The out-of-band trust anchor does not belong to this event authority.");
+    throw new TypeError(
+      "The out-of-band trust anchor does not belong to this event authority.",
+    );
   }
-  if (!Array.isArray(options.signerBindings) ||
-      !options.signerBindings.some((binding) => binding.role === "issuer")) {
-    throw new TypeError("At least one separate issuer signer binding is required.");
+  if (
+    !Array.isArray(options.signerBindings) ||
+    !options.signerBindings.some((binding) => binding.role === "issuer")
+  ) {
+    throw new TypeError(
+      "At least one separate issuer signer binding is required.",
+    );
   }
   if (!options.redemptionStore || !options.receiptSigner) {
-    throw new TypeError("An atomic redemption store and independent receipt signer are required.");
+    throw new TypeError(
+      "An atomic redemption store and independent receipt signer are required.",
+    );
   }
 
   const verifierId = parseVerifierId(options.verifierId);
@@ -478,56 +529,88 @@ export async function createEventTicketLifecycle<
   if (authenticated.status !== "authenticated") {
     throw new TypeError(
       "Ticket lifecycle requires an authenticated, current authority trust bundle: " +
-      authenticated.reason,
+        authenticated.reason,
     );
   }
-  if (authenticated.authorityId !== event.authorityId ||
-      authenticated.manifest.authority.authorityId !== event.authorityId) {
-    throw new TypeError("Authenticated authority records do not match the event identity.");
+  if (
+    authenticated.authorityId !== event.authorityId ||
+    authenticated.manifest.authority.authorityId !== event.authorityId
+  ) {
+    throw new TypeError(
+      "Authenticated authority records do not match the event identity.",
+    );
   }
 
   const authorityState = event.authority.state;
   const currentRoster = event.authority.signerRoster;
-  if (authorityState.manifestRevision !== authenticated.manifestRevision ||
-      !currentRoster ||
-      !authorityState.signerRoster ||
-      currentRoster.version !== authenticated.roster.version ||
-      !currentRoster.digest.equals(authenticated.roster.digest) ||
-      authorityState.signerRoster.version !== authenticated.roster.version ||
-      !authorityState.signerRoster.digest.equals(authenticated.roster.digest)) {
-    throw new TypeError("The event's active authority manifest or signer roster does not match the authenticated trust bundle.");
+  if (
+    authorityState.manifestRevision !== authenticated.manifestRevision ||
+    !currentRoster ||
+    !authorityState.signerRoster ||
+    currentRoster.version !== authenticated.roster.version ||
+    !currentRoster.digest.equals(authenticated.roster.digest) ||
+    authorityState.signerRoster.version !== authenticated.roster.version ||
+    !authorityState.signerRoster.digest.equals(authenticated.roster.digest)
+  ) {
+    throw new TypeError(
+      "The event's active authority manifest or signer roster does not match the authenticated trust bundle.",
+    );
   }
 
   const authorityIdentity = event.authority.identity;
   const authoritySigner = authenticated.roster.signers.find(
-    (signer) => signer.signerId === authorityIdentity.signerId && signer.role === "authority",
+    (signer) =>
+      signer.signerId === authorityIdentity.signerId &&
+      signer.role === "authority",
   );
-  if (!authoritySigner ||
-      !sameSignerIdentity(authoritySigner, authorityIdentity.signer) ||
-      authenticated.activeSigner.signerId !== authorityIdentity.signerId ||
-      authenticated.manifest.authority.keyId !== authorityIdentity.publicIdentity.keyId ||
-      authenticated.manifest.authority.publicKeyFingerprint !== authorityIdentity.publicIdentity.publicKeyFingerprint ||
-      !sameBytes(authenticated.manifest.authority.publicKey, authorityIdentity.publicIdentity.publicKey)) {
-    throw new TypeError("The event's active authority key is not the authority authenticated by its trust bundle.");
+  if (
+    !authoritySigner ||
+    !sameSignerIdentity(authoritySigner, authorityIdentity.signer) ||
+    authenticated.activeSigner.signerId !== authorityIdentity.signerId ||
+    authenticated.manifest.authority.keyId !==
+      authorityIdentity.publicIdentity.keyId ||
+    authenticated.manifest.authority.publicKeyFingerprint !==
+      authorityIdentity.publicIdentity.publicKeyFingerprint ||
+    !sameBytes(
+      authenticated.manifest.authority.publicKey,
+      authorityIdentity.publicIdentity.publicKey,
+    )
+  ) {
+    throw new TypeError(
+      "The event's active authority key is not the authority authenticated by its trust bundle.",
+    );
   }
 
   event.authority.assertContextCurrent();
   const contextReference = authorityState.authorityContext;
   if (!contextReference) {
-    throw new TypeError("The event has no signed event-entry@1 authority context.");
+    throw new TypeError(
+      "The event has no signed event-entry@1 authority context.",
+    );
   }
   const contextResolution = await trustService.resolve(contextReference);
   if (contextResolution.status !== "current") {
-    throw new TypeError("The event's signed context is not current in the authenticated trust bundle.");
+    throw new TypeError(
+      "The event's signed context is not current in the authenticated trust bundle.",
+    );
   }
   const contextPayload = contextResolution.snapshot.payload as unknown;
-  if (!isRecord(contextPayload) || !isRecord(contextPayload.value) ||
-      contextPayload.value.eventId !== event.eventId) {
-    throw new TypeError("The authenticated event context does not describe this event occurrence.");
+  if (
+    !isRecord(contextPayload) ||
+    !isRecord(contextPayload.value) ||
+    contextPayload.value.eventId !== event.eventId
+  ) {
+    throw new TypeError(
+      "The authenticated event context does not describe this event occurrence.",
+    );
   }
 
-  const signerProvider = event.authority.createTicketSigningProvider(options.signerBindings);
-  const issuerBindings = options.signerBindings.filter((binding) => binding.role === "issuer");
+  const signerProvider = event.authority.createTicketSigningProvider(
+    options.signerBindings,
+  );
+  const issuerBindings = options.signerBindings.filter(
+    (binding) => binding.role === "issuer",
+  );
   assertReceiptSignerIsIndependent(
     options.receiptSigner,
     authenticated.activeSigner.signerId,
@@ -535,11 +618,17 @@ export async function createEventTicketLifecycle<
     authenticated.manifest.authority.publicKeyFingerprint,
     authenticated.roster.signers,
   );
-  if (options.signerBindings.some((binding) =>
-    binding.key.fingerprint === authorityIdentity.keyFingerprint ||
-    binding.key.fingerprint === options.receiptSigner.identity.keyFingerprint
-  )) {
-    throw new TypeError("Authority, issuer/staff/holder, and redemption receipt signing keys must be distinct.");
+  if (
+    options.signerBindings.some(
+      (binding) =>
+        binding.key.fingerprint === authorityIdentity.keyFingerprint ||
+        binding.key.fingerprint ===
+          options.receiptSigner.identity.keyFingerprint,
+    )
+  ) {
+    throw new TypeError(
+      "Authority, issuer/staff/holder, and redemption receipt signing keys must be distinct.",
+    );
   }
 
   const now = options.clock?.now() ?? new Date();
@@ -549,20 +638,30 @@ export async function createEventTicketLifecycle<
   const authorizedAt = now.toISOString();
   for (const binding of options.signerBindings) {
     const identity = await signerProvider.resolveSigner(binding.signerId);
-    if (!identity) throw new TypeError("A configured signer could not be resolved from its MajikKey binding.");
+    if (!identity)
+      throw new TypeError(
+        "A configured signer could not be resolved from its MajikKey binding.",
+      );
     const rosterIdentity = authenticated.roster.signers.find(
       (signer) => signer.signerId === identity.signerId,
     );
     if (!rosterIdentity || !sameSignerIdentity(rosterIdentity, identity)) {
-      throw new TypeError("A configured issuer/staff/holder signer is not exactly enrolled in the current authenticated roster.");
+      throw new TypeError(
+        "A configured issuer/staff/holder signer is not exactly enrolled in the current authenticated roster.",
+      );
     }
     const authorization = await trustService.resolveSigner(
       event.authorityId,
       identity.signerId,
-      { version: authenticated.roster.version, digest: authenticated.roster.digest },
+      {
+        version: authenticated.roster.version,
+        digest: authenticated.roster.digest,
+      },
       {
         role: identity.role,
-        ...(identity.principalId === undefined ? {} : { principalId: identity.principalId }),
+        ...(identity.principalId === undefined
+          ? {}
+          : { principalId: identity.principalId }),
         ...(identity.role === "issuer"
           ? { requiredScope: TICKET_ISSUANCE_SCOPE, authorizedAt }
           : {}),
@@ -571,7 +670,7 @@ export async function createEventTicketLifecycle<
     if (authorization.status !== "trusted") {
       throw new TypeError(
         "A configured signer is not currently authorized by the signed authority roster: " +
-        authorization.reason,
+          authorization.reason,
       );
     }
   }
@@ -613,7 +712,13 @@ export async function createEventTicketLifecycle<
     verifier: new MajikTicketVerifier(verificationService),
     redeemer,
   });
-  return new EventTicketLifecycle(event, ticket, redeemer, verifierId, profiles);
+  return new EventTicketLifecycle(
+    event,
+    ticket,
+    redeemer,
+    verifierId,
+    profiles,
+  );
 }
 
 interface ParsedEventTicketScanContext {
@@ -637,10 +742,11 @@ function assertReceiptSignerIsIndependent(
     identity.signerId === authoritySignerId ||
     identity.keyId === authorityKeyId ||
     identity.keyFingerprint === authorityKeyFingerprint ||
-    roster.some((signer) =>
-      signer.signerId === identity.signerId ||
-      signer.keyId === identity.keyId ||
-      signer.publicKeyFingerprint === identity.keyFingerprint
+    roster.some(
+      (signer) =>
+        signer.signerId === identity.signerId ||
+        signer.keyId === identity.keyId ||
+        signer.publicKeyFingerprint === identity.keyFingerprint,
     )
   ) {
     throw new TypeError(
@@ -677,11 +783,15 @@ function requireIssuedVerification(
   owner: object,
 ): ValidTicketVerificationResult {
   if (result === null || typeof result !== "object") {
-    throw new TypeError("Redemption requires a valid result returned by this event ticket verifier.");
+    throw new TypeError(
+      "Redemption requires a valid result returned by this event ticket verifier.",
+    );
   }
   const issued = issuedValidVerifications.get(result);
   if (!issued || issued.owner !== owner) {
-    throw new TypeError("Redemption requires the original valid result returned by this exact verifier instance.");
+    throw new TypeError(
+      "Redemption requires the original valid result returned by this exact verifier instance.",
+    );
   }
   return issued.result;
 }
@@ -692,15 +802,21 @@ function toFinalizedTicket(
 ): FinalizedTicket {
   const data = document.toData();
   if (!data.proofs) {
-    throw new TypeError("Redemption requires a parsed document with a complete finalized proof bundle.");
+    throw new TypeError(
+      "Redemption requires a parsed document with a complete finalized proof bundle.",
+    );
   }
   return new FinalizedTicket(data as FinalizedTicketData, profiles);
 }
 
-function parseScanContext(context: EventTicketVerificationContext): ParsedEventTicketScanContext {
+function parseScanContext(
+  context: EventTicketVerificationContext,
+): ParsedEventTicketScanContext {
   try {
     if (!isPlainDataRecord(context)) {
-      throw new TypeError("Scan context must be a plain data object without accessors.");
+      throw new TypeError(
+        "Scan context must be a plain data object without accessors.",
+      );
     }
 
     const expectedEventId = parseEventId(
@@ -717,12 +833,17 @@ function parseScanContext(context: EventTicketVerificationContext): ParsedEventT
         value.trim() !== value ||
         value.length > 256
       ) {
-        throw new TypeError("Scan context " + field + " must be a non-empty bounded string.");
+        throw new TypeError(
+          "Scan context " + field + " must be a non-empty bounded string.",
+        );
       }
       profileContext[field] = value;
     }
 
-    const holderFingerprint = readOptionalDataProperty(context, "holderPublicKeyFingerprint");
+    const holderFingerprint = readOptionalDataProperty(
+      context,
+      "holderPublicKeyFingerprint",
+    );
     if (
       holderFingerprint !== undefined &&
       (typeof holderFingerprint !== "string" ||
@@ -730,31 +851,44 @@ function parseScanContext(context: EventTicketVerificationContext): ParsedEventT
         holderFingerprint.trim() !== holderFingerprint ||
         holderFingerprint.length > 256)
     ) {
-      throw new TypeError("Scan context holderPublicKeyFingerprint must be a non-empty bounded string.");
+      throw new TypeError(
+        "Scan context holderPublicKeyFingerprint must be a non-empty bounded string.",
+      );
     }
 
     const calendarDate = profileContext.calendarDate;
     const sessionId = profileContext.sessionId;
     if (calendarDate !== undefined && !isCalendarDate(calendarDate as string)) {
-      throw new TypeError("Scan context calendarDate must be a real YYYY-MM-DD calendar date.");
+      throw new TypeError(
+        "Scan context calendarDate must be a real YYYY-MM-DD calendar date.",
+      );
     }
     if (calendarDate !== undefined && sessionId !== undefined) {
-      throw new TypeError("Supply calendarDate for date access or session access, not both.");
+      throw new TypeError(
+        "Supply calendarDate for date access or session access, not both.",
+      );
     }
 
     return Object.freeze({
       profileContext: Object.freeze(profileContext),
       ...(holderFingerprint === undefined
         ? {}
-        : { holderPublicKeyFingerprint: holderFingerprint as EventTicketVerificationContext["holderPublicKeyFingerprint"] }),
+        : {
+            holderPublicKeyFingerprint:
+              holderFingerprint as EventTicketVerificationContext["holderPublicKeyFingerprint"],
+          }),
     });
   } catch (cause) {
     if (cause instanceof TypeError) throw cause;
-    throw new TypeError("Scan context could not be read as a safe data object.", { cause });
+    throw new TypeError(
+      "Scan context could not be read as a safe data object.",
+      { cause },
+    );
   }
 }
 function isPlainDataRecord(input: unknown): input is Record<string, unknown> {
-  if (input === null || typeof input !== "object" || Array.isArray(input)) return false;
+  if (input === null || typeof input !== "object" || Array.isArray(input))
+    return false;
   try {
     const prototype = Object.getPrototypeOf(input);
     if (prototype !== Object.prototype && prototype !== null) return false;
@@ -776,19 +910,29 @@ function isPlainDataRecord(input: unknown): input is Record<string, unknown> {
   }
 }
 
-function readRequiredDataProperty(record: Record<string, unknown>, key: string): unknown {
+function readRequiredDataProperty(
+  record: Record<string, unknown>,
+  key: string,
+): unknown {
   const descriptor = Object.getOwnPropertyDescriptor(record, key);
   if (!descriptor || !("value" in descriptor)) {
-    throw new TypeError("Scan context requires an own data property named " + key + ".");
+    throw new TypeError(
+      "Scan context requires an own data property named " + key + ".",
+    );
   }
   return descriptor.value;
 }
 
-function readOptionalDataProperty(record: Record<string, unknown>, key: string): unknown {
+function readOptionalDataProperty(
+  record: Record<string, unknown>,
+  key: string,
+): unknown {
   const descriptor = Object.getOwnPropertyDescriptor(record, key);
   if (!descriptor) return undefined;
   if (!("value" in descriptor)) {
-    throw new TypeError("Scan context properties must not use getters or setters.");
+    throw new TypeError(
+      "Scan context properties must not use getters or setters.",
+    );
   }
   return descriptor.value;
 }
@@ -797,20 +941,55 @@ function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(Date.UTC(year!, month! - 1, day!));
-  return date.getUTCFullYear() === year &&
+  return (
+    date.getUTCFullYear() === year &&
     date.getUTCMonth() === month! - 1 &&
-    date.getUTCDate() === day;
+    date.getUTCDate() === day
+  );
 }
 
 function sameSignerIdentity(
-  left: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: string }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
-  right: { readonly signerId: string; readonly role: string; readonly keyId: string; readonly publicKeyFingerprint: string; readonly principalId?: string; readonly algorithmCapabilities: readonly string[]; readonly verificationKeys: readonly { readonly id: string; readonly publicKey: string }[]; readonly scopes?: readonly string[]; readonly notBefore?: string; readonly expiresAt?: string },
+  left: {
+    readonly signerId: string;
+    readonly role: string;
+    readonly keyId: string;
+    readonly publicKeyFingerprint: string;
+    readonly principalId?: string;
+    readonly algorithmCapabilities: readonly string[];
+    readonly verificationKeys: readonly {
+      readonly id: string;
+      readonly publicKey: string;
+    }[];
+    readonly scopes?: readonly string[];
+    readonly notBefore?: string;
+    readonly expiresAt?: string;
+  },
+  right: {
+    readonly signerId: string;
+    readonly role: string;
+    readonly keyId: string;
+    readonly publicKeyFingerprint: string;
+    readonly principalId?: string;
+    readonly algorithmCapabilities: readonly string[];
+    readonly verificationKeys: readonly {
+      readonly id: string;
+      readonly publicKey: string;
+    }[];
+    readonly scopes?: readonly string[];
+    readonly notBefore?: string;
+    readonly expiresAt?: string;
+  },
 ): boolean {
   const stringsEqual = (a: readonly string[], b: readonly string[]) =>
     [...a].sort().join("\u0000") === [...b].sort().join("\u0000");
-  const leftKeys = [...left.verificationKeys].sort((a, b) => a.id.localeCompare(b.id));
-  const rightKeys = [...right.verificationKeys].sort((a, b) => a.id.localeCompare(b.id));
-  return left.signerId === right.signerId &&
+  const leftKeys = [...left.verificationKeys].sort((a, b) =>
+    a.id.localeCompare(b.id),
+  );
+  const rightKeys = [...right.verificationKeys].sort((a, b) =>
+    a.id.localeCompare(b.id),
+  );
+  return (
+    left.signerId === right.signerId &&
     left.role === right.role &&
     left.keyId === right.keyId &&
     left.publicKeyFingerprint === right.publicKeyFingerprint &&
@@ -820,14 +999,19 @@ function sameSignerIdentity(
     stringsEqual(left.algorithmCapabilities, right.algorithmCapabilities) &&
     stringsEqual(left.scopes ?? [], right.scopes ?? []) &&
     leftKeys.length === rightKeys.length &&
-    leftKeys.every((key, index) =>
-      key.id === rightKeys[index]?.id && key.publicKey === rightKeys[index]!.publicKey
-    );
+    leftKeys.every(
+      (key, index) =>
+        key.id === rightKeys[index]?.id &&
+        key.publicKey === rightKeys[index]!.publicKey,
+    )
+  );
 }
 
 function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.byteLength === right.byteLength &&
-    left.every((value, index) => value === right[index]);
+  return (
+    left.byteLength === right.byteLength &&
+    left.every((value, index) => value === right[index])
+  );
 }
 
 function isBinary(input: unknown): input is Uint8Array | ArrayBuffer {
