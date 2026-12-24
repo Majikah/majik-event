@@ -270,7 +270,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Add independent `EventTicketVerifier` and scanner-only `EventTicketAdmissionService`; scanner construction accepts public trust, a host store, and receipt signer rather than the event or issuer private keys.
 - [x] Validate the out-of-band trust anchor, independently supplied checkpoint, authenticated current manifest/roster/status/context, and exact configured signer descriptors before issuing.
 - [x] Require an issuer signer distinct from the event authority and check the signed `ticket.issue` delegation at the injected current time.
-- [x] Enforce receipt-signer fingerprint separation from authority, issuer, staff, and holder identities.
+- [x] Enforce receipt-signer signer ID, key ID, and key fingerprint separation from authority, issuer, staff, and holder identities.
 - [x] Require independently supplied EventId plus actual date or session; enforce configured gate against scanner gate context.
 - [x] Reject malformed, inherited, accessor-backed, symbol-bearing, or otherwise unsafe scanner context without invoking getters.
 - [x] Exercise issuance, finalization, canonical serialization, scanner-side verification, two atomic ticket-wide redemptions, and exact retry replay against MajikTicket's Node FileRedemptionStore in an end-to-end test.

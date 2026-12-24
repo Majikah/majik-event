@@ -337,6 +337,11 @@ describe("event ticket lifecycle end-to-end", () => {
       lifecycle.redeem(finalized, wrongEventVerification, rejectedAttempt),
     ).rejects.toThrow(/original valid result/i);
 
+    const forgedVerification = { ...verification } as typeof verification;
+    await expect(
+      lifecycle.redeem(finalized, forgedVerification, lifecycle.createRedemptionAttempt()),
+    ).rejects.toThrow(/original valid result/i);
+
     const firstAttempt = lifecycle.createRedemptionAttempt();
     const firstRedemption = await lifecycle.redeem(finalized, verification, firstAttempt);
     expect(firstRedemption).toMatchObject({
