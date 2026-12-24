@@ -25,6 +25,8 @@ import {
   type SignedAuthorityContextUpdate,
   type SignedAuthorityManifest,
   type TicketSignerIdentity,
+  parseIssuerId,
+  parseSignerId,
 } from "@majikah/majik-ticket";
 import type { AuthorityRecordSigner } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "../domain/authority/event-authority-identity.js";
@@ -444,40 +446,63 @@ function normalizeDelegations(input: readonly EventIssuerDelegationInput[]): {
   readonly delegations: readonly AuthorityIssuerDelegation[];
   readonly issuerSigners: readonly TicketSignerIdentity[];
 } {
-  if (!Array.isArray(input) || input.length > 1024) throw new RangeError("Issuer delegations must be a bounded array.");
+  if (!Array.isArray(input) || input.length > 1024) {
+    throw new RangeError("Issuer delegations must be a bounded array.");
+  }
   const seenIssuers = new Set<string>();
   const seenSigners = new Set<string>();
   const seenFingerprints = new Set<string>();
   const delegations: AuthorityIssuerDelegation[] = [];
   const issuerSigners: TicketSignerIdentity[] = [];
   for (const entry of input) {
-    if (!entry || typeof entry !== "object" || !entry.signer) throw new TypeError("Each issuer delegation must include its public signer descriptor.");
+    if (!entry || typeof entry !== "object" || !entry.signer) {
+      throw new TypeError("Each issuer delegation must include its public signer descriptor.");
+    }
+    const issuerId = parseIssuerId(entry.issuerId);
+    const signerId = parseSignerId(entry.signerId);
     const signer = cloneSigner(entry.signer);
-    if (signer.role !== "issuer" || signer.principalId !== entry.issuerId || signer.signerId !== entry.signerId) {
+    if (signer.role !== "issuer" || signer.principalId !== issuerId || signer.signerId !== signerId) {
       throw new TypeError("Delegation signer must have issuer role and exactly match issuerId/signerId.");
     }
-    if (!entry.scopes.includes(TICKET_ISSUANCE_SCOPE)) throw new TypeError("Issuer delegation must explicitly include ticket.issue scope.");
-    if (seenIssuers.has(entry.issuerId) || seenSigners.has(entry.signerId) || seenFingerprints.has(signer.publicKeyFingerprint)) {
+    if (!Array.isArray(entry.scopes) || !entry.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
+      throw new TypeError("Issuer delegation must explicitly include ticket.issue scope.");
+    }
+    if (seenIssuers.has(issuerId) || seenSigners.has(signerId) ||
+        seenFingerprints.has(signer.publicKeyFingerprint)) {
       throw new TypeError("Issuer principals, signer IDs and key fingerprints must be unique in one authority roster.");
     }
     const notBefore = canonicalTimestamp(entry.notBefore, "delegation.notBefore");
     const expiresAt = canonicalTimestamp(entry.expiresAt, "delegation.expiresAt");
-    if (Date.parse(expiresAt) <= Date.parse(notBefore)) throw new RangeError("Issuer delegation expiresAt must be later than notBefore.");
+    if (Date.parse(expiresAt) <= Date.parse(notBefore)) {
+      throw new RangeError("Issuer delegation expiresAt must be later than notBefore.");
+    }
+    if (signer.notBefore !== undefined &&
+        Date.parse(notBefore) < Date.parse(canonicalTimestamp(signer.notBefore, "signer.notBefore"))) {
+      throw new RangeError("Issuer delegation cannot begin before the signer key is active.");
+    }
+    if (signer.expiresAt !== undefined &&
+        Date.parse(expiresAt) > Date.parse(canonicalTimestamp(signer.expiresAt, "signer.expiresAt"))) {
+      throw new RangeError("Issuer delegation cannot outlive the signer key descriptor.");
+    }
+    if (signer.scopes !== undefined && !signer.scopes.includes(TICKET_ISSUANCE_SCOPE)) {
+      throw new TypeError("Issuer signer descriptor does not authorize ticket.issue.");
+    }
     const scopes = [...entry.scopes];
     if (scopes.length === 0 || scopes.length > 64 || new Set(scopes).size !== scopes.length ||
-        scopes.some((scope) => typeof scope !== "string" || scope.length === 0 || scope.length > 128)) {
+        scopes.some((scope) => typeof scope !== "string" || scope.trim() !== scope ||
+          scope.length === 0 || scope.length > 128)) {
       throw new TypeError("Issuer delegation scopes must be unique bounded strings.");
     }
     delegations.push(Object.freeze({
-      issuerId: entry.issuerId,
-      signerId: entry.signerId,
+      issuerId,
+      signerId,
       scopes: Object.freeze(scopes),
       notBefore,
       expiresAt,
     }));
     issuerSigners.push(signer);
-    seenIssuers.add(entry.issuerId);
-    seenSigners.add(entry.signerId);
+    seenIssuers.add(issuerId);
+    seenSigners.add(signerId);
     seenFingerprints.add(signer.publicKeyFingerprint);
   }
   return Object.freeze({
