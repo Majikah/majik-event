@@ -174,24 +174,22 @@ export class EventTicketAdmissionService {
   }
 
   /** Redeem only a finalized event-entry ticket for this authority after current verification. */
-  redeem(
+  async redeem(
     ticket: FinalizedTicket,
-    verification: TicketVerificationResult,
+    context: EventTicketVerificationContext,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
     if (ticket.authorityId !== this.authorityId || ticket.profile.id !== "event-entry") {
       throw new TypeError("Redemption accepts only finalized event-entry tickets for this authority.");
     }
+    // Re-verify at the redemption boundary. Never trust a caller-supplied
+    // verification object as an admission capability.
+    const verification = await this.verify(ticket.toData(), context);
     if (verification.status !== "valid" || verification.eligible !== true ||
         verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
       throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
     }
-    return this.#redeemer.redeem(
-      ticket,
-      verification as ValidTicketVerificationResult,
-      this.verifierId,
-      attempt,
-    );
+    return this.#redeemer.redeem(ticket, verification, this.verifierId, attempt);
   }
 }
 
@@ -268,24 +266,22 @@ export class EventTicketLifecycle<
    * Consume one ticket-wide use after successful verification. This does not
    * allocate seats or enforce per-date/session/inclusion quotas.
    */
-  redeem(
+  async redeem(
     ticket: FinalizedTicket,
-    verification: TicketVerificationResult,
+    context: EventTicketVerificationContext,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
     if (ticket.authorityId !== this.#event.authorityId || ticket.profile.id !== "event-entry") {
       throw new TypeError("Redemption accepts only finalized event-entry tickets for this event authority.");
     }
+    // Re-verify at the redemption boundary. A previous result or a caller-
+    // fabricated object must never act as an admission capability.
+    const verification = await this.verify(ticket.toData(), context);
     if (verification.status !== "valid" || verification.eligible !== true ||
         verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
       throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
     }
-    return this.#redeemer.redeem(
-      ticket,
-      verification as ValidTicketVerificationResult,
-      this.verifierId,
-      attempt,
-    );
+    return this.#redeemer.redeem(ticket, verification, this.verifierId, attempt);
   }
 }
 
