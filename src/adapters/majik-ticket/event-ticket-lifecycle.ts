@@ -381,14 +381,13 @@ export async function createEventTicketAdmissionService(
   if (!options.redemptionStore || !options.receiptSigner) {
     throw new TypeError("An atomic redemption store and independent receipt signer are required.");
   }
-  if (
-    options.receiptSigner.identity.keyFingerprint === authenticated.manifest.authority.publicKeyFingerprint ||
-    authenticated.roster.signers.some(
-      (signer) => signer.publicKeyFingerprint === options.receiptSigner.identity.keyFingerprint,
-    )
-  ) {
-    throw new TypeError("The redemption receipt signer must use a key independent from every authority/issuer/staff/holder signer in the authenticated roster.");
-  }
+  assertReceiptSignerIsIndependent(
+    options.receiptSigner,
+    authenticated.activeSigner.signerId,
+    authenticated.manifest.authority.keyId,
+    authenticated.manifest.authority.publicKeyFingerprint,
+    authenticated.roster.signers,
+  );
   const verificationService = new MajikTicketVerificationService({
     trustResolver: trustService,
     rosterResolver: trustService,
@@ -511,14 +510,17 @@ export async function createEventTicketLifecycle<
 
   const signerProvider = event.authority.createTicketSigningProvider(options.signerBindings);
   const issuerBindings = options.signerBindings.filter((binding) => binding.role === "issuer");
-  if (options.receiptSigner.identity.keyFingerprint === authorityIdentity.keyFingerprint ||
-      authenticated.roster.signers.some(
-        (signer) => signer.publicKeyFingerprint === options.receiptSigner.identity.keyFingerprint,
-      ) ||
-      options.signerBindings.some((binding) =>
-        binding.key.fingerprint === authorityIdentity.keyFingerprint ||
-        binding.key.fingerprint === options.receiptSigner.identity.keyFingerprint
-      )) {
+  assertReceiptSignerIsIndependent(
+    options.receiptSigner,
+    authenticated.activeSigner.signerId,
+    authenticated.manifest.authority.keyId,
+    authenticated.manifest.authority.publicKeyFingerprint,
+    authenticated.roster.signers,
+  );
+  if (options.signerBindings.some((binding) =>
+    binding.key.fingerprint === authorityIdentity.keyFingerprint ||
+    binding.key.fingerprint === options.receiptSigner.identity.keyFingerprint
+  )) {
     throw new TypeError("Authority, issuer/staff/holder, and redemption receipt signing keys must be distinct.");
   }
 
@@ -599,6 +601,34 @@ export async function createEventTicketLifecycle<
 interface ParsedEventTicketScanContext {
   readonly profileContext: Readonly<Record<string, unknown>>;
   readonly holderPublicKeyFingerprint?: EventTicketVerificationContext["holderPublicKeyFingerprint"];
+}
+
+function assertReceiptSignerIsIndependent(
+  receiptSigner: TicketRedemptionReceiptSigner,
+  authoritySignerId: string,
+  authorityKeyId: string,
+  authorityKeyFingerprint: string,
+  roster: readonly {
+    readonly signerId: string;
+    readonly keyId: string;
+    readonly publicKeyFingerprint: string;
+  }[],
+): void {
+  const identity = receiptSigner.identity;
+  if (
+    identity.signerId === authoritySignerId ||
+    identity.keyId === authorityKeyId ||
+    identity.keyFingerprint === authorityKeyFingerprint ||
+    roster.some((signer) =>
+      signer.signerId === identity.signerId ||
+      signer.keyId === identity.keyId ||
+      signer.publicKeyFingerprint === identity.keyFingerprint
+    )
+  ) {
+    throw new TypeError(
+      "The redemption receipt signer must use distinct signer ID, key ID, and key fingerprint from the authority and every enrolled signer.",
+    );
+  }
 }
 
 const issuedValidVerifications = new WeakMap<

@@ -418,6 +418,44 @@ describe("event ticket lifecycle end-to-end", () => {
       redemptionStore,
       receiptSigner: reusedAuthorityKeyAsReceiptSigner,
       clock,
-    })).rejects.toThrow(/independent/i);
+    })).rejects.toThrow(/distinct/i);
+
+    const collidingSignerId = new MajikKeyRedemptionReceiptSigner({
+      key: receiptKey,
+      identity: {
+        signerId: issuerSignerId,
+        keyId: parseAuthorityKeyId("phase6-distinct-receipt-key"),
+        keyFingerprint: receiptKey.fingerprint,
+        algorithms: E2E_ALGORITHMS,
+      },
+    });
+    await expect(createEventTicketAdmissionService({
+      trustAnchor: bootstrap.trustAnchor,
+      trustBundle: delegated.trustBundle,
+      checkpoint: delegated.checkpoint,
+      verifierId: parseVerifierId("phase6-duplicate-signer-scanner"),
+      redemptionStore,
+      receiptSigner: collidingSignerId,
+      clock,
+    })).rejects.toThrow(/distinct/i);
+
+    const collidingKeyId = new MajikKeyRedemptionReceiptSigner({
+      key: receiptKey,
+      identity: {
+        signerId: parseSignerId("phase6-distinct-receipt-signer"),
+        keyId: issuerKeyId,
+        keyFingerprint: receiptKey.fingerprint,
+        algorithms: E2E_ALGORITHMS,
+      },
+    });
+    await expect(createEventTicketAdmissionService({
+      trustAnchor: bootstrap.trustAnchor,
+      trustBundle: delegated.trustBundle,
+      checkpoint: delegated.checkpoint,
+      verifierId: parseVerifierId("phase6-duplicate-key-scanner"),
+      redemptionStore,
+      receiptSigner: collidingKeyId,
+      clock,
+    })).rejects.toThrow(/distinct/i);
   }, 60_000);
 });
