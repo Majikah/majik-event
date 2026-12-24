@@ -692,10 +692,17 @@ function validateEventAuthoritySnapshot(
     "checkpoint", "authorityContext", "contextFingerprint",
   ], "EventAuthority snapshot");
   const identitySource = requireDataObject(requiredValue(source, "identity"), "EventAuthority snapshot identity");
+  assertAllowedKeys(identitySource, [
+    "authorityId", "signerId", "authorityKeyId", "keyFingerprint", "signer", "publicIdentity",
+  ], "EventAuthority snapshot identity");
+  const snapshotSigner = requireDataObject(requiredValue(identitySource, "signer"), "EventAuthority snapshot signer");
+  const snapshotPublicIdentity = requireDataObject(requiredValue(identitySource, "publicIdentity"), "EventAuthority snapshot public identity");
   if (identitySource.authorityId !== activeIdentity.authorityId ||
       identitySource.signerId !== activeIdentity.signerId ||
       identitySource.authorityKeyId !== activeIdentity.authorityKeyId ||
-      identitySource.keyFingerprint !== activeIdentity.keyFingerprint) {
+      identitySource.keyFingerprint !== activeIdentity.keyFingerprint ||
+      !samePublicSigner(snapshotSigner, activeIdentity.signer as unknown as Record<string, unknown>) ||
+      !samePublicAuthority(snapshotPublicIdentity, activeIdentity.publicIdentity as unknown as Record<string, unknown>)) {
     throw new TypeError("Restored EventAuthority snapshot identity does not match its active key identity.");
   }
   const rotationRevision = requiredValue(source, "rotationRevision");
@@ -818,25 +825,45 @@ function validateEventAuthoritySnapshot(
     }
   }
   const authorityContext = requireDataObject(authorityContextValue, "Authority context reference");
+  const authorityContextDigest = optionalValue(authorityContext, "digest");
   if (authorityContext.authorityId !== activeIdentity.authorityId ||
       !Number.isSafeInteger(authorityContext.revision) || (authorityContext.revision as number) < 1 ||
       typeof authorityContext.profile !== "object" || authorityContext.profile === null ||
       (authorityContext.profile as { readonly id?: unknown }).id !== "event-entry" ||
       (authorityContext.profile as { readonly version?: unknown }).version !== 1 ||
-      !isTicketDigest((authorityContext as { readonly digest?: unknown }).digest) &&
-        (authorityContext as { readonly digest?: unknown }).digest !== undefined) {
+      !isTicketDigest(authorityContextDigest)) {
     throw new TypeError("EventAuthority snapshot context reference is malformed.");
   }
-  const matchingContext = bundle.contextUpdates.find((entry) => {
-    const payload = (entry as { readonly payload?: { readonly profile?: { readonly id?: unknown; readonly version?: unknown }; readonly revision?: unknown } }).payload;
-    return payload?.profile?.id === (authorityContext.profile as { readonly id?: unknown }).id &&
-      payload?.profile?.version === (authorityContext.profile as { readonly version?: unknown }).version &&
-      payload?.revision === authorityContext.revision;
+  const eventContextUpdates = bundle.contextUpdates.filter((entry) => {
+    const payload = (entry as { readonly payload?: { readonly profile?: { readonly id?: unknown; readonly version?: unknown } } }).payload;
+    return payload?.profile?.id === "event-entry" && payload?.profile?.version === 1;
+  });
+  let previousContextDigest: ReturnType<typeof digestSignedAuthorityContextUpdate> | undefined;
+  for (let index = 0; index < eventContextUpdates.length; index += 1) {
+    const contextRecord = requireDataObject(eventContextUpdates[index], "Signed event authority context update");
+    const contextPayload = requireDataObject(requiredValue(contextRecord, "payload"), "Signed event authority context payload");
+    if (contextPayload.schema !== "MJKTIX-AUTHORITY-CONTEXT-UPDATE" ||
+        contextPayload.version !== 1 ||
+        contextPayload.authorityId !== activeIdentity.authorityId ||
+        contextPayload.revision !== index + 1 ||
+        (contextPayload.state !== "active" && contextPayload.state !== "cancelled")) {
+      throw new TypeError("Persisted event context updates must form a contiguous V1 revision chain.");
+    }
+    const prior = optionalValue(contextPayload, "previousDigest");
+    if (index === 0) {
+      if (prior !== undefined) throw new TypeError("The initial event context update cannot have a predecessor digest.");
+    } else if (!isTicketDigest(prior) || previousContextDigest === undefined ||
+        !prior.equals(previousContextDigest)) {
+      throw new TypeError("Persisted event context predecessor digest does not match its previous revision.");
+    }
+    previousContextDigest = digestSignedAuthorityContextUpdate(contextRecord as never);
+  }
+  const matchingContext = eventContextUpdates.find((entry) => {
+    const payload = (entry as { readonly payload?: { readonly revision?: unknown } }).payload;
+    return payload?.revision === authorityContext.revision;
   });
   if (!matchingContext) throw new TypeError("EventAuthority snapshot context reference is absent from the signed context bundle.");
-  const referenceDigest = (authorityContext as { readonly digest?: unknown }).digest;
-  if (referenceDigest !== undefined &&
-      !digestSignedAuthorityContextUpdate(matchingContext as never).equals(referenceDigest as never)) {
+  if (!digestSignedAuthorityContextUpdate(matchingContext as never).equals(authorityContextDigest)) {
     throw new TypeError("EventAuthority snapshot context digest does not match its signed context update.");
   }
   if (typeof fingerprintValue !== "string" || fingerprintValue.length === 0 || fingerprintValue.length > 32 * 1024 * 1024) {

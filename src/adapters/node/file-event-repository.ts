@@ -292,9 +292,9 @@ export class NodeFileEventRepository implements EventRepository {
       source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch (error) {
       if (isNotFoundError(error)) {
-        const empty = Object.freeze({ schema: MANIFEST_SCHEMA, version: MANIFEST_VERSION, events: Object.freeze([]) });
-        await this.#cleanupOrphans(empty);
-        return empty;
+        // Preserve any orphan payloads when the manifest is missing; deleting
+        // them would turn a damaged index into silent data loss.
+        return Object.freeze({ schema: MANIFEST_SCHEMA, version: MANIFEST_VERSION, events: Object.freeze([]) });
       }
       throw error;
     }
