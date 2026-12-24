@@ -17,7 +17,7 @@ const rootApi = await import(packageJson.name);
 assert.equal(typeof rootApi.MajikEvent, "function");
 assert.equal(typeof rootApi.createMajikEvent, "function");
 assert.equal(rootApi.createEvent, rootApi.createMajikEvent);
-assert.equal(rootApi.MajikEvent.create, rootApi.createMajikEvent);
+assert.equal(typeof rootApi.MajikEvent.create, "function");
 assert.equal(rootApi.EVENT_PROTOCOL_V1.version, 1);
 assert.equal(typeof rootApi.EventRepositoryConflictError, "function");
 assert.equal("NodeFileEventRepository" in rootApi, false,

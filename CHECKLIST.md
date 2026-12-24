@@ -245,3 +245,10 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Add API, security, and changelog documentation.
 - [ ] Run `npm run check` on Windows and resolve all type, test, build, and package verification failures.
 - [ ] Confirm package tarball contents and dependency compatibility locally before any public release.
+
+### PR #10 verification follow-up — static factory wrapper (2026-12-24)
+
+- [x] Keep the direct alias identity assertion: `createEvent === createMajikEvent`.
+- [x] Check `MajikEvent.create` as a callable static convenience wrapper, not as the same function object as the free factory.
+- [x] Apply the same correction to the built-package verification script.
+- [ ] Rerun `npm run check` on Windows after this assertion-only correction; the submitted run had 221 passing tests and one failing root-export assertion.

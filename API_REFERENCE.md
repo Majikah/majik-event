@@ -22,7 +22,7 @@ The package root does not export or import the Node filesystem repository. Use t
 
 ## Event creation
 
-`createMajikEvent(input)`, `createEvent(input)`, and `MajikEvent.create(input)` share one factory implementation. The `keySource` discriminant is mandatory.
+`createMajikEvent(input)` is the factory implementation. `createEvent` is a direct function alias, while `MajikEvent.create(input)` is a static convenience wrapper that delegates to the same implementation. The `keySource` discriminant is mandatory.
 
 ```ts
 import { createMajikEvent } from "@majikah/majik-event";

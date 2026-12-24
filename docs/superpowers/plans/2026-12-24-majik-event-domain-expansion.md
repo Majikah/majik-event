@@ -1252,3 +1252,7 @@ The package is ESM-only for Node.js >=22.12.0. No CommonJS output, browser-speci
 ### Verification status
 
 The implementation and tests are committed for review. No claim is made that Windows typecheck, tests, build, or package verification have passed until the user runs `npm run check` on the PR head.
+
+### PR #10 verification retry — static factory wrapper assertion (2026-12-24)
+
+The first reported Phase 8 test run reported 221 passing assertions and one failure: `MajikEvent.create` was compared by reference with `createMajikEvent`. This was an invalid test assumption. `MajikEvent.create` is a static convenience wrapper whose body delegates to `createMajikEvent`; `createEvent` is the direct function alias and remains reference-identical. The root-export test and package verification script now check the static method's callability, and the existing public factory test invokes it to verify behavior. Re-run the complete Windows `npm run check`; no pass is claimed for the updated head.

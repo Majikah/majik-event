@@ -139,3 +139,7 @@ The single Phase 8 PR establishes the supported ESM package surface: a curated r
 The same PR adds public-root type/runtime coverage, a package verification command that imports built entry points and checks `npm pack --dry-run`, generated API export inventory, `API_REFERENCE.md`, `SECURITY.md`, and `CHANGELOG.md`. It does not add a CommonJS build, claim browser-specific support, add database storage without a consumer contract, or fold the separate Phase 6 issuance-coordinator/redemption gate into this release phase.
 
 Phase 8 verification remains pending until the complete Windows `npm run check` result is reported. No CI workflows or GitHub Actions files are part of this work.
+
+## PR #10 verification follow-up — static factory wrapper (2026-12-24)
+
+The first reported Windows Phase 8 test run passed 221 assertions and failed one root-export test because it compared `MajikEvent.create` by reference to `createMajikEvent`. The static class method is a wrapper that delegates to the same async factory implementation; it is not the same JavaScript function object. The direct alias `createEvent` remains reference-identical to `createMajikEvent`. The root export test and package self-import verifier now assert that the static method is callable, while the existing factory test exercises its behavior. The updated Windows `npm run check` remains pending.

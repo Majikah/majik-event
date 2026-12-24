@@ -29,7 +29,7 @@ const createInput: MajikEventCreateInput<CampaignMetadata> = {
 describe("MajikEvent package root", () => {
   it("exports stable factories and portable protocol/repository contracts", () => {
     expect(PublicApi.createEvent).toBe(PublicApi.createMajikEvent);
-    expect(PublicApi.MajikEvent.create).toBe(PublicApi.createMajikEvent);
+    expect(PublicApi.MajikEvent.create).toBeTypeOf("function");
     expect(PublicApi.EVENT_PROTOCOL_FORMAT).toBe("MAJIKEVENT");
     expect(PublicApi.EVENT_PROTOCOL_V1.version).toBe(1);
     expect(PublicApi.EventRepositoryConflictError).toBeTypeOf("function");
