@@ -542,8 +542,9 @@ function parseSerializationDocument<TCustom extends import("../../domain/metadat
   }
   const expected = ["descriptor", "key", "snapshot"];
   const keys = Reflect.ownKeys(value);
-  if (keys.some((key) => typeof key !== "string") ||
-      [...keys as string[]].sort().join("|") !== expected.join("|")) {
+  const stringKeys = keys.filter((key): key is string => typeof key === "string");
+  if (stringKeys.length !== keys.length ||
+      stringKeys.sort().join("|") !== expected.join("|")) {
     throw new InvalidEventProtocolError("V1 serialization input must contain only descriptor, snapshot, and key.");
   }
   for (const key of expected) {
