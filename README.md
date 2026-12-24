@@ -6,7 +6,7 @@ MajikEvent is the domain model for representing one event as a durable, independ
 
 MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
 
-> **Project status (2026-12-24):** PRs #4–#8 are merged. The event aggregate, metadata/factory, MajikTicket event-entry@1 integration, and EventAuthority lifecycle are implemented. Consolidated Phase 7 PR #9 (`feat/event-persistence-v1`) adds strict MAJIKEVENT V1 snapshot serialization/restoration and the host-owned EventRepository contract; local verification is pending. Deliberate package-root exports and release hardening remain Phase 8 work. API examples below describe the intended public contract unless explicitly identified as implemented.
+> **Project status (2026-12-24):** PRs #4–#9 are merged. The event aggregate, metadata/factory, event-entry@1 mapping/authority/eligibility foundations, MAJIKEVENT V1 persistence, and the portable EventRepository contract are implemented. Consolidated Phase 8 release work is in PR #10: deliberate package exports, package-level verification, security/API documentation, and release notes. A public package release has not yet been cut.
 
 ## Core idea
 
@@ -41,7 +41,7 @@ Rotating the event's operational key must not change its EventId.
 
 ## Event-owned key creation
 
-MajikEvent is designed to accept four explicit key sources:
+MajikEvent accepts four explicit key sources:
 
 | Source | Input | Behavior |
 | --- | --- | --- |
@@ -56,20 +56,19 @@ Existing instances must be unlocked and contain MajikKey's complete core key set
 
 **MajikKeyDangerousJSON** contains unencrypted private-key material. It is supported only through an explicitly named dangerous input path. It must never be logged, persisted as ordinary event data, written into tickets, or sent to an ordinary service.
 
-## Intended creation API
+## Creation API
 
-The following is an architectural sketch, not a currently implemented API:
+Create an event through the stable package entry point. The key-source discriminator is required.
 
 ~~~ts
-import { MajikEvent } from "majik-event";
+import { createMajikEvent } from "@majikah/majik-event";
 
-const created = await MajikEvent.create({
+const created = await createMajikEvent({
   details: {
     name: "Majikah Developer Conference",
     description: "A gathering for builders.",
-    timeZone: "Asia/Manila",
   },
-  key: {
+  keySource: {
     kind: "generate",
     vaultPassphrase: process.env.EVENT_KEY_PASSPHRASE!,
   },
@@ -81,44 +80,40 @@ const event = created.event;
 // Do not log or persist the phrase in the event aggregate.
 ~~~
 
-For a supplied mnemonic, the key source is intended to be:
+The other supported sources use the same `keySource` property:
 
 ~~~ts
-key: {
+keySource: {
   kind: "mnemonic",
   mnemonic: suppliedTwelveOrTwentyFourWordPhrase,
   vaultPassphrase: eventVaultPassphrase,
 }
 ~~~
 
-For an already unlocked account:
-
 ~~~ts
-key: {
+keySource: {
   kind: "instance",
   key: unlockedMajikKey,
 }
 ~~~
 
-For a deliberate secret-manager injection:
-
 ~~~ts
-key: {
+keySource: {
   kind: "dangerous-json",
   json: dangerousMajikKeyJson,
 }
 ~~~
 
-The exact TypeScript types and validation behavior are specified in the [design](docs/superpowers/specs/2026-12-23-majik-event-domain-design.md).
-
+The exact input/result types and validation behavior are documented in the [API reference](API_REFERENCE.md).
+ 
 ## Compatibility with MajikTicket
 
 MajikEvent is the higher-level event domain. MajikTicket remains independent and must never import MajikEvent.
 
-MajikEvent will compose the existing MajikTicket contracts and adapters, including:
+MajikEvent composes the existing MajikTicket contracts and adapters, including:
 
 - **MajikKeySigningProvider** for authority signing and signer-provider integration.
-- **createTicketAuthorityIdentity()** for the public X25519 authority identity.
+- The public authority identity resolver exposed by **MajikKeySigningProvider**; the current factory derives the authority descriptor through that provider. The separate `createTicketAuthorityIdentity()` helper is not used by the current factory.
 - **MajikKeyAuthorityRecordCrypto** for signed authority records and event-context updates.
 - **TicketAuthorityProvider**, **AuthoritySignerRosterResolver**, **TrustResolver**, **AuthorityContextResolver**, and **TicketEligibilityEvaluator** for the event-specific integration boundary.
 
@@ -155,7 +150,7 @@ Bookings, ticket inventory, checkout, payment settlement, refunds, catalogue com
 
 MajikEvent's independent `MAJIKEVENT` V1 envelope stores a key-free event snapshot alongside MajikKey's registry-only encrypted JSON. It does not serialize a mnemonic, vault passphrase, raw private key, or a live key object. Restoring an event rebuilds and validates the domain state and returns its dedicated MajikKey locked; an application must explicitly unlock it before signing.
 
-The portable `EventRepository` contract supports lookup by EventId and authority-key fingerprint and requires implementations to enforce both identities atomically on save. A same-event key rotation may replace its fingerprint in the same atomic write, releasing the previous fingerprint; a fingerprint already owned by another event must be rejected. The Node adapter is available from `src/adapters/node` and uses an exclusive lock file plus an atomic manifest commit point. Browser and database adapters remain host-specific so their transaction and concurrency semantics can match the application that uses them.
+The portable `EventRepository` contract supports lookup by EventId and authority-key fingerprint and requires implementations to enforce both identities atomically on save. A same-event key rotation may replace its fingerprint in the same atomic write, releasing the previous fingerprint; a fingerprint already owned by another event must be rejected. The Node adapter is available from `@majikah/majik-event/node` and uses an exclusive lock file plus an atomic manifest commit point. Browser and database adapters remain host-specific so their transaction and concurrency semantics can match the application that uses them.
 
 The trust anchor and rollback checkpoint preserved in an event snapshot are historical continuity data, not a self-authenticating root of trust. Verifiers must provision their trusted anchor and monotonic checkpoint independently and validate the signed MajikTicket trust bundle with MajikTicket's trust services; restoring an event must never promote embedded trust data into an out-of-band trust decision. The filesystem adapter's SHA-256 digest detects payload corruption; it is not an authenticity or backup mechanism. After an unclean process termination, an operator must confirm no writer remains and remove a stale `repository.lock` before reuse.
 
@@ -166,8 +161,12 @@ The trust anchor and rollback checkpoint preserved in an event snapshot are hist
 | [Masterplan](MASTERPLAN.md) | Product boundaries, domain model, architectural invariants, and implementation phases. |
 | [Checklist](CHECKLIST.md) | Acceptance, security, compatibility, testing, and release gates. |
 | [Roadmap](ROADMAP.md) | Milestones and current project status. |
+| [API reference](API_REFERENCE.md) | Supported package entry points, aggregate methods, public types, and generated export inventory. |
+| [Security policy](SECURITY.md) | Key custody, trust provisioning, persistence guarantees, and operational limits. |
+| [Changelog](CHANGELOG.md) | Implemented changes and explicitly deferred capabilities. |
 | [Domain design](docs/superpowers/specs/2026-12-23-majik-event-domain-design.md) | Detailed design and decisions for event-owned MajikKey composition. |
 | [Foundation implementation plan](docs/superpowers/plans/2026-12-23-majik-event-foundation.md) | Task-by-task plan for the first implementation stages. |
+| [Domain expansion implementation plan](docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md) | Implementation contract, task ownership, and phase-by-phase acceptance gates. |
 
 ## Related projects
 
@@ -198,7 +197,7 @@ Contest events can issue admission or participant-access tickets. Submissions, j
 
 ## Event lifecycle and metadata
 
-The planned V1 lifecycle is draft, scheduled, ongoing, postponed, moved, cancelled and completed. Transitions are explicit, validated and append-only; cancelled/completed are terminal. Only scheduled/ongoing events can issue new tickets. Signed context reflects cancellation; ticket revocation is a separate MajikTicket status update.
+The V1 lifecycle is draft, scheduled, ongoing, postponed, moved, cancelled and completed. Transitions are explicit, validated and append-only; cancelled/completed are terminal. Only scheduled/ongoing events can issue new tickets. Signed context reflects cancellation; ticket revocation is a separate MajikTicket status update.
 
 EventMetadata<TCustom> has required and optional fields plus caller-typed custom fields. name is required, while schedule/presentation fields are optional so unscheduled drafts can exist. Pure conversion/parsing functions and event methods convert to/from MajikTicket's generic TicketMetadata. The projection remains detached display-only metadata, not signed admission data.
 
@@ -212,7 +211,7 @@ MajikEventManager is a future orchestration/ownership layer for applications tha
 
 ## Protocol, source layout and type safety
 
-MajikEvent will have its own versioned event-domain protocol, independent of MJKTIX, with exact V1 dispatch and no fallback parsing. Core domain/protocol/services/validation live under src/core; shared pure helpers under src/utils; MajikTicket adapters under src/adapters/majik-ticket; public facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are required; no explicit or inferred any is permitted.
+MajikEvent has its own versioned event-domain protocol, independent of MJKTIX, with exact V1 dispatch and no fallback parsing. Core domain/protocol/services/validation live under src/core; shared pure helpers under src/utils; MajikTicket adapters under src/adapters/majik-ticket; public facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are required; no explicit or inferred any is permitted.
 
 
 ---
@@ -240,3 +239,28 @@ Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https:/
 - **Business Email**: [business@majikah.solutions](mailto:business@majikah.solutions)
 - **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
 - **Majikah Ecosystem**: [https://majikah.solutions](https://majikah.solutions)
+
+## Package entry points
+
+The package is ESM and targets Node.js `>=22.12.0`.
+
+Use the package root for the event aggregate, domain types, protocol contracts, and portable repository interface:
+
+```ts
+import {
+  MajikEvent,
+  createMajikEvent,
+  createEvent,
+} from "@majikah/majik-event";
+import type { EventRepository } from "@majikah/majik-event";
+```
+
+The Node filesystem reference adapter is a separate entry point and is not loaded by the root API:
+
+```ts
+import {
+  NodeFileEventRepository,
+} from "@majikah/majik-event/node";
+```
+
+Do not import internal `src/core` or `src/adapters` paths from consumers. The supported export map is documented in [API_REFERENCE.md](API_REFERENCE.md). Security and operational limits are documented in [SECURITY.md](SECURITY.md). The package has not been published as a public release merely because the release files exist in the repository.

@@ -1,6 +1,4 @@
-export {
-  EventRepositoryConflictError,
-} from "./event-repository.js";
+export { EventRepositoryConflictError } from "./event-repository.js";
 export type {
   EventRepository,
   EventRepositoryRecord,

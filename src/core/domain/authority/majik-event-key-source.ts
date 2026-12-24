@@ -1,7 +1,7 @@
 import type {
   MajikKey,
   MajikKeyDangerousJSON,
-  MnemonicLanguage
+  MnemonicLanguage,
 } from "@majikah/majik-key";
 
 export type MajikEventKeySource =

@@ -7,9 +7,10 @@ import type { EventAuthorityContextState } from "../domain/authority/event-autho
  * narrower than EventMetadata: no online join URL, access credential, payment
  * state, or mutable display extension is copied into authority context.
  */
-export function createEventAuthorityContext<TCustom extends import("../domain/metadata/event-metadata.js").EventMetadataExtension>(
-  event: MajikEvent<TCustom>,
-): EventAuthorityContextState {
+export function createEventAuthorityContext<
+  TCustom extends
+    import("../domain/metadata/event-metadata.js").EventMetadataExtension,
+>(event: MajikEvent<TCustom>): EventAuthorityContextState {
   const schedule = event.schedule;
   const venue = event.venue;
   const admission = event.admission;
@@ -20,19 +21,29 @@ export function createEventAuthorityContext<TCustom extends import("../domain/me
     ...(date.startsAt === undefined ? {} : { startsAt: date.startsAt }),
     ...(date.endsAt === undefined ? {} : { endsAt: date.endsAt }),
   }));
-  const sessions: TicketJsonValue[] = (schedule?.sessions ?? []).map((session) => ({
-    sessionId: session.sessionId,
-    dateId: session.dateId,
-    name: session.name,
-    startsAt: session.startsAt,
-    endsAt: session.endsAt,
-  }));
+  const sessions: TicketJsonValue[] = (schedule?.sessions ?? []).map(
+    (session) => ({
+      sessionId: session.sessionId,
+      dateId: session.dateId,
+      name: session.name,
+      startsAt: session.startsAt,
+      endsAt: session.endsAt,
+    }),
+  );
 
   let venueContext: TicketJsonValue | undefined;
   if (venue?.type === "physical") {
-    venueContext = { type: "physical", name: venue.name, address: jsonObject(venue.address) };
+    venueContext = {
+      type: "physical",
+      name: venue.name,
+      address: jsonObject(venue.address),
+    };
   } else if (venue?.type === "hybrid") {
-    venueContext = { type: "hybrid", name: venue.name, physical: jsonObject(venue.physical) };
+    venueContext = {
+      type: "hybrid",
+      name: venue.name,
+      physical: jsonObject(venue.physical),
+    };
   } else if (venue?.type === "online") {
     // The existence of an online venue is contextual; its join descriptor is not.
     venueContext = { type: "online", name: venue.name };
@@ -44,28 +55,40 @@ export function createEventAuthorityContext<TCustom extends import("../domain/me
     category: event.category,
     status: event.status,
     scheduleRevision: schedule?.revision ?? 0,
-    ...(schedule === undefined ? {} : {
-      schedule: { timeZone: schedule.timeZone, dates, sessions },
-    }),
+    ...(schedule === undefined
+      ? {}
+      : {
+          schedule: { timeZone: schedule.timeZone, dates, sessions },
+        }),
     ...(venueContext === undefined ? {} : { venue: venueContext }),
     admission: {
       attendanceMode: admission.attendanceMode,
       mode: admission.mode,
       minPartySize: admission.minPartySize,
       maxPartySize: admission.maxPartySize,
-      ...(admission.access === undefined ? {} : { access: toTicketJsonValue(admission.access) }),
-      ...(admission.admissionClass === undefined ? {} : { admissionClass: admission.admissionClass }),
-      ...(admission.section === undefined ? {} : { section: admission.section }),
+      ...(admission.access === undefined
+        ? {}
+        : { access: toTicketJsonValue(admission.access) }),
+      ...(admission.admissionClass === undefined
+        ? {}
+        : { admissionClass: admission.admissionClass }),
+      ...(admission.section === undefined
+        ? {}
+        : { section: admission.section }),
       ...(admission.gateId === undefined ? {} : { gateId: admission.gateId }),
     },
-    ...(seating === undefined ? {} : {
-      seating: {
-        mode: seating.mode,
-        revision: seating.revision,
-        seatIds: seating.seats.map((seat) => seat.seatId),
-      },
-    }),
-    inclusions: event.benefits.map((benefit) => toTicketJsonValue(benefit.inclusion)),
+    ...(seating === undefined
+      ? {}
+      : {
+          seating: {
+            mode: seating.mode,
+            revision: seating.revision,
+            seatIds: seating.seats.map((seat) => seat.seatId),
+          },
+        }),
+    inclusions: event.benefits.map((benefit) =>
+      toTicketJsonValue(benefit.inclusion),
+    ),
   };
 
   return Object.freeze({
@@ -84,7 +107,8 @@ function canonicalize(value: TicketJsonValue): TicketJsonValue {
   if (value !== null && typeof value === "object") {
     const target: Record<string, TicketJsonValue> = {};
     const record = value as { readonly [key: string]: TicketJsonValue };
-    for (const key of Object.keys(record).sort()) target[key] = canonicalize(record[key]!);
+    for (const key of Object.keys(record).sort())
+      target[key] = canonicalize(record[key]!);
     return target;
   }
   return value;
@@ -95,9 +119,11 @@ function jsonObject(value: object): TicketJsonValue {
 }
 
 function toTicketJsonValue(value: unknown): TicketJsonValue {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (value === null || typeof value === "string" || typeof value === "boolean")
+    return value;
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (Array.isArray(value)) return value.map((entry) => toTicketJsonValue(entry));
+  if (Array.isArray(value))
+    return value.map((entry) => toTicketJsonValue(entry));
   if (typeof value === "object") {
     const result: Record<string, TicketJsonValue> = {};
     for (const [key, item] of Object.entries(value)) {
@@ -105,5 +131,7 @@ function toTicketJsonValue(value: unknown): TicketJsonValue {
     }
     return result;
   }
-  throw new TypeError("Event authority context may contain only finite JSON values.");
+  throw new TypeError(
+    "Event authority context may contain only finite JSON values.",
+  );
 }

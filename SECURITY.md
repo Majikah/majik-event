@@ -1,0 +1,67 @@
+# Security Policy
+
+## Supported security boundary
+
+MajikEvent is an event-domain SDK with an event-owned MajikKey authority. It is not a hosted key-management service, payment processor, ticket marketplace, seat inventory, or admission-control system. Security decisions outside the implemented domain and signing boundaries remain the responsibility of the integrating application.
+
+Supported runtime: Node.js `>=22.12.0`. The package is ESM. The filesystem repository is exposed only through `@majikah/majik-event/node`.
+
+## Key custody and recovery
+
+- Each event authority owns one dedicated MajikKey account. Do not reuse the same key fingerprint for unrelated events or an issuer role.
+- The `generate` key source returns its recovery phrase once in the creation result. The aggregate does not retain it. Applications must present and securely back up the phrase through a separate recovery flow.
+- The `mnemonic` path imports caller-supplied secret material. Do not log, serialize, transmit to analytics, or store the phrase in ordinary event metadata.
+- The `instance` path adopts an actual unlocked, core-complete MajikKey. The caller transfers key lifecycle ownership to the event.
+- The `dangerous-json` path is explicitly named for migration/legacy secret import. It reconstructs through MajikKey's dangerous import API; never use it as routine persistence or accept it implicitly.
+- The event's persisted key is registry-form encrypted `MajikKeyJSON`. Raw private-key fields, mnemonic phrases, and vault passphrases are not part of the event snapshot or MAJIKEVENT V1 wire document.
+- Restored event authorities begin locked and require an explicit vault-passphrase unlock.
+- Keep vault passphrases out of source control, logs, telemetry, crash reports, and serialized event documents. Use an application-managed secret store.
+
+MajikEvent cannot protect a key after the host process, operating system, user account, or application secret store has been compromised. Applications are responsible for endpoint security, access control, backups, and recovery testing.
+
+## Signing roles and trust provisioning
+
+The event-owned key is the event authority signer only. Ticket issuers use separate issuer principals, signer IDs, authority key IDs, and MajikKey accounts, and must be explicitly delegated for a bounded issuance scope.
+
+Signed trust anchor/checkpoint data in a restored event are historical continuity records. Do not treat records embedded in a replaceable event document as an independently trusted root. Provision the root trust anchor out of band and maintain a monotonic rollback checkpoint independently. Verifiers must fail closed on missing, stale, forked, invalid, or rolled-back trust/context state.
+
+MajikEvent's event-entry@1 mapper and eligibility evaluator do not replace MajikTicket's complete issuance, verification, or redemption lifecycle. A valid draft or verification result is not proof of unused quota or completed admission.
+
+## Admission, seats, benefits, and payment
+
+- A seat assignment is a claim/reference, not a reservation or atomic inventory lock.
+- Date/session/inclusion allowlists constrain ticket claims, but MajikTicket V1 does not provide scoped consumption counters for those allowances.
+- Applications must enforce seat inventory and per-date/session/inclusion quotas using an atomic store/transaction appropriate to their deployment.
+- A purchase reference is not payment proof. Paid benefits must not be granted until the host independently verifies settlement.
+- Online join credentials and reusable access secrets must not be placed in public event metadata, display images, or ticket display metadata.
+- Cancellation, ticket revocation, successful verification, and completed admission are distinct states; do not infer one from another.
+
+## Persistence and filesystem repository
+
+The portable `EventRepository` contract requires atomic uniqueness for EventId and authority-key fingerprint. A custom adapter must uphold these guarantees transactionally.
+
+The Node filesystem adapter:
+
+- uses an exclusive lock file and fails closed when a lock is already present;
+- commits canonical manifest changes through an atomic replacement;
+- stores immutable event payloads and verifies payload length and SHA-256 digest on reads;
+- supports same-event authority-key rotation by replacing the fingerprint index;
+- does not provide distributed locking, multi-host coordination, authenticated backups, or disaster recovery.
+
+SHA-256 payload integrity is not authenticity. Protect repository directories with operating-system permissions, encrypted storage/backups where appropriate, and restricted process access. A stale `repository.lock` must not be removed automatically: an operator must first establish that no writer remains.
+
+## Safe application practices
+
+1. Keep dependencies within the supported compatibility range and review lockfile changes.
+2. Use explicit key-source discriminants; never auto-detect dangerous key JSON.
+3. Keep issuer and authority credentials separate.
+4. Provision verifier trust roots independently from event documents and tickets.
+5. Store generated recovery phrases and vault passphrases separately from event records.
+6. Use atomic application storage for seat/quota/redemption state.
+7. Avoid logging serialized event bytes, encrypted key JSON, recovery phrases, passphrases, or private operational data.
+
+## Reporting a vulnerability
+
+Please report suspected vulnerabilities through [GitHub Security Advisories](https://github.com/Majikah/majik-event/security/advisories/new). Include the affected version, reproduction steps, impact, and any mitigation discovered. Do not include recovery phrases, private keys, vault passphrases, or live customer data in the report.
+
+We will acknowledge reports through the GitHub advisory workflow and coordinate a fix and disclosure. No response-time SLA is implied by this policy.

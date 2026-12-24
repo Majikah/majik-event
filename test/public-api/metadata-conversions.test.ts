@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {MajikEvent} from "../../src/core/domain/event/majik-event.js";
+import {MajikEvent} from "../../src/index.js";
 
 describe("MajikEvent metadata conveniences",()=>{
   it("exposes static parsers for raw and MajikTicket metadata",()=>{

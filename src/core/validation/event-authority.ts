@@ -1,17 +1,17 @@
 import {
   MajikKey,
   type MajikKeyDangerousJSON,
-  type MnemonicLanguage
+  type MnemonicLanguage,
 } from "@majikah/majik-key";
 import {
   parseAuthorityId,
   parseAuthorityKeyId,
   parseMajikKeyFingerprint,
-  parseSignerId
+  parseSignerId,
 } from "@majikah/majik-ticket";
 import type {
   TicketAuthorityIdentity,
-  TicketSignerIdentity
+  TicketSignerIdentity,
 } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "../domain/authority/event-authority-identity.js";
 import type { MajikEventKeySource } from "../domain/authority/majik-event-key-source.js";
@@ -28,7 +28,12 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
 
   switch (kind) {
     case "generate": {
-      assertAllowedKeys(source, ["kind", "vaultPassphrase", "label", "mnemonicLanguage"]);
+      assertAllowedKeys(source, [
+        "kind",
+        "vaultPassphrase",
+        "label",
+        "mnemonicLanguage",
+      ]);
       const vaultPassphrase = requireNonEmptyString(source, "vaultPassphrase");
       const label = readOptionalLabel(source);
       const mnemonicLanguage = readOptionalLanguage(source);
@@ -36,7 +41,7 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
         kind: "generate",
         vaultPassphrase,
         ...(label === undefined ? {} : { label }),
-        ...(mnemonicLanguage === undefined ? {} : { mnemonicLanguage })
+        ...(mnemonicLanguage === undefined ? {} : { mnemonicLanguage }),
       };
     }
     case "mnemonic": {
@@ -45,11 +50,13 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
         "mnemonic",
         "vaultPassphrase",
         "label",
-        "mnemonicLanguage"
+        "mnemonicLanguage",
       ]);
       const mnemonic = requireNonEmptyString(source, "mnemonic");
       if (!MajikKey.validateMnemonic(mnemonic)) {
-        throw new TypeError("MajikEvent mnemonic must have a supported BIP-39 word count.");
+        throw new TypeError(
+          "MajikEvent mnemonic must have a supported BIP-39 word count.",
+        );
       }
       const vaultPassphrase = requireNonEmptyString(source, "vaultPassphrase");
       const label = readOptionalLabel(source);
@@ -59,20 +66,24 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
         mnemonic,
         vaultPassphrase,
         ...(label === undefined ? {} : { label }),
-        ...(mnemonicLanguage === undefined ? {} : { mnemonicLanguage })
+        ...(mnemonicLanguage === undefined ? {} : { mnemonicLanguage }),
       };
     }
     case "instance": {
       assertAllowedKeys(source, ["kind", "key"]);
       const key = readRequiredData(source, "key");
       if (!(key instanceof MajikKey)) {
-        throw new TypeError("MajikEvent instance key source must be an actual MajikKey.");
+        throw new TypeError(
+          "MajikEvent instance key source must be an actual MajikKey.",
+        );
       }
       if (!key.isUnlocked) {
         throw new TypeError("MajikEvent instance key source must be unlocked.");
       }
       if (!key.isCoreComplete) {
-        throw new TypeError("MajikEvent instance key source must contain all core keys.");
+        throw new TypeError(
+          "MajikEvent instance key source must contain all core keys.",
+        );
       }
       parseMajikKeyFingerprint(key.fingerprint);
       return { kind: "instance", key };
@@ -85,12 +96,19 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
           json.trim().length === 0 ||
           json.length > MAX_DANGEROUS_JSON_LENGTH
         ) {
-          throw new TypeError("Dangerous MajikKey JSON string is empty or exceeds 16 MiB.");
+          throw new TypeError(
+            "Dangerous MajikKey JSON string is empty or exceeds 16 MiB.",
+          );
         }
       } else if (!isPlainObject(json) || !isJsonValue(json)) {
-        throw new TypeError("Dangerous MajikKey JSON must be a plain JSON-safe object.");
+        throw new TypeError(
+          "Dangerous MajikKey JSON must be a plain JSON-safe object.",
+        );
       }
-      return { kind: "dangerous-json", json: json as MajikKeyDangerousJSON | string };
+      return {
+        kind: "dangerous-json",
+        json: json as MajikKeyDangerousJSON | string,
+      };
     }
     default:
       throw new TypeError("Unsupported MajikEvent key source kind.");
@@ -99,7 +117,7 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
 
 export function parseEventAuthorityIdentity(
   value: unknown,
-  key: MajikKey
+  key: MajikKey,
 ): EventAuthorityIdentity {
   const source = requirePlainDataObject(value, "EventAuthority identity");
   assertAllowedKeys(source, [
@@ -108,27 +126,33 @@ export function parseEventAuthorityIdentity(
     "authorityKeyId",
     "keyFingerprint",
     "signer",
-    "publicIdentity"
+    "publicIdentity",
   ]);
 
   const authorityId = parseAuthorityId(readRequiredData(source, "authorityId"));
   const signerId = parseSignerId(readRequiredData(source, "signerId"));
-  const authorityKeyId = parseAuthorityKeyId(readRequiredData(source, "authorityKeyId"));
+  const authorityKeyId = parseAuthorityKeyId(
+    readRequiredData(source, "authorityKeyId"),
+  );
   const keyFingerprint = parseMajikKeyFingerprint(
-    readRequiredData(source, "keyFingerprint")
+    readRequiredData(source, "keyFingerprint"),
   );
 
   if (keyFingerprint !== key.fingerprint) {
-    throw new TypeError("EventAuthority identity fingerprint does not match its MajikKey.");
+    throw new TypeError(
+      "EventAuthority identity fingerprint does not match its MajikKey.",
+    );
   }
 
   const signer = parseAuthoritySigner(readRequiredData(source, "signer"));
   const publicIdentity = parseAuthorityPublicIdentity(
-    readRequiredData(source, "publicIdentity")
+    readRequiredData(source, "publicIdentity"),
   );
 
   if (!equalBytes(publicIdentity.publicKey, key.publicKey.raw)) {
-    throw new TypeError("EventAuthority public X25519 key does not match its MajikKey.");
+    throw new TypeError(
+      "EventAuthority public X25519 key does not match its MajikKey.",
+    );
   }
 
   if (
@@ -137,7 +161,9 @@ export function parseEventAuthorityIdentity(
     signer.publicKeyFingerprint !== keyFingerprint ||
     signer.role !== "authority"
   ) {
-    throw new TypeError("EventAuthority signer identity does not match its authority key.");
+    throw new TypeError(
+      "EventAuthority signer identity does not match its authority key.",
+    );
   }
 
   if (
@@ -145,11 +171,15 @@ export function parseEventAuthorityIdentity(
     publicIdentity.keyId !== authorityKeyId ||
     publicIdentity.publicKeyFingerprint !== keyFingerprint
   ) {
-    throw new TypeError("EventAuthority public identity does not match its authority key.");
+    throw new TypeError(
+      "EventAuthority public identity does not match its authority key.",
+    );
   }
 
   if (signer.principalId !== undefined && signer.principalId !== authorityId) {
-    throw new TypeError("Authority signer principalId must match the event authorityId.");
+    throw new TypeError(
+      "Authority signer principalId must match the event authorityId.",
+    );
   }
 
   return Object.freeze({
@@ -158,7 +188,7 @@ export function parseEventAuthorityIdentity(
     authorityKeyId,
     keyFingerprint,
     signer,
-    publicIdentity
+    publicIdentity,
   });
 }
 
@@ -176,21 +206,26 @@ function parseAuthoritySigner(value: unknown): TicketSignerIdentity {
   const signerId = parseSignerId(readRequiredData(signer, "signerId"));
   const role = readString(signer, "role");
   if (role !== "authority") {
-    throw new TypeError("EventAuthority requires a signer with role authority.");
+    throw new TypeError(
+      "EventAuthority requires a signer with role authority.",
+    );
   }
 
   const keyId = parseAuthorityKeyId(readRequiredData(signer, "keyId"));
   const publicKeyFingerprint = parseMajikKeyFingerprint(
-    readRequiredData(signer, "publicKeyFingerprint")
+    readRequiredData(signer, "publicKeyFingerprint"),
   );
-  const algorithmCapabilities = readStringArray(signer, "algorithmCapabilities").map(
-    (capability) => capability as TicketSignerIdentity["algorithmCapabilities"][number]
+  const algorithmCapabilities = readStringArray(
+    signer,
+    "algorithmCapabilities",
+  ).map(
+    (capability) =>
+      capability as TicketSignerIdentity["algorithmCapabilities"][number],
   );
   const verificationKeys = readVerificationKeys(signer);
   const principalValue = optionalData(signer, "principalId");
-  const principalId = principalValue === undefined
-    ? undefined
-    : parseAuthorityId(principalValue);
+  const principalId =
+    principalValue === undefined ? undefined : parseAuthorityId(principalValue);
   const notBefore = readOptionalTimestamp(signer, "notBefore");
   const expiresAt = readOptionalTimestamp(signer, "expiresAt");
   const scopes = readOptionalStringArray(signer, "scopes");
@@ -205,23 +240,34 @@ function parseAuthoritySigner(value: unknown): TicketSignerIdentity {
     ...(principalId === undefined ? {} : { principalId }),
     ...(notBefore === undefined ? {} : { notBefore }),
     ...(expiresAt === undefined ? {} : { expiresAt }),
-    ...(scopes === undefined ? {} : { scopes: Object.freeze(scopes) })
+    ...(scopes === undefined ? {} : { scopes: Object.freeze(scopes) }),
   });
 }
 
 function parseAuthorityPublicIdentity(value: unknown): TicketAuthorityIdentity {
-  const identity = requirePlainDataObject(value, "Ticket authority public identity");
-  const authorityId = parseAuthorityId(readRequiredData(identity, "authorityId"));
+  const identity = requirePlainDataObject(
+    value,
+    "Ticket authority public identity",
+  );
+  const authorityId = parseAuthorityId(
+    readRequiredData(identity, "authorityId"),
+  );
   const keyId = parseAuthorityKeyId(readRequiredData(identity, "keyId"));
   const publicKeyFingerprint = parseMajikKeyFingerprint(
-    readRequiredData(identity, "publicKeyFingerprint")
+    readRequiredData(identity, "publicKeyFingerprint"),
   );
   const publicKey = readRequiredData(identity, "publicKey");
   if (!(publicKey instanceof Uint8Array) || publicKey.byteLength !== 32) {
-    throw new TypeError("Ticket authority public identity requires a 32-byte X25519 public key.");
+    throw new TypeError(
+      "Ticket authority public identity requires a 32-byte X25519 public key.",
+    );
   }
-  const algorithmCapabilities = readStringArray(identity, "algorithmCapabilities").map(
-    (capability) => capability as TicketAuthorityIdentity["algorithmCapabilities"][number]
+  const algorithmCapabilities = readStringArray(
+    identity,
+    "algorithmCapabilities",
+  ).map(
+    (capability) =>
+      capability as TicketAuthorityIdentity["algorithmCapabilities"][number],
   );
 
   return Object.freeze({
@@ -229,12 +275,12 @@ function parseAuthorityPublicIdentity(value: unknown): TicketAuthorityIdentity {
     keyId,
     publicKeyFingerprint,
     publicKey: publicKey.slice(),
-    algorithmCapabilities: Object.freeze(algorithmCapabilities)
+    algorithmCapabilities: Object.freeze(algorithmCapabilities),
   });
 }
 
 function readVerificationKeys(
-  signer: Record<string, unknown>
+  signer: Record<string, unknown>,
 ): TicketSignerIdentity["verificationKeys"] {
   const value = readRequiredData(signer, "verificationKeys");
   if (!Array.isArray(value)) {
@@ -245,15 +291,24 @@ function readVerificationKeys(
     const key = requirePlainDataObject(entry, "Signer verification key");
     assertAllowedKeys(key, ["id", "publicKey"]);
     return Object.freeze({
-      id: readString(key, "id") as TicketSignerIdentity["verificationKeys"][number]["id"],
-      publicKey: requireNonEmptyString(key, "publicKey")
+      id: readString(
+        key,
+        "id",
+      ) as TicketSignerIdentity["verificationKeys"][number]["id"],
+      publicKey: requireNonEmptyString(key, "publicKey"),
     });
   });
 }
 
-function readStringArray(source: Record<string, unknown>, key: string): string[] {
+function readStringArray(
+  source: Record<string, unknown>,
+  key: string,
+): string[] {
   const value = readRequiredData(source, key);
-  if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string" && entry.length > 0)) {
+  if (
+    !Array.isArray(value) ||
+    !value.every((entry) => typeof entry === "string" && entry.length > 0)
+  ) {
     throw new TypeError(key + " must be an array of non-empty strings.");
   }
   return [...value];
@@ -261,13 +316,16 @@ function readStringArray(source: Record<string, unknown>, key: string): string[]
 
 function readOptionalStringArray(
   source: Record<string, unknown>,
-  key: string
+  key: string,
 ): string[] | undefined {
   const value = optionalData(source, key);
   if (value === undefined) {
     return undefined;
   }
-  if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string" && entry.length > 0)) {
+  if (
+    !Array.isArray(value) ||
+    !value.every((entry) => typeof entry === "string" && entry.length > 0)
+  ) {
     throw new TypeError(key + " must be an array of non-empty strings.");
   }
   return [...value];
@@ -275,7 +333,7 @@ function readOptionalStringArray(
 
 function readOptionalTimestamp(
   source: Record<string, unknown>,
-  key: string
+  key: string,
 ): string | undefined {
   const value = optionalData(source, key);
   if (value === undefined) {
@@ -287,7 +345,9 @@ function readOptionalTimestamp(
   return value;
 }
 
-function readOptionalLabel(source: Record<string, unknown>): string | undefined {
+function readOptionalLabel(
+  source: Record<string, unknown>,
+): string | undefined {
   const value = optionalData(source, "label");
   if (value === undefined) return undefined;
   if (
@@ -295,12 +355,16 @@ function readOptionalLabel(source: Record<string, unknown>): string | undefined 
     value.trim().length === 0 ||
     value.length > MAX_LABEL_LENGTH
   ) {
-    throw new TypeError("MajikEvent key label must be a non-empty string of at most 128 characters.");
+    throw new TypeError(
+      "MajikEvent key label must be a non-empty string of at most 128 characters.",
+    );
   }
   return value;
 }
 
-function readOptionalLanguage(source: Record<string, unknown>): MnemonicLanguage | undefined {
+function readOptionalLanguage(
+  source: Record<string, unknown>,
+): MnemonicLanguage | undefined {
   const value = optionalData(source, "mnemonicLanguage");
   if (value === undefined) return undefined;
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -309,7 +373,10 @@ function readOptionalLanguage(source: Record<string, unknown>): MnemonicLanguage
   return value as MnemonicLanguage;
 }
 
-function requireNonEmptyString(source: Record<string, unknown>, key: string): string {
+function requireNonEmptyString(
+  source: Record<string, unknown>,
+  key: string,
+): string {
   const value = readRequiredData(source, key);
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new TypeError(key + " must be a non-empty string.");
@@ -325,7 +392,10 @@ function readString(source: Record<string, unknown>, key: string): string {
   return value;
 }
 
-function readRequiredData(source: Record<string, unknown>, key: string): unknown {
+function readRequiredData(
+  source: Record<string, unknown>,
+  key: string,
+): unknown {
   const property = getOwnDataProperty(source, key);
   if (property.kind !== "data" || !property.enumerable) {
     throw new TypeError(key + " must be an own enumerable data property.");
@@ -342,7 +412,10 @@ function optionalData(source: Record<string, unknown>, key: string): unknown {
   return property.value;
 }
 
-function requirePlainDataObject(value: unknown, label: string): Record<string, unknown> {
+function requirePlainDataObject(
+  value: unknown,
+  label: string,
+): Record<string, unknown> {
   if (!isPlainObject(value)) {
     throw new TypeError(label + " must be a plain object.");
   }
@@ -352,7 +425,9 @@ function requirePlainDataObject(value: unknown, label: string): Record<string, u
     }
     const property = getOwnDataProperty(value, key);
     if (property.kind !== "data" || !property.enumerable) {
-      throw new TypeError(label + " properties must be own enumerable data properties.");
+      throw new TypeError(
+        label + " properties must be own enumerable data properties.",
+      );
     }
   }
   return value;
@@ -360,7 +435,7 @@ function requirePlainDataObject(value: unknown, label: string): Record<string, u
 
 function assertAllowedKeys(
   source: Record<string, unknown>,
-  allowed: readonly string[]
+  allowed: readonly string[],
 ): void {
   for (const key of Reflect.ownKeys(source)) {
     if (typeof key !== "string" || !allowed.includes(key)) {

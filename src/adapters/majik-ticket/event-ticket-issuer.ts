@@ -5,7 +5,9 @@ import type { EventTicketIssueInput } from "../../core/domain/ticketing/event-ti
 import { toEventTicketDraftInput } from "./event-ticket-mapper.js";
 
 /** Delegate validated event-entry@1 input to MajikTicket; finalization remains a separate step. */
-export async function issueEventTicket<TCustom extends EventMetadataExtension = Record<never, never>>(
+export async function issueEventTicket<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+>(
   event: MajikEvent<TCustom>,
   ticket: MajikTicket,
   input: EventTicketIssueInput<TCustom>,

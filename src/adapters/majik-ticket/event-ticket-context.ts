@@ -7,7 +7,9 @@ import type {
 /** Thin typed adapter; context authentication remains MajikTicket-owned. */
 export class EventTicketContextResolver implements AuthorityContextResolver {
   constructor(private readonly resolver: AuthorityContextResolver) {}
-  resolve(reference: AuthorityContextReference): Promise<AuthorityContextResolution> {
+  resolve(
+    reference: AuthorityContextReference,
+  ): Promise<AuthorityContextResolution> {
     return this.resolver.resolve(reference);
   }
 }

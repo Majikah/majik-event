@@ -1,6 +1,6 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** PRs #4–#8 are merged. Task 5's event-entry@1 integration and EventAuthority lifecycle are merged; the earlier local verification follow-up is not treated as a verified full-suite pass. Phase 7 is being completed in one consolidated PR on `feat/event-persistence-v1`: strict V1 snapshot encoding/restore, encrypted MajikKey persistence, the host-owned repository contract, and a Node filesystem reference adapter. Local verification is pending.
+**Current status (2026-12-24):** PR #9 is merged. Phase 7 implementation is on `main`; the latest full Windows check result has not been reported in this thread. Phase 8 is being consolidated in PR #10 on `feat/phase-8-public-api-release`, covering the deliberate package API, release/package validation, security documentation, API reference, and changelog.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
@@ -11,8 +11,8 @@
 | 4 | Schedule, sessions, venue, and event content | Completed (PR #6) |
 | 5 | Signed authority context, schedule amendments, and key transitions | Completed (PR #8) |
 | 6 | MajikTicket authority and event-entry@1 integration | Core mapping/authority/eligibility merged in PR #8; full issuer/verification/redemption coordinator compatibility remains open |
-| 7 | Safe serialization, persistence ports, and runtime adapters | In progress — consolidated PR #9 |
-| 8 | Security hardening, compatibility tests, documentation, and release | Planned |
+| 7 | Safe serialization, persistence ports, and runtime adapters | Merged (PR #9); full local-check status not reported |
+| 8 | Security hardening, compatibility tests, documentation, and release | In progress — consolidated PR #10 |
 
 ## Milestone details
 
@@ -131,3 +131,22 @@ The latest Windows `npm run check` reported seven TypeScript errors and one test
 - The shared EventAuthority test double now implements the key-free `toSnapshot()` contract and a fail-closed `toPersistenceKeyJSON()` stub. Tests that need real encrypted key persistence continue to use real authorities.
 
 The supplied run reached 212 passing assertions across 22 suites; the remaining suite failed during module loading because its source imports resolved under `test/src`. The complete Windows `npm run check` must be rerun after this correction; Phase 7 remains unverified until that result is recorded.
+
+## Phase 8 consolidated implementation (PR #10)
+
+The single Phase 8 PR establishes the supported ESM package surface: a curated root API in `src/index.ts`, a stable domain facade in `src/majik-event.ts`, and an explicit Node-only `@majikah/majik-event/node` entry for the filesystem adapter. The package export map and packed-file allowlist make those entry points deliberate and keep internal source paths out of the supported contract.
+
+The same PR adds public-root type/runtime coverage, a package verification command that imports built entry points and checks `npm pack --dry-run`, generated API export inventory, `API_REFERENCE.md`, `SECURITY.md`, and `CHANGELOG.md`. It does not add a CommonJS build, claim browser-specific support, add database storage without a consumer contract, or fold the separate Phase 6 issuance-coordinator/redemption gate into this release phase.
+
+Phase 8 verification remains pending until the complete Windows `npm run check` result is reported. No CI workflows or GitHub Actions files are part of this work.
+
+## PR #10 verification follow-up — static factory wrapper (2026-12-24)
+
+The first reported Windows Phase 8 test run passed 221 assertions and failed one root-export test because it compared `MajikEvent.create` by reference to `createMajikEvent`. The static class method is a wrapper that delegates to the same async factory implementation; it is not the same JavaScript function object. The direct alias `createEvent` remains reference-identical to `createMajikEvent`. The root export test and package self-import verifier now assert that the static method is callable, while the existing factory test exercises its behavior. The updated Windows `npm run check` remains pending.
+
+
+## PR #10 verification follow-up — npm 12 pack JSON output (2026-12-25)
+
+The supplied Node 26.15.1 run completed the test phase and package build, then failed when the package verifier assumed `npm pack --dry-run --json` always returned a one-element array. npm 12 changed this output to an object keyed by package name; npm 11 and earlier retain the array form.
+
+The verifier now normalizes both formats, requires exactly one manifest matching `@majikah/majik-event`, validates the manifest's files array, and includes compatibility assertions for both shapes. The Windows `npm run check` must be rerun against the updated PR head. Phase 8 remains unverified until that complete run succeeds.

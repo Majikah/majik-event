@@ -1,4 +1,7 @@
-import { InvalidEventProtocolError, UnsupportedEventProtocolVersionError } from "./errors.js";
+import {
+  InvalidEventProtocolError,
+  UnsupportedEventProtocolVersionError,
+} from "./errors.js";
 import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
 
 export const EVENT_PROTOCOL_FORMAT = "MAJIKEVENT" as const;
@@ -10,7 +13,7 @@ export interface EventProtocolDescriptor {
 
 export const EVENT_PROTOCOL_V1: EventProtocolDescriptor = Object.freeze({
   format: EVENT_PROTOCOL_FORMAT,
-  version: 1
+  version: 1,
 });
 
 export interface EventProtocolHandler<TSnapshot> {
@@ -32,23 +35,31 @@ export interface RegisteredEventProtocolHandler {
 
 export interface EventProtocolRegistry {
   register<TSnapshot>(handler: EventProtocolHandler<TSnapshot>): void;
-  resolve(descriptor: EventProtocolDescriptor): RegisteredEventProtocolHandler | undefined;
+  resolve(
+    descriptor: EventProtocolDescriptor,
+  ): RegisteredEventProtocolHandler | undefined;
 }
 
 /**
  * Validates untrusted protocol descriptor input and returns the canonical V1
  * descriptor. Unknown MAJIKEVENT versions are rejected instead of downgraded.
  */
-export function parseEventProtocolDescriptor(value: unknown): EventProtocolDescriptor {
+export function parseEventProtocolDescriptor(
+  value: unknown,
+): EventProtocolDescriptor {
   if (!isPlainObject(value)) {
-    throw new InvalidEventProtocolError("Protocol descriptor must be a plain object.");
+    throw new InvalidEventProtocolError(
+      "Protocol descriptor must be a plain object.",
+    );
   }
 
   let keys: PropertyKey[];
   try {
     keys = Reflect.ownKeys(value);
   } catch {
-    throw new InvalidEventProtocolError("Protocol descriptor could not be inspected safely.");
+    throw new InvalidEventProtocolError(
+      "Protocol descriptor could not be inspected safely.",
+    );
   }
 
   if (
@@ -57,7 +68,7 @@ export function parseEventProtocolDescriptor(value: unknown): EventProtocolDescr
     !keys.includes("version")
   ) {
     throw new InvalidEventProtocolError(
-      "Protocol descriptor must contain only format and version."
+      "Protocol descriptor must contain only format and version.",
     );
   }
 
@@ -71,25 +82,32 @@ export function parseEventProtocolDescriptor(value: unknown): EventProtocolDescr
     !versionProperty.enumerable
   ) {
     throw new InvalidEventProtocolError(
-      "Protocol descriptor properties must be own enumerable data properties."
+      "Protocol descriptor properties must be own enumerable data properties.",
     );
   }
 
   if (formatProperty.value !== EVENT_PROTOCOL_FORMAT) {
     throw new InvalidEventProtocolError(
-      "Protocol descriptor format is not MAJIKEVENT."
+      "Protocol descriptor format is not MAJIKEVENT.",
     );
   }
 
   const version = versionProperty.value;
-  if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 1) {
+  if (
+    typeof version !== "number" ||
+    !Number.isSafeInteger(version) ||
+    version < 1
+  ) {
     throw new InvalidEventProtocolError(
-      "Protocol descriptor version must be a positive safe integer."
+      "Protocol descriptor version must be a positive safe integer.",
     );
   }
 
   if (version !== EVENT_PROTOCOL_V1.version) {
-    throw new UnsupportedEventProtocolVersionError(EVENT_PROTOCOL_FORMAT, version);
+    throw new UnsupportedEventProtocolVersionError(
+      EVENT_PROTOCOL_FORMAT,
+      version,
+    );
   }
 
   return EVENT_PROTOCOL_V1;

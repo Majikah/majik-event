@@ -1,6 +1,6 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-24):** PRs #4–#8 are merged, including composable event domains, the metadata/factory surface, and the core MajikTicket event-entry@1 mapping/authority/eligibility integration; full issuance/verification/redemption coordinator compatibility remains an explicit gate. Phase 7 persistence is being completed in consolidated PR #9 (`feat/event-persistence-v1`); local verification is pending. Root exports, consumer-specific storage adapters, and release hardening remain in Phase 8.
+**Status (2026-12-24):** PRs #4–#9 are merged, including the Phase 7 V1 persistence protocol and Node filesystem reference adapter. Full issuance-coordinator/verification/redemption compatibility remains a separate Phase 6 gate. Phase 8 public API and release hardening are consolidated in PR #10; local verification is pending.
 
 ## 1. Vision
 
@@ -354,3 +354,18 @@ The consolidated persistence phase introduces the versioned MAJIKEVENT V1 docume
 ## Phase 7 verification correction — PR #9 (2026-12-24)
 
 The V1 handler explicitly annotates binary parse and typed snapshot serialization parameters. Lifecycle replay passes decoded records into the lifecycle transition service through its `unknown` input boundary so the dedicated transition parser remains responsible for validation; no cast is needed. Node adapter tests import source from the repository root using the correct three-level relative path. Shared test authorities implement the newly required key-free snapshot and encrypted persistence-key interface methods, with persistence-key access intentionally failing when a fixture without a real MajikKey is used. Full Windows verification remains pending.
+
+## Phase 8 consolidated release contract
+
+Phase 8 publishes one deliberate ESM package surface rather than exposing implementation folders:
+
+- `@majikah/majik-event` is the root API for MajikEvent, its supported domain/types, the protocol contract, and portable EventRepository port.
+- `src/majik-event.ts` is the stable domain facade; `src/index.ts` is the package root.
+- `@majikah/majik-event/node` is the only supported Node filesystem-adapter subpath. The root entry does not re-export the filesystem adapter.
+- Internal `core`, `validation`, `services`, and adapter implementation paths are not supported package subpaths.
+- The package remains ESM-only and supports Node.js `>=22.12.0`; no CommonJS or browser-specific distribution is claimed.
+- Package metadata defines `exports`, declaration entry points, and an explicit npm file allowlist.
+- `npm run test:package` builds the package, resolves both package self-reference imports, and verifies the dry-run tarball includes the runtime/declaration/documentation files without source, test, or development scripts.
+- Public API reference generation, security policy, changelog, and release validation are maintained with the implementation.
+
+The full MajikTicket issuance-coordinator, verification, and redemption flow remains a separately tracked Phase 6 compatibility gate. Database/browser adapters and atomic event inventory/quota systems are not invented without a concrete consumer's requirements.

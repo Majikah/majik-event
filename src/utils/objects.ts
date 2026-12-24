@@ -1,13 +1,19 @@
 export type OwnDataPropertyResult =
   | { readonly kind: "missing" }
   | { readonly kind: "accessor" }
-  | { readonly kind: "data"; readonly value: unknown; readonly enumerable: boolean };
+  | {
+      readonly kind: "data";
+      readonly value: unknown;
+      readonly enumerable: boolean;
+    };
 
 export function hasOwn(value: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key);
 }
 
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(
+  value: unknown,
+): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -22,7 +28,7 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 
 export function getOwnDataProperty(
   value: object,
-  key: PropertyKey
+  key: PropertyKey,
 ): OwnDataPropertyResult {
   let descriptor: PropertyDescriptor | undefined;
   try {
@@ -42,6 +48,6 @@ export function getOwnDataProperty(
   return {
     kind: "data",
     value: descriptor.value,
-    enumerable: descriptor.enumerable === true
+    enumerable: descriptor.enumerable === true,
   };
 }

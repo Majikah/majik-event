@@ -1225,3 +1225,41 @@ The first Windows run for the Phase 7 consolidation exposed four categories of f
 4. Implement `EventAuthority.toSnapshot()` and `toPersistenceKeyJSON()` on the shared test double. The fixture can provide a key-free identity/revision snapshot; encrypted key serialization deliberately throws because this fixture has no real MajikKey.
 
 The supplied result showed 212 passing assertions, with the Node repository test suite unable to load due to its incorrect relative imports. The full Windows `npm run check` must be rerun after this commit; the earlier run did not establish a successful build.
+
+## Phase 8 consolidated release — PR #10 (2026-12-24)
+
+### Public package surface
+
+Create `src/majik-event.ts` as the stable domain facade and `src/index.ts` as the package root. Export only the supported MajikEvent factory/aggregate, domain inputs/results, EventAuthority interface and state contracts, metadata conversions, ticket interoperability types, protocol contracts, and portable EventRepository port. Do not leak `MajikEventInternalState`, `createMajikEventShell`, validators, restore reconstruction hooks, service implementations, or internal adapter paths.
+
+The Node filesystem repository has a dedicated `src/node.ts` entry and the `@majikah/majik-event/node` package subpath. It is not re-exported from the package root. Domain source currently imports the Node WHATWG URL implementation; therefore this release must not claim a browser-specific build merely because the filesystem adapter is isolated.
+
+### Package metadata and validation
+
+- Declare ESM `exports` for the package root and Node adapter only, plus explicit declaration paths, `main`, and an npm `files` allowlist.
+- Keep the exact supported direct dependency versions: MajikTicket 1.0.0, MajikKey 1.4.0, MajikMoney 2.2.0.
+- Add root API tests for factory identity, protocol/repository exports, internal-helper exclusion, and generic metadata preservation.
+- Change public API tests to import through `src/index.ts`, not deep aggregate paths.
+- Add `npm run test:package`: build, import the root and Node package self-reference, verify their separation, and inspect `npm pack --dry-run --json` contents.
+- Add `npm run docs:api` using the TypeScript compiler API to regenerate the exported-symbol inventory in API_REFERENCE.md.
+
+### Documentation and release boundaries
+
+Add API_REFERENCE.md, SECURITY.md, and CHANGELOG.md; update README, roadmap, checklist, and masterplan. Document the one-way MajikEvent → MajikTicket dependency, key/recovery custody, explicit dangerous JSON migration, out-of-band trust root/checkpoint, ticket/seat/quota/payment limits, Node filesystem locking/integrity boundaries, and the separate Phase 6 issuance/redemption gate.
+
+The package is ESM-only for Node.js >=22.12.0. No CommonJS output, browser-specific bundle, database adapter, publishing action, or CI/workflow change is part of this PR. A public release remains gated on the full Windows `npm run check`, package/tarball verification, and compatibility review.
+
+### Verification status
+
+The implementation and tests are committed for review. No claim is made that Windows typecheck, tests, build, or package verification have passed until the user runs `npm run check` on the PR head.
+
+### PR #10 verification retry — static factory wrapper assertion (2026-12-24)
+
+The first reported Phase 8 test run reported 221 passing assertions and one failure: `MajikEvent.create` was compared by reference with `createMajikEvent`. This was an invalid test assumption. `MajikEvent.create` is a static convenience wrapper whose body delegates to `createMajikEvent`; `createEvent` is the direct function alias and remains reference-identical. The root-export test and package verification script now check the static method's callability, and the existing public factory test invokes it to verify behavior. Re-run the complete Windows `npm run check`; no pass is claimed for the updated head.
+
+
+### PR #10 verification retry — npm 12 pack JSON output (2026-12-25)
+
+The Windows run on Node 26.15.1 reached `scripts/verify-package.mjs` and failed because the verifier expected `npm pack --dry-run --json` to return a one-element array. npm 12 changed the JSON shape to an object keyed by package name, while npm 11 and earlier use an array.
+
+The verifier now accepts both documented CLI shapes, requires exactly one package manifest matching the local package name, validates the file list, and runs synthetic compatibility assertions for both shapes. Re-run the full Windows `npm run check`; no successful result is claimed for this updated commit.

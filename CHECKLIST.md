@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-24):** PRs #4–#8 are merged. Tasks 1–5 are implemented; prior local verification follow-ups are recorded without claiming a full-suite pass. Phase 7 V1 persistence, repository contract, and Node filesystem adapter are consolidated on `feat/event-persistence-v1` for PR #9; local verification is pending. Checkboxes reflect implementation evidence, not assumed test success.
+**Status (2026-12-24):** PR #9 is merged and Phase 7 persistence implementation is on `main`; the updated full Windows check result has not been reported here. Phase 8 release work is consolidated in PR #10 (`feat/phase-8-public-api-release`). All verification checkboxes remain evidence-based and must not be checked solely because a PR was opened.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
@@ -25,8 +25,10 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after the isolated restricted-access fixture correction; TypeScript/typecheck reached Vitest, but the previous run failed during mapper-suite fixture setup and the build step did not run.
 - [x] Phase 7 implementation: strict MAJIKEVENT V1 envelope, deterministic serialization, key-free snapshots, replay-validated restore, registry-only encrypted MajikKey persistence, EventRepository contract, and Node filesystem repository adapter are implemented in consolidated PR #9.
 - [ ] Phase 6 remaining integration gate: full issuance-coordinator and MajikTicket verification/redemption lifecycle with real providers and an application-owned atomic RedemptionStore.
-- [ ] Phase 7 verification: run `npm run check` on the consolidated PR #9 branch and resolve all reported failures.
-- [ ] Phase 8: root public API, browser/database adapters when backed by a consumer, release hardening, security docs and packaging remain open.
+- [ ] Phase 7 verification: the latest full Windows `npm run check` after the final PR #9 fix has not been reported in this thread.
+- [x] Phase 8 implementation: deliberate root/facade exports, separate Node adapter subpath, package export map, package verification, API reference, security policy, changelog and release docs are implemented in consolidated PR #10.
+- [ ] Phase 8 verification: rerun the full Windows `npm run check` against PR #10 before treating the release phase as verified.
+- [ ] Browser/database adapters remain deferred until a consumer defines runtime, transaction, durability and concurrency requirements.
 
 ## Phase 7 — persistence and repository contract
 
@@ -45,7 +47,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 ## Repository foundation
 
 - [x] TypeScript ESM package metadata and supported runtime are established.
-- [ ] Root exports expose only the intended public API.
+- [x] Root exports expose only the intended public API; internal aggregate reconstruction helpers and validators are not re-exported.
 - [x] MajikTicket, MajikKey and MajikMoney are direct, version-pinned dependencies.
 - [ ] Browser-safe core and Node-specific adapters have explicit boundaries.
 - [x] README, masterplan, design, roadmap, and this checklist stay synchronized.
@@ -127,16 +129,17 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 
 ## Documentation and release
 
-- [ ] API reference is generated from the implemented public exports.
-- [ ] Every public class, method, input union, and result is documented.
-- [ ] SECURITY.md documents key custody, dangerous JSON handling, and operational limits.
-- [ ] Architecture docs show the one-way dependency direction.
+- [x] TypeScript API export-inventory generator is implemented for the package root and Node entry points through `npm run docs:api`.
+- [ ] Run `npm run docs:api` and commit its complete export inventory before publishing the package.
+- [x] Public entry points, aggregate methods, factory/key-source variants, authority methods, ticket inputs, persistence contracts and operational boundaries are documented in `API_REFERENCE.md`.
+- [x] SECURITY.md documents key custody, dangerous JSON handling, trust provisioning, ticket/admission boundaries and repository operational limits.
+- [x] Architecture documentation preserves the one-way MajikEvent → MajikTicket dependency direction.
 - [ ] Compatibility tests run against the exact supported MajikTicket and MajikKey versions.
 - [ ] npm run typecheck passes.
 - [ ] npm test passes.
 - [ ] npm run build passes.
-- [ ] npm run test:package passes.
-- [ ] Release notes state what is implemented and what remains unsupported.
+- [ ] npm run test:package passes after the package build and package import/pack checks are run locally.
+- [x] CHANGELOG.md states the current implementation scope and explicitly lists unsupported/deferred capabilities.
 
 
 ## Additional MajikTicket V1 compatibility gates
@@ -229,3 +232,31 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Correct Node adapter test imports to resolve from the repository root.
 - [x] Complete the shared EventAuthority fixture with snapshot and persistence-key methods.
 - [ ] Rerun the complete Windows `npm run check` against the updated PR head and record the result.
+
+### Phase 8 consolidated release implementation — PR #10
+
+- [x] Create a deliberate package root in `src/index.ts` and a stable domain facade in `src/majik-event.ts`.
+- [x] Export the Node filesystem repository only through `@majikah/majik-event/node`; do not expose it from the root API.
+- [x] Add ESM `exports`, `types`, `main`, and package `files` metadata.
+- [x] Add root API runtime and generic-type tests; update existing public API tests to import through the root entry.
+- [x] Add `npm run docs:api` to generate a complete export inventory from the package entry points.
+- [ ] Run the generator and commit the generated export list in `API_REFERENCE.md`.
+- [x] Add `npm run test:package` to build, import the real package self-reference, and verify the npm pack contents.
+- [x] Add API, security, and changelog documentation.
+- [ ] Run `npm run check` on Windows and resolve all type, test, build, and package verification failures.
+- [ ] Confirm package tarball contents and dependency compatibility locally before any public release.
+
+### PR #10 verification follow-up — static factory wrapper (2026-12-24)
+
+- [x] Keep the direct alias identity assertion: `createEvent === createMajikEvent`.
+- [x] Check `MajikEvent.create` as a callable static convenience wrapper, not as the same function object as the free factory.
+- [x] Apply the same correction to the built-package verification script.
+- [ ] Rerun `npm run check` on Windows after this assertion-only correction; the submitted run had 221 passing tests and one failing root-export assertion.
+
+
+### PR #10 verification follow-up — npm 12 pack JSON output (2026-12-25)
+
+- [x] Normalize `npm pack --dry-run --json` output from both npm 11-and-earlier arrays and npm 12 package-name keyed objects.
+- [x] Require exactly one manifest for `@majikah/majik-event`, with a matching package name and a files array.
+- [x] Add regression assertions for both supported npm output shapes.
+- [ ] Rerun the complete Windows `npm run check`; the supplied run reached package verification and failed only because the verifier assumed the pre-npm-12 JSON shape. Phase 8 remains unverified until the updated full check succeeds.

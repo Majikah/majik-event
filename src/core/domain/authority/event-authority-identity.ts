@@ -3,7 +3,7 @@ import type {
   AuthorityKeyId,
   SignerId,
   TicketAuthorityIdentity,
-  TicketSignerIdentity
+  TicketSignerIdentity,
 } from "@majikah/majik-ticket";
 import type { MajikKeyFingerprint } from "@majikah/majik-key";
 

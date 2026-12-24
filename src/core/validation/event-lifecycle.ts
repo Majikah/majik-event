@@ -1,15 +1,23 @@
 import {
   parseAuthorityId,
   parseIssuerId,
-  parseSignerId
+  parseSignerId,
 } from "@majikah/majik-ticket";
-import type { EventActorReference, EventLifecycleTransitionInput, EventMoveKind, EventMoveReference } from "../domain/event/event-lifecycle-transition.js";
-import { EVENT_STATUSES, type EventStatus } from "../domain/event/event-status.js";
+import type {
+  EventActorReference,
+  EventLifecycleTransitionInput,
+  EventMoveKind,
+  EventMoveReference,
+} from "../domain/event/event-lifecycle-transition.js";
+import {
+  EVENT_STATUSES,
+  type EventStatus,
+} from "../domain/event/event-status.js";
 import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
 import { parseIsoTimestamp } from "../../utils/timestamps.js";
 
 export function parseEventLifecycleTransitionInput(
-  value: unknown
+  value: unknown,
 ): EventLifecycleTransitionInput {
   const source = requireDataObject(value, "Lifecycle transition");
   assertAllowedKeys(source, ["to", "occurredAt", "actor", "reason", "move"]);
@@ -33,20 +41,23 @@ export function parseEventLifecycleTransitionInput(
       reasonValue.trim().length === 0 ||
       reasonValue.length > 2048
     ) {
-      throw new TypeError("Lifecycle reason must be a non-empty string of at most 2048 characters.");
+      throw new TypeError(
+        "Lifecycle reason must be a non-empty string of at most 2048 characters.",
+      );
     }
     reason = reasonValue;
   }
 
   const moveValue = optionalData(source, "move");
-  const move = moveValue === undefined ? undefined : parseMoveReference(moveValue);
+  const move =
+    moveValue === undefined ? undefined : parseMoveReference(moveValue);
 
   return Object.freeze({
     to: to as EventStatus,
     occurredAt,
     actor,
     ...(reason === undefined ? {} : { reason }),
-    ...(move === undefined ? {} : { move })
+    ...(move === undefined ? {} : { move }),
   });
 }
 
@@ -60,27 +71,27 @@ function parseActorReference(value: unknown): EventActorReference {
       return Object.freeze({
         kind,
         authorityId: parseAuthorityId(readRequiredData(source, "authorityId")),
-        signerId: parseSignerId(readRequiredData(source, "signerId"))
+        signerId: parseSignerId(readRequiredData(source, "signerId")),
       });
     case "issuer":
       assertAllowedKeys(source, ["kind", "issuerId", "signerId"]);
       return Object.freeze({
         kind,
         issuerId: parseIssuerId(readRequiredData(source, "issuerId")),
-        signerId: parseSignerId(readRequiredData(source, "signerId"))
+        signerId: parseSignerId(readRequiredData(source, "signerId")),
       });
     case "staff":
       assertAllowedKeys(source, ["kind", "staffId", "signerId"]);
       return Object.freeze({
         kind,
         staffId: requireNonEmptyString(source, "staffId"),
-        signerId: parseSignerId(readRequiredData(source, "signerId"))
+        signerId: parseSignerId(readRequiredData(source, "signerId")),
       });
     case "system":
       assertAllowedKeys(source, ["kind", "systemId"]);
       return Object.freeze({
         kind,
-        systemId: requireNonEmptyString(source, "systemId")
+        systemId: requireNonEmptyString(source, "systemId"),
       });
     default:
       throw new TypeError("Lifecycle actor kind is unsupported.");
@@ -94,12 +105,18 @@ function parseMoveReference(value: unknown): EventMoveReference {
     "scheduleRevision",
     "venueRevision",
     "confirmedAt",
-    "publishedAt"
+    "publishedAt",
   ]);
 
   const kindValue = readString(source, "kind");
-  if (kindValue !== "schedule" && kindValue !== "venue" && kindValue !== "both") {
-    throw new TypeError("Lifecycle move kind must be schedule, venue, or both.");
+  if (
+    kindValue !== "schedule" &&
+    kindValue !== "venue" &&
+    kindValue !== "both"
+  ) {
+    throw new TypeError(
+      "Lifecycle move kind must be schedule, venue, or both.",
+    );
   }
   const kind: EventMoveKind = kindValue;
   const scheduleRevision = optionalRevision(source, "scheduleRevision");
@@ -107,27 +124,42 @@ function parseMoveReference(value: unknown): EventMoveReference {
   const confirmedAt = optionalTimestamp(source, "confirmedAt");
   const publishedAt = optionalTimestamp(source, "publishedAt");
 
-  if ((kind === "schedule" || kind === "both") && scheduleRevision === undefined) {
-    throw new TypeError("A schedule move must reference its replacement schedule revision.");
+  if (
+    (kind === "schedule" || kind === "both") &&
+    scheduleRevision === undefined
+  ) {
+    throw new TypeError(
+      "A schedule move must reference its replacement schedule revision.",
+    );
   }
   if ((kind === "venue" || kind === "both") && venueRevision === undefined) {
-    throw new TypeError("A venue move must reference its replacement venue revision.");
+    throw new TypeError(
+      "A venue move must reference its replacement venue revision.",
+    );
   }
   if (kind === "schedule" && venueRevision !== undefined) {
-    throw new TypeError("A schedule-only move cannot include a venue revision.");
+    throw new TypeError(
+      "A schedule-only move cannot include a venue revision.",
+    );
   }
   if (kind === "venue" && scheduleRevision !== undefined) {
-    throw new TypeError("A venue-only move cannot include a schedule revision.");
+    throw new TypeError(
+      "A venue-only move cannot include a schedule revision.",
+    );
   }
   if ((confirmedAt === undefined) !== (publishedAt === undefined)) {
-    throw new TypeError("Move confirmation and publication timestamps must be supplied together.");
+    throw new TypeError(
+      "Move confirmation and publication timestamps must be supplied together.",
+    );
   }
   if (
     confirmedAt !== undefined &&
     publishedAt !== undefined &&
     parseIsoTimestamp(publishedAt)! < parseIsoTimestamp(confirmedAt)!
   ) {
-    throw new TypeError("A moved revision cannot be published before it is confirmed.");
+    throw new TypeError(
+      "A moved revision cannot be published before it is confirmed.",
+    );
   }
 
   return Object.freeze({
@@ -135,11 +167,14 @@ function parseMoveReference(value: unknown): EventMoveReference {
     ...(scheduleRevision === undefined ? {} : { scheduleRevision }),
     ...(venueRevision === undefined ? {} : { venueRevision }),
     ...(confirmedAt === undefined ? {} : { confirmedAt }),
-    ...(publishedAt === undefined ? {} : { publishedAt })
+    ...(publishedAt === undefined ? {} : { publishedAt }),
   });
 }
 
-function optionalRevision(source: Record<string, unknown>, key: string): number | undefined {
+function optionalRevision(
+  source: Record<string, unknown>,
+  key: string,
+): number | undefined {
   const value = optionalData(source, key);
   if (value === undefined) return undefined;
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
@@ -148,7 +183,10 @@ function optionalRevision(source: Record<string, unknown>, key: string): number 
   return value;
 }
 
-function optionalTimestamp(source: Record<string, unknown>, key: string): string | undefined {
+function optionalTimestamp(
+  source: Record<string, unknown>,
+  key: string,
+): string | undefined {
   const value = optionalData(source, key);
   if (value === undefined) return undefined;
   if (typeof value !== "string" || parseIsoTimestamp(value) === null) {
@@ -157,10 +195,19 @@ function optionalTimestamp(source: Record<string, unknown>, key: string): string
   return value;
 }
 
-function requireNonEmptyString(source: Record<string, unknown>, key: string): string {
+function requireNonEmptyString(
+  source: Record<string, unknown>,
+  key: string,
+): string {
   const value = readRequiredData(source, key);
-  if (typeof value !== "string" || value.trim().length === 0 || value.length > 256) {
-    throw new TypeError(key + " must be a non-empty string of at most 256 characters.");
+  if (
+    typeof value !== "string" ||
+    value.trim().length === 0 ||
+    value.length > 256
+  ) {
+    throw new TypeError(
+      key + " must be a non-empty string of at most 256 characters.",
+    );
   }
   return value;
 }
@@ -173,7 +220,10 @@ function readString(source: Record<string, unknown>, key: string): string {
   return value;
 }
 
-function readRequiredData(source: Record<string, unknown>, key: string): unknown {
+function readRequiredData(
+  source: Record<string, unknown>,
+  key: string,
+): unknown {
   const property = getOwnDataProperty(source, key);
   if (property.kind !== "data" || !property.enumerable) {
     throw new TypeError(key + " must be an own enumerable data property.");
@@ -190,7 +240,10 @@ function optionalData(source: Record<string, unknown>, key: string): unknown {
   return property.value;
 }
 
-function requireDataObject(value: unknown, label: string): Record<string, unknown> {
+function requireDataObject(
+  value: unknown,
+  label: string,
+): Record<string, unknown> {
   if (!isPlainObject(value)) {
     throw new TypeError(label + " must be a plain object.");
   }
@@ -200,7 +253,9 @@ function requireDataObject(value: unknown, label: string): Record<string, unknow
     }
     const property = getOwnDataProperty(value, key);
     if (property.kind !== "data" || !property.enumerable) {
-      throw new TypeError(label + " properties must be own enumerable data properties.");
+      throw new TypeError(
+        label + " properties must be own enumerable data properties.",
+      );
     }
   }
   return value;
@@ -208,7 +263,7 @@ function requireDataObject(value: unknown, label: string): Record<string, unknow
 
 function assertAllowedKeys(
   source: Record<string, unknown>,
-  allowed: readonly string[]
+  allowed: readonly string[],
 ): void {
   for (const key of Reflect.ownKeys(source)) {
     if (typeof key !== "string" || !allowed.includes(key)) {

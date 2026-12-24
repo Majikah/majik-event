@@ -1,5 +1,9 @@
 import { InvalidEventProtocolError } from "./errors.js";
-import { parseEventProtocolDescriptor, type EventProtocolParseResult, type EventProtocolRegistry } from "./types.js";
+import {
+  parseEventProtocolDescriptor,
+  type EventProtocolParseResult,
+  type EventProtocolRegistry,
+} from "./types.js";
 
 /**
  * Selects one exact event-domain protocol handler. It never falls back to a
@@ -10,14 +14,18 @@ export class EventProtocolDispatcher {
 
   async parse(
     descriptorInput: unknown,
-    input: Uint8Array | ArrayBuffer
+    input: Uint8Array | ArrayBuffer,
   ): Promise<EventProtocolParseResult> {
     const descriptor = parseEventProtocolDescriptor(descriptorInput);
     const handler = this.registry.resolve(descriptor);
 
     if (!handler) {
       throw new InvalidEventProtocolError(
-        "No handler is registered for " + descriptor.format + " V" + descriptor.version + "."
+        "No handler is registered for " +
+          descriptor.format +
+          " V" +
+          descriptor.version +
+          ".",
       );
     }
 
@@ -27,14 +35,18 @@ export class EventProtocolDispatcher {
 
   async serialize<TSnapshot>(
     descriptorInput: unknown,
-    snapshot: TSnapshot
+    snapshot: TSnapshot,
   ): Promise<Uint8Array> {
     const descriptor = parseEventProtocolDescriptor(descriptorInput);
     const handler = this.registry.resolve(descriptor);
 
     if (!handler) {
       throw new InvalidEventProtocolError(
-        "No handler is registered for " + descriptor.format + " V" + descriptor.version + "."
+        "No handler is registered for " +
+          descriptor.format +
+          " V" +
+          descriptor.version +
+          ".",
       );
     }
 

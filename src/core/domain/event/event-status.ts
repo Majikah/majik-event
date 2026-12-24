@@ -5,7 +5,7 @@ export const EVENT_STATUSES = Object.freeze([
   "postponed",
   "moved",
   "cancelled",
-  "completed"
+  "completed",
 ] as const);
 
 export type EventStatus = (typeof EVENT_STATUSES)[number];
