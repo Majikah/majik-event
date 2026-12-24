@@ -300,6 +300,17 @@ describe("event ticket lifecycle end-to-end", () => {
       signer: issuerIdentity,
     });
 
+    // delegateIssuer timestamps its manifest with the system clock. Advance the
+    // injected lifecycle clock beyond that exact signed issuance time so the
+    // historical roster lookup can select the new revision.
+    const delegatedManifest = delegated.trustBundle.manifests.at(-1);
+    if (!delegatedManifest) {
+      throw new Error("Issuer delegation did not append an authority manifest.");
+    }
+    e2eClockNow = new Date(
+      Date.parse(delegatedManifest.payload.issuedAt) + 1_000,
+    ).toISOString();
+
     const receiptSigner = createMajikKeyReceiptSigner(
       receiptKey,
       "phase6-e2e-receipt-signer",
