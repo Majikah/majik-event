@@ -2,6 +2,7 @@ import {describe,expect,it} from "vitest";
 import {createEventSchedule,amendEventSchedule} from "../../src/core/services/event-schedule-service.js";
 import {eventAccessFromSchedule} from "../../src/core/validation/event-admission.js";
 import {parseEventScheduleInput} from "../../src/core/validation/event-schedule.js";
+import type {ParsedEventScheduleInput} from "../../src/core/domain/schedule/event-schedule.js";
 const scheduleInput={
  timeZone:"Asia/Manila",
  dates:[
@@ -14,6 +15,10 @@ const scheduleInput={
  ],
 } as const;
 describe("event schedule and revisions",()=>{
+ it("normalizes an omitted sessions field to a required empty array",()=>{
+  const parsed:ParsedEventScheduleInput=parseEventScheduleInput({timeZone:"Asia/Manila",dates:[{dateId:"single",calendarDate:"2027-04-01"}]});
+  expect(parsed.sessions).toEqual([]);
+ });
  it("keeps stable date/session IDs with named time zones",()=>{
   const schedule=createEventSchedule(scheduleInput);
   expect(schedule.revision).toBe(1);

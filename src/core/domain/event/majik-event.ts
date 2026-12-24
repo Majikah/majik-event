@@ -13,7 +13,7 @@ import type {EventSeatingPlan} from "../seating/event-seating-plan.js";
 import type {EventAdmission} from "../admission/event-admission.js";
 import type {EventAdmissionAmendmentInput} from "../admission/event-admission-amendment.js";
 import type {EventBenefit} from "../benefits/event-benefit.js";
-import type {EventContent,EventContentUpdate} from "../content/event-content.js";
+import type {EventContent,EventContentInput,EventContentUpdate} from "../content/event-content.js";
 import type {EventCapability} from "./event-capabilities.js";
 import {parseEventDetails,updateEventDetails,parseEventCategory,parseEventVisibility} from "../../validation/event-details.js";
 import {parseEventVenue,nextEventVenue} from "../../validation/event-venue.js";
@@ -31,7 +31,7 @@ import {assertEventCanIssueTicket,transitionEventLifecycle} from "../../services
 export interface MajikEventInternalState<TCustom extends object=Record<never,never>>{
  readonly eventId:EventId;readonly authorityId:AuthorityId;readonly lifecycle:EventLifecycle;readonly details:EventDetails;
  readonly category?:EventCategory;readonly visibility?:EventVisibility;readonly schedule?:EventSchedule;readonly venue?:EventVenue;
- readonly seating?:EventSeatingPlan;readonly admission?:EventAdmission;readonly benefits?:readonly EventBenefit[];readonly content?:EventContent;readonly metadataExtensions?:TCustom;
+ readonly seating?:EventSeatingPlan;readonly admission?:EventAdmission;readonly benefits?:readonly EventBenefit[];readonly content?:EventContentInput;readonly metadataExtensions?:TCustom;
 }
 /** One event occurrence with composable schedule, venue, admission and content capabilities. */
 export class MajikEvent<TCustom extends object=Record<never,never>>{

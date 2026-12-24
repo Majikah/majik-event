@@ -1,6 +1,6 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** Package/protocol foundation (PR #4) and lifecycle/authority foundation (PR #5) are merged. The expanded event-domain implementation (Task 3) is under Draft PR #6 (`feat/event-composable-domains`); local typecheck and test verification remain pending.
+**Current status (2026-12-24):** Package/protocol foundation (PR #4) and lifecycle/authority foundation (PR #5) are merged. The expanded event-domain implementation (Task 3) is under Draft PR #6 (`feat/event-composable-domains`). A follow-up fixes normalized schedule output types and partial content construction; rerun `npm run check` to verify.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ PR #5 added EventAuthority's private MajikKey ownership boundary and strict expl
 
 ### Phase 4 — Event information domains
 
-Task 3 adds stable event date/session IDs, named IANA time zones, optimistic schedule revisions, physical/online/hybrid venue values, reserved/GA/mixed seating, party admission, event-entry@1 benefits, and organizer/host/sponsor/tag/image/social-link content. The implementation is pending local typecheck/test review.
+Task 3 adds stable event date/session IDs, named IANA time zones, optimistic schedule revisions, physical/online/hybrid venue values, reserved/GA/mixed seating, party admission, event-entry@1 benefits, and organizer/host/sponsor/tag/image/social-link content. Draft PR #6 also types validated schedule results with a required normalized sessions list and supports partial content input at the aggregate boundary.
 
 ### Phase 5 — Authority context
 

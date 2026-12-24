@@ -1,5 +1,24 @@
 import type {EventDate,EventDateInput} from "./event-date.js";
 import type {EventSession,EventSessionInput} from "./event-session.js";
 import type {ScheduleRevision} from "./schedule-revision.js";
-export interface EventScheduleInput { readonly timeZone:string; readonly dates:readonly EventDateInput[]; readonly sessions?:readonly EventSessionInput[]; }
-export interface EventSchedule { readonly timeZone:string; readonly dates:readonly EventDate[]; readonly sessions:readonly EventSession[]; readonly revision:number; readonly history:readonly ScheduleRevision[]; }
+
+/** Caller-facing schedule input; sessions may be omitted and default to an empty list. */
+export interface EventScheduleInput {
+ readonly timeZone:string;
+ readonly dates:readonly EventDateInput[];
+ readonly sessions?:readonly EventSessionInput[];
+}
+
+/** Canonical, validated schedule input. Normalized schedules always contain a sessions array. */
+export type ParsedEventScheduleInput = Omit<EventScheduleInput,"dates"|"sessions"> & {
+ readonly dates:readonly EventDate[];
+ readonly sessions:readonly EventSession[];
+};
+
+export interface EventSchedule {
+ readonly timeZone:string;
+ readonly dates:readonly EventDate[];
+ readonly sessions:readonly EventSession[];
+ readonly revision:number;
+ readonly history:readonly ScheduleRevision[];
+}

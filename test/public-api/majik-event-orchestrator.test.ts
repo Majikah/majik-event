@@ -13,7 +13,13 @@ describe("MajikEvent domain orchestration",()=>{
  it("updates details and content without replacing untouched values",()=>{
   const event=createTestEvent({details:{name:"Original",description:"Keep"},content:{hosts:[{hostId:"h1",name:"Host"}]}});
   event.updateDetails({name:"Updated"});event.updateContent({tags:[{tagId:"t1",value:"music"}]});
-  expect(event.details).toEqual({name:"Updated",description:"Keep"});expect(event.content.hosts).toHaveLength(1);expect(event.content.tags).toHaveLength(1);
+  expect(event.details).toEqual({name:"Updated",description:"Keep"});
+  expect(event.content.hosts).toHaveLength(1);
+  expect(event.content.tags).toHaveLength(1);
+  expect(event.content.organizers).toEqual([]);
+  expect(event.content.sponsors).toEqual([]);
+  expect(event.content.images).toEqual([]);
+  expect(event.content.socialLinks).toEqual([]);
  });
  it("stages a schedule change and blocks issuance until the admission allowlist is updated",()=>{
   const event=createTestEvent({lifecycle:scheduled,schedule:firstSchedule,venue:parseEventVenue({type:"physical",venueId:"hall",name:"Test Hall",address:{city:"Manila",country:"Philippines"}}),admission:parseEventAdmission({access:eventAccessFromSchedule(firstSchedule,"dates")})});
