@@ -142,14 +142,18 @@ describe("EventAuthority MajikTicket V1 records", () => {
     const issuerId = parseIssuerId("issuer-delegation-test");
     const signerId = parseSignerId("issuer-delegation-signer");
     const keyId = parseAuthorityKeyId("issuer-delegation-key");
-    const provider = new MajikKeySigningProvider({
-      signers: [{
-        signerId,
-        keyId,
-        role: "issuer",
-        key: issuerKey,
-        principalId: issuerId,
-      }],
+    const provider = setup.authority.createTicketSigningProvider([{
+      signerId,
+      keyId,
+      role: "issuer",
+      key: issuerKey,
+      principalId: issuerId,
+    }]);
+    const authoritySigner = await provider.resolveSigner(setup.identity.signerId);
+    expect(authoritySigner).toMatchObject({
+      signerId: setup.identity.signerId,
+      role: "authority",
+      publicKeyFingerprint: setup.identity.keyFingerprint,
     });
     const signer = await provider.resolveSigner(signerId);
     if (!signer) throw new Error("Test issuer signer could not be resolved.");

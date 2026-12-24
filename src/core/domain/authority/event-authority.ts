@@ -11,6 +11,7 @@ import {
   type AuthorityManifestCheckpoint,
   type AuthorityTrustBundle,
   type AuthoritySignerRosterSnapshot,
+  type MajikKeySignerBinding,
   type TicketTrustReference,
 } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "./event-authority-identity.js";
@@ -56,6 +57,8 @@ export interface EventAuthority {
   publishContext(): Promise<EventAuthorityContextPublishResult>;
   assertContextCurrent(): void;
   assertIssuerDelegated(issuerId: string, signingPolicy: unknown): void;
+  /** Build MajikTicket's signing ports without exposing the private event key handle. */
+  createTicketSigningProvider(issuerSigners?: readonly MajikKeySignerBinding[]): MajikKeySigningProvider;
 }
 
 export interface EventAuthorityCreationOptions {
@@ -145,6 +148,31 @@ class EventAuthorityImpl implements EventAuthority {
     if (!this.#majikKey.isUnlocked || !this.#majikKey.isCoreComplete) {
       throw new Error("MajikKey did not restore the complete unlocked authority state.");
     }
+  }
+
+  createTicketSigningProvider(
+    issuerSigners: readonly MajikKeySignerBinding[] = [],
+  ): MajikKeySigningProvider {
+    this.#assertUnlocked();
+    if (!Array.isArray(issuerSigners)) {
+      throw new TypeError("Issuer signer bindings must be an array.");
+    }
+    if (issuerSigners.some((signer) => !signer || signer.role === "authority")) {
+      throw new TypeError("Only issuer, staff, and holder signers may be added beside the private event authority signer.");
+    }
+    return new MajikKeySigningProvider({
+      signers: [{
+        signerId: this.#identity.signerId,
+        keyId: this.#identity.authorityKeyId,
+        role: "authority",
+        key: this.#majikKey,
+        principalId: this.authorityId,
+      }, ...issuerSigners],
+      authorities: [{
+        authorityId: this.authorityId,
+        signerId: this.#identity.signerId,
+      }],
+    });
   }
 
   async createBootstrap(input: EventAuthorityBootstrapInput): Promise<EventAuthorityBootstrapResult> {
