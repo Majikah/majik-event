@@ -1,24 +1,36 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { KeyId, MajikKey } from "@majikah/majik-key";
 import {
-  EventTicketLifecycle,
-  createEventTicketAdmissionService,
-  createEventTicketVerifier,
-} from "../../../src/adapters/majik-ticket/event-ticket-lifecycle.js";
-import {
+  MajikKeyRedemptionReceiptSigner,
+  TICKET_ISSUANCE_SCOPE,
+  parseAuthorityKeyId,
+  parseEventId,
+  parseIssuerId,
+  parseSignerId,
   parseVerifierId,
+  type AuthorityManifestCheckpoint,
+  type AuthorityTrustAnchor,
+  type AuthorityTrustBundle,
   type EventAttendanceDraftInput,
+  type MajikKeySignerBinding,
   type MajikTicket,
   type MajikTicketRedeemer,
   type PendingTicket,
+  type RedemptionStore,
+  type TicketRedemptionReceiptSigner,
 } from "@majikah/majik-ticket";
+import { FileRedemptionStore } from "@majikah/majik-ticket/node";
+import {
+  EventTicketLifecycle,
+  createEventTicketAdmissionService,
+  createEventTicketLifecycle,
+  createEventTicketVerifier,
+} from "../../../src/adapters/majik-ticket/event-ticket-lifecycle.js";
+import { createMajikEvent } from "../../../src/core/domain/event/majik-event.js";
 import type { MajikEvent } from "../../../src/core/domain/event/majik-event.js";
-import type {
-  AuthorityManifestCheckpoint,
-  AuthorityTrustAnchor,
-  AuthorityTrustBundle,
-  RedemptionStore,
-  TicketRedemptionReceiptSigner,
-} from "@majikah/majik-ticket";
 
 const invalidTrust = {
   trustAnchor: {} as AuthorityTrustAnchor,
@@ -126,31 +138,9 @@ describe("event ticket lifecycle factories", () => {
 });
 
 
-import { afterEach } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { KeyId, MajikKey } from "@majikah/majik-key";
-import {
-  MajikKeyRedemptionReceiptSigner,
-  parseEventId,
-  TICKET_ISSUANCE_SCOPE,
-  parseAuthorityKeyId,
-  parseIssuerId,
-  parseSignerId,
-  parseVerifierId,
-  type MajikKeySignerBinding,
-} from "@majikah/majik-ticket";
-import { FileRedemptionStore } from "@majikah/majik-ticket/node";
-import { createMajikEvent } from "../../../src/core/domain/event/majik-event.js";
-import {
-  createEventTicketAdmissionService,
-  createEventTicketLifecycle,
-  createEventTicketVerifier,
-} from "../../../src/adapters/majik-ticket/event-ticket-lifecycle.js";
-
 const E2E_PASSPHRASE = "MajikEvent-Phase6-E2E-Only!";
 const E2E_NOW = "2026-12-25T01:00:00.000Z";
+let e2eClockNow = E2E_NOW;
 const E2E_ALGORITHMS = [KeyId.ED25519, KeyId.ML_DSA_87] as const;
 const e2eKeys: MajikKey[] = [];
 const e2eDirectories: string[] = [];
@@ -164,7 +154,8 @@ afterEach(async () => {
 
 describe("event ticket lifecycle end-to-end", () => {
   it("issues, finalizes, verifies, and atomically redeems with an independent scanner service", async () => {
-    const clock = { now: () => new Date(E2E_NOW) };
+    e2eClockNow = E2E_NOW;
+    const clock = { now: () => new Date(e2eClockNow) };
     const [authorityMnemonic, issuerMnemonic, receiptMnemonic] = await Promise.all([
       MajikKey.generateMnemonic(128, "en"),
       MajikKey.generateMnemonic(128, "en"),
@@ -392,6 +383,8 @@ describe("event ticket lifecycle end-to-end", () => {
     const scannerDocument = await scanner.parse(bytes);
     const scannerAttempt = scanner.createRedemptionAttempt();
     const secondRedemption = await scanner.redeem(scannerDocument, scannerVerification, scannerAttempt);
+    // The same attempt/result must replay even after the signed validity window.
+    e2eClockNow = "2027-04-02T00:00:00.000Z";
     const retry = await scanner.redeem(scannerDocument, scannerVerification, scannerAttempt);
     expect(secondRedemption).toMatchObject({
       status: "redeemed",
