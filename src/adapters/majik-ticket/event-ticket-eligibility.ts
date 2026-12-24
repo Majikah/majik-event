@@ -44,7 +44,11 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
       readonly seatAssignments?: readonly string[];
       readonly inclusions?: readonly EventTicketInclusion[];
     };
-    const payload = snapshot.payload as {
+    const contextEnvelope = snapshot.payload as {
+      readonly state?: unknown;
+      readonly value?: unknown;
+    };
+    const payload = contextEnvelope.value as {
       readonly eventId?: unknown;
       readonly status?: unknown;
       readonly admission?: {
@@ -77,7 +81,8 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
       return outcome("denied", ticketId, MAJIK_TICKET_ERROR.UNAUTHORIZED_ISSUER,
         "Ticket eventId does not match independently authenticated event context.");
     }
-    if (payload.status !== "scheduled" && payload.status !== "ongoing") {
+    if (contextEnvelope.state !== "active" ||
+        (payload.status !== "scheduled" && payload.status !== "ongoing")) {
       return outcome("denied", ticketId, MAJIK_TICKET_ERROR.TICKET_NOT_ELIGIBLE,
         "Event lifecycle state does not currently permit admission.");
     }
