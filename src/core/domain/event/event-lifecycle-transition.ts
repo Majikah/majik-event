@@ -1,0 +1,74 @@
+import type {
+  AuthorityId,
+  IssuerId,
+  SignerId
+} from "@majikah/majik-ticket";
+import type { MajikEvent } from "./majik-event.js";
+import type { EventStatus } from "./event-status.js";
+import type { EventAuthorityContextReference } from "../authority/event-authority-state.js";
+
+/**
+ * Audit reference for the principal or system that explicitly requested a
+ * lifecycle transition. It is descriptive evidence, not a substitute for
+ * authenticated authorization by the host application.
+ */
+export type EventActorReference =
+  | {
+      readonly kind: "authority";
+      readonly authorityId: AuthorityId;
+      readonly signerId: SignerId;
+    }
+  | {
+      readonly kind: "issuer";
+      readonly issuerId: IssuerId;
+      readonly signerId: SignerId;
+    }
+  | {
+      readonly kind: "staff";
+      readonly staffId: string;
+      readonly signerId: SignerId;
+    }
+  | {
+      readonly kind: "system";
+      readonly systemId: string;
+    };
+
+export type EventMoveKind = "schedule" | "venue" | "both";
+
+/**
+ * Identifies the replacement revisions created by a move. A transition out
+ * of moved must repeat the same revision references and add both timestamps.
+ */
+export interface EventMoveReference {
+  readonly kind: EventMoveKind;
+  readonly scheduleRevision?: number;
+  readonly venueRevision?: number;
+  readonly confirmedAt?: string;
+  readonly publishedAt?: string;
+}
+
+export interface EventLifecycleTransitionInput {
+  readonly to: EventStatus;
+  readonly occurredAt: string;
+  readonly actor: EventActorReference;
+  readonly reason?: string;
+  readonly move?: EventMoveReference;
+}
+
+export interface EventLifecycleTransitionRecord {
+  readonly revision: number;
+  readonly from: EventStatus;
+  readonly to: EventStatus;
+  readonly occurredAt: string;
+  readonly actor: EventActorReference;
+  readonly reason?: string;
+  readonly move?: EventMoveReference;
+}
+
+export interface EventLifecycleTransitionResult<
+  TCustom extends object = Record<never, never>,
+> {
+  readonly event: MajikEvent<TCustom>;
+  readonly transition: EventLifecycleTransitionRecord;
+  readonly authorityContext: EventAuthorityContextReference;
+}
