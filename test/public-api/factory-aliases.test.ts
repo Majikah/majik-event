@@ -4,7 +4,7 @@ import {
   MajikEvent,
   createEvent,
   createMajikEvent,
-} from "../../src/core/domain/event/majik-event.js";
+} from "../../src/index.js";
 
 describe("MajikEvent creation factory",()=>{
   it("uses one factory implementation and returns generated recovery material exactly once",async()=>{
