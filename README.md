@@ -6,7 +6,7 @@ MajikEvent is the domain model for representing one event as a durable, independ
 
 MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
 
-> **Project status (2026-12-24):** PR #4 (package/protocol foundation) and PR #5 (lifecycle/authority foundation) are merged. Task 3's composable event-domain models, validators, aggregate operations, and tests are prepared on `feat/event-composable-domains`; local typecheck and tests remain pending. The public root facade, factory, metadata conversions, ticket issuance, persistence, and release interfaces are still future tasks. API examples below describe the intended public contract unless explicitly identified as implemented.
+> **Project status (2026-12-24):** PR #4 (package/protocol foundation) and PR #5 (lifecycle/authority foundation) are merged. Task 3's composable event-domain models, validators, aggregate operations, and tests are under Draft PR #6 (`feat/event-composable-domains`); local typecheck and tests remain pending. The public root facade, factory, metadata conversions, ticket issuance, persistence, and release interfaces are still future tasks. API examples below describe the intended public contract unless explicitly identified as implemented.
 
 ## Core idea
 

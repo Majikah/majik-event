@@ -1,6 +1,6 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 event-domain capabilities are prepared on `feat/event-composable-domains` and awaiting local verification/review. Factory/metadata, ticket issuance, event serialization, root exports, and release hardening remain outstanding.
+**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 event-domain capabilities are under Draft PR #6 (`feat/event-composable-domains`) and awaiting local verification/review. Factory/metadata, ticket issuance, event serialization, root exports, and release hardening remain outstanding.
 
 ## 1. Vision
 

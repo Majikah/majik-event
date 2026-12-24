@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 domain implementation and test coverage are prepared on `feat/event-composable-domains`; local verification remains pending. Checkboxes below reflect implemented evidence, not assumed test success.
+**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 domain implementation and test coverage are under Draft PR #6 (`feat/event-composable-domains`); local verification remains pending. Checkboxes below reflect implemented evidence, not assumed test success.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 

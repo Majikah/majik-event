@@ -1,6 +1,6 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** Package/protocol foundation (PR #4) and lifecycle/authority foundation (PR #5) are merged. The expanded event-domain implementation (Task 3) is prepared on `feat/event-composable-domains`; local typecheck and test verification remain pending.
+**Current status (2026-12-24):** Package/protocol foundation (PR #4) and lifecycle/authority foundation (PR #5) are merged. The expanded event-domain implementation (Task 3) is under Draft PR #6 (`feat/event-composable-domains`); local typecheck and test verification remain pending.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
@@ -76,4 +76,4 @@ The event-entry@1 date/session allowlist and inclusion redemption schedule do no
 - **Phase 7 — Persistence and runtime adapters:** implement an independent event-domain protocol registry/dispatcher with strict V1 selection; shared pure helpers live under src/utils.
 - **Phase 8 — Release:** expose src/majik-event.ts and src/index.ts public entry points, factories and quick aliases; verify strict type-level compatibility and package exports.
 
-Progress record (2026-12-24): PR #4 and PR #5 are merged. Task 3 domain models, validators, aggregate operations, and tests are prepared on `feat/event-composable-domains`; local verification is not yet complete. Task 4 metadata/factory, Task 5 ticket issuance, Task 6 serialization, Task 7 public exports/integration, and Task 8 release hardening remain open. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md.
+Progress record (2026-12-24): PR #4 and PR #5 are merged. Task 3 domain models, validators, aggregate operations, and tests are under Draft PR #6 (`feat/event-composable-domains`); local verification is not yet complete. Task 4 metadata/factory, Task 5 ticket issuance, Task 6 serialization, Task 7 public exports/integration, and Task 8 release hardening remain open. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md.

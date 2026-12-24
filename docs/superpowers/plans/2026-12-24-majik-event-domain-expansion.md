@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | 1 | Package/protocol foundation | Completed and merged in PR #4 |
 | 2 | Lifecycle, EventAuthority and key-source foundation | Completed and merged in PR #5 |
-| 3 | Composable event-domain models, validation, aggregate operations and scenario tests | Prepared on `feat/event-composable-domains`; typecheck/test verification pending |
+| 3 | Composable event-domain models, validation, aggregate operations and scenario tests | Under Draft PR #6; typecheck/test verification pending |
 | 4 | EventMetadata, conversions and public factory | Not started |
 | 5 | MajikTicket ticket issuance and authority operations | Not started |
 | 6 | Event-domain V1 snapshot and serialization | Not started |
