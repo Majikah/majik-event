@@ -16,7 +16,14 @@ export default defineConfig({
     server: {
       deps: {
         // This tells Vitest to fix the missing extensions for this specific library on the fly
-        inline: [/@majikah\/majik-key/, /@majikah\/majik-contact/],
+        inline: [
+        // The published Ticket adapter must be transformed with Key so both
+        // sides use the same MajikKey constructor for its strict instanceof guard.
+        /@majikah\/majik-ticket/,
+        /@majikah\/majik-key/,
+        /@majikah\/majik-signature/,
+        /@majikah\/majik-contact/,
+      ],
       },
     },
   },
