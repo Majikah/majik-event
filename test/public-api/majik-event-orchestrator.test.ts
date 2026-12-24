@@ -49,6 +49,38 @@ describe("MajikEvent domain orchestration",()=>{
   event.transitionLifecycle({to:"ongoing",occurredAt:"2026-12-24T02:00:00.000Z",actor});
   expect(event.status).toBe("ongoing");expect(event.lifecycle.history).toHaveLength(2);
  });
+ it("derives display metadata from canonical state without including lifecycle or admission claims",()=>{
+  const schedule=createEventSchedule({timeZone:"Asia/Manila",dates:[{
+   dateId:"opening",calendarDate:"2027-06-01",startsAt:"2027-06-01T10:00:00+08:00",endsAt:"2027-06-01T18:00:00+08:00"
+  }]});
+  const event=createTestEvent({
+   details:{name:"Metadata Festival",description:"Public description",websiteUrl:"https://example.org",color:"#AABBCC"},
+   category:"festival",schedule,
+   venue:parseEventVenue({type:"physical",venueId:"hall",name:"Main Hall",address:{city:"Manila",country:"Philippines"}}),
+   content:{organizers:[{organizerId:"org-1",name:"Community Org"}]},
+  });
+  expect(event.metadata).toMatchObject({
+   name:"Metadata Festival",category:"festival",startsAt:"2027-06-01T02:00:00.000Z",
+   endsAt:"2027-06-01T10:00:00.000Z",timeZone:"Asia/Manila",color:"#AABBCC",
+   venue:{name:"Main Hall",city:"Manila",country:"Philippines"},organizer:{name:"Community Org"}
+  });
+  expect(event.metadata).not.toHaveProperty("status");
+  expect(event.metadata).not.toHaveProperty("access");
+  expect(event.metadata).not.toHaveProperty("gateId");
+ });
+ it("uses session timestamps when date-level timestamps are absent",()=>{
+  const schedule=createEventSchedule({
+   timeZone:"Asia/Manila",
+   dates:[{dateId:"day-1",calendarDate:"2027-06-01"}],
+   sessions:[{
+    sessionId:"opening",dateId:"day-1",name:"Opening session",
+    startsAt:"2027-06-01T10:00:00+08:00",endsAt:"2027-06-01T12:00:00+08:00"
+   }]
+  });
+  const event=createTestEvent({details:{name:"Session-only schedule"},schedule});
+  expect(event.metadata.startsAt).toBe("2027-06-01T02:00:00.000Z");
+  expect(event.metadata.endsAt).toBe("2027-06-01T04:00:00.000Z");
+ });
  it("returns immutable domain projections",()=>{
   const event=createTestEvent();
   expect(Object.isFrozen(event.details)).toBe(true);expect(Object.isFrozen(event.content.tags)).toBe(true);

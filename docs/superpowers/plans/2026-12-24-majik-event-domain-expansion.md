@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | 1 | Package/protocol foundation | Completed and merged in PR #4 |
 | 2 | Lifecycle, EventAuthority and key-source foundation | Completed and merged in PR #5 |
-| 3 | Composable event-domain models, validation, aggregate operations and scenario tests | Under Draft PR #6; typecheck/test verification pending |
+| 3 | Composable event-domain models, validation, aggregate operations and scenario tests | Merged (PR #6) |
 | 4 | EventMetadata, conversions and public factory | Not started |
 | 5 | MajikTicket ticket issuance and authority operations | Not started |
 | 6 | Event-domain V1 snapshot and serialization | Not started |
@@ -398,6 +398,8 @@ Tests must include combinations, not only isolated rows; for example a multi-day
 
 ## Task 4: Generic EventMetadata, creation factory and pure TicketMetadata conversions
 
+**Implementation status (2026-12-24):** Implemented in PR #7 (`feat/event-metadata-factory`); first local check feedback has been addressed in a follow-up commit; rerun `npm run check` to verify. MajikTicket 1.0.0 requires `startsAt` whenever event `name` is present in runtime metadata, so event-to-ticket conversion explicitly rejects unscheduled drafts while the event metadata parser continues to support them. Event-level timestamps derive from both date and session values. The MajikTicket-reserved `metadataRefreshUrl` is intentionally excluded from Task 4's metadata contract and rejected during parsing. MajikTicket's 64 KiB limit applies to embedded image byte payloads, not to an aggregate serialized metadata byte count; the event parser enforces the per-image bound without inventing a stricter aggregate limit.
+
 **Files**
 - Create: src/core/domain/metadata/index.ts
 - Create: src/core/domain/metadata/event-metadata.ts
@@ -414,14 +416,14 @@ Tests must include combinations, not only isolated rows; for example a multi-day
 **Interfaces**
 - EventMetadataRequiredFields has required name.
 - EventMetadataOptionalFields includes optional category, startsAt, endsAt, timeZone, color, price, venue, image, displayReference, websiteUrl, description and public organizer display fields.
-- EventMetadataExtension is a readonly custom-field record whose values conform to MajikTicket's exported TicketMetadataValue.
+- EventMetadataExtension is a readonly custom-field record whose values conform to MajikTicket's JSON-only `TicketJsonValue` contract. Its built-in `price` accepts `MajikMoney`; this matches MajikTicket 1.0.0's event-specific runtime validator rather than the broader general-purpose `TicketMetadataValue` union.
 - EventMetadata<TCustom> is readonly composition of required fields, optional fields and caller-typed custom fields. Custom keys cannot shadow reserved built-in keys.
 - Export eventMetadataToTicketMetadata(metadata), parseEventMetadata(input: unknown, extensionParser?), and eventMetadataFromTicketMetadata(metadata, extensionParser?). This task adds the static `MajikEvent.create()`, `MajikEvent.parseMetadata()`, `MajikEvent.fromTicketMetadata()`, instance `toTicketMetadata()`, `createMajikEvent()` and `createEvent` factory aliases once the aggregate root and domain inputs exist.
 
 Steps:
 1. Write failing tests for required name, unscheduled draft metadata without startsAt, optional fields, custom field round-tripping, reserved-key collision and TicketMetadata compatibility.
 2. Run the tests and observe failure.
-3. Implement explicit required/optional interfaces and the generic extension type. Use the public TicketMetadataValue and TicketMetadata types from MajikTicket; do not use MajikTicket's EventMetadata alias.
+3. Implement explicit required/optional interfaces and the generic extension type. Use the public TicketJsonValue and TicketMetadata types from MajikTicket; do not use MajikTicket's EventMetadata alias. Use MajikMoney for the built-in price field.
 4. Implement safe parsing from unknown: validate plain objects, field formats, nested values, supported byte/money values where accepted, prototypes/accessors/cycles, secret-bearing property names and reserved-key collisions. Use an explicit extension parser when custom application fields need stronger validation.
 5. Implement detached pure conversions. Preserve valid custom display fields without converting them into signed claims.
 6. Wire the pure conversion/parser functions into `MajikEvent` and implement the typed create input/result and factory aliases. Ensure create, createMajikEvent and createEvent use one factory implementation; run runtime and type-level tests; commit.
