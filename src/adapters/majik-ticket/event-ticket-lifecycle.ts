@@ -108,14 +108,12 @@ export class EventTicketVerifier {
   ): Promise<TicketVerificationResult> {
     const document = isBinary(input) ? await this.#ticket.parse(input) : input;
     const scanContext = parseScanContext(context);
-    const holderPublicKeyFingerprint =
-      scanContext.holderPublicKeyFingerprint as EventTicketVerificationContext["holderPublicKeyFingerprint"] | undefined;
     return this.#ticket.verifier.verify(document, {
       verifierId: this.verifierId,
-      profileContext: scanContext,
-      ...(holderPublicKeyFingerprint === undefined
+      profileContext: scanContext.profileContext,
+      ...(scanContext.holderPublicKeyFingerprint === undefined
         ? {}
-        : { holderPublicKeyFingerprint }),
+        : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
     });
   }
 }
@@ -156,14 +154,12 @@ export class EventTicketAdmissionService {
   ): Promise<TicketVerificationResult> {
     const document = isBinary(input) ? await this.#ticket.parse(input) : input;
     const scanContext = parseScanContext(context);
-    const holderPublicKeyFingerprint =
-      scanContext.holderPublicKeyFingerprint as EventTicketVerificationContext["holderPublicKeyFingerprint"] | undefined;
     return this.#ticket.verifier.verify(document, {
       verifierId: this.verifierId,
-      profileContext: scanContext,
-      ...(holderPublicKeyFingerprint === undefined
+      profileContext: scanContext.profileContext,
+      ...(scanContext.holderPublicKeyFingerprint === undefined
         ? {}
-        : { holderPublicKeyFingerprint }),
+        : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
     });
   }
 
@@ -567,7 +563,12 @@ export async function createEventTicketLifecycle<
   return new EventTicketLifecycle(event, ticket, redeemer, verifierId);
 }
 
-function parseScanContext(context: EventTicketVerificationContext): Readonly<Record<string, unknown>> {
+interface ParsedEventTicketScanContext {
+  readonly profileContext: Readonly<Record<string, unknown>>;
+  readonly holderPublicKeyFingerprint?: EventTicketVerificationContext["holderPublicKeyFingerprint"];
+}
+
+function parseScanContext(context: EventTicketVerificationContext): ParsedEventTicketScanContext {
   try {
     if (!isPlainDataRecord(context)) {
       throw new TypeError("Scan context must be a plain data object without accessors.");
@@ -576,14 +577,9 @@ function parseScanContext(context: EventTicketVerificationContext): Readonly<Rec
     const expectedEventId = parseEventId(
       readRequiredDataProperty(context, "expectedEventId"),
     );
-    const result: Record<string, unknown> = { expectedEventId };
+    const profileContext: Record<string, unknown> = { expectedEventId };
 
-    for (const field of [
-      "calendarDate",
-      "sessionId",
-      "gateId",
-      "holderPublicKeyFingerprint",
-    ] as const) {
+    for (const field of ["calendarDate", "sessionId", "gateId"] as const) {
       const value = readOptionalDataProperty(context, field);
       if (value === undefined) continue;
       if (
@@ -594,11 +590,22 @@ function parseScanContext(context: EventTicketVerificationContext): Readonly<Rec
       ) {
         throw new TypeError("Scan context " + field + " must be a non-empty bounded string.");
       }
-      result[field] = value;
+      profileContext[field] = value;
     }
 
-    const calendarDate = result.calendarDate;
-    const sessionId = result.sessionId;
+    const holderFingerprint = readOptionalDataProperty(context, "holderPublicKeyFingerprint");
+    if (
+      holderFingerprint !== undefined &&
+      (typeof holderFingerprint !== "string" ||
+        holderFingerprint.length === 0 ||
+        holderFingerprint.trim() !== holderFingerprint ||
+        holderFingerprint.length > 256)
+    ) {
+      throw new TypeError("Scan context holderPublicKeyFingerprint must be a non-empty bounded string.");
+    }
+
+    const calendarDate = profileContext.calendarDate;
+    const sessionId = profileContext.sessionId;
     if (calendarDate !== undefined && !isCalendarDate(calendarDate as string)) {
       throw new TypeError("Scan context calendarDate must be a real YYYY-MM-DD calendar date.");
     }
@@ -606,7 +613,12 @@ function parseScanContext(context: EventTicketVerificationContext): Readonly<Rec
       throw new TypeError("Supply calendarDate for date access or session access, not both.");
     }
 
-    return Object.freeze(result);
+    return Object.freeze({
+      profileContext: Object.freeze(profileContext),
+      ...(holderFingerprint === undefined
+        ? {}
+        : { holderPublicKeyFingerprint: holderFingerprint as EventTicketVerificationContext["holderPublicKeyFingerprint"] }),
+    });
   } catch (cause) {
     if (cause instanceof TypeError) throw cause;
     throw new TypeError("Scan context could not be read as a safe data object.", { cause });
