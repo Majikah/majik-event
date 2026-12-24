@@ -73,6 +73,31 @@ describe("MajikEvent V1 persistence", () => {
     created.event.authority.lock();
   });
 
+  it("returns detached binary content from the public event snapshot", async () => {
+    const mnemonic = await MajikKey.generateMnemonic(128, "en");
+    const key = await MajikKey.create(mnemonic, PASSPHRASE, "Detached snapshot event");
+    const created = await MajikEvent.create({
+      keySource: { kind: "instance", key },
+      details: { name: "Detached snapshot event" },
+      content: {
+        images: [{
+          type: "binary",
+          mediaType: "image/png",
+          data: new Uint8Array([1, 2, 3]),
+        }],
+      },
+    });
+    const snapshot = created.event.toSnapshot();
+    const image = snapshot.content.images[0];
+    if (image?.type !== "binary") throw new Error("Expected a binary event image.");
+    image.data[0] = 255;
+
+    const eventImage = created.event.content.images[0];
+    if (eventImage?.type !== "binary") throw new Error("Expected a binary event image.");
+    expect(eventImage.data).toEqual(new Uint8Array([1, 2, 3]));
+    created.event.authority.lock();
+  });
+
   it("round-trips event state and restores its dedicated MajikKey locked", async () => {
     const { event, key } = await createEvent();
     await event.authority.createBootstrap(bootstrapInput());

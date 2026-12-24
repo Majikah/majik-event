@@ -144,8 +144,8 @@ export class MajikEvent<TCustom extends EventMetadataExtension=Record<never,neve
    ...(this.#seating===undefined?{}:{seating:this.seating!}),
    admission:this.admission,
    benefits:this.benefits,
-   content:this.content,
-   metadataExtensions:this.metadataExtensions,
+   content:parseEventContent(this.content),
+   metadataExtensions:parseMetadataExtensions<TCustom>(this.metadataExtensions),
    authority:this.#authority.toSnapshot(),
   });
  }

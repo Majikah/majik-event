@@ -4,6 +4,7 @@ import {
   mkdir,
   open,
   readFile,
+  readdir,
   rename,
   rm,
 } from "node:fs/promises";
@@ -22,8 +23,8 @@ const MANIFEST_VERSION = 1;
 const MAX_EVENT_BYTES = 32 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 const MAX_RECORDS = 100_000;
-const EVENT_FILENAME_PATTERN = /^[0-9a-f-]{36}\.mjkevt$/;
-const FINGERPRINT_PATTERN = /^[A-Za-z0-9+/_=-]{16,512}$/;
+const EVENT_FILENAME_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.mjkevt$/;
+const FINGERPRINT_PATTERN = /^[A-Za-z0-9+/_=:.-]{16,512}$/;
 
 interface StoredEventEntry {
   readonly eventId: string;
@@ -230,6 +231,12 @@ export class NodeFileEventRepository implements EventRepository {
   }
 
   async #withLock<T>(operation: () => Promise<T>): Promise<T> {
+    const rootStat = await lstat(this.#directory);
+    const eventsStat = await lstat(this.#eventsDirectory);
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink() ||
+        !eventsStat.isDirectory() || eventsStat.isSymbolicLink()) {
+      throw new TypeError("Node file repository directories must remain real, non-symbolic directories.");
+    }
     const handle = await this.#acquireLock();
     try {
       return await operation();
@@ -268,6 +275,14 @@ export class NodeFileEventRepository implements EventRepository {
   }
 
   async #readManifest(): Promise<RepositoryManifest> {
+    try {
+      const stat = await lstat(this.#manifestPath);
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        throw new TypeError("Node file repository manifest must be a regular file.");
+      }
+    } catch (error) {
+      if (!isNotFoundError(error)) throw error;
+    }
     let source: string;
     try {
       const bytes = await readFile(this.#manifestPath);
@@ -277,7 +292,9 @@ export class NodeFileEventRepository implements EventRepository {
       source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch (error) {
       if (isNotFoundError(error)) {
-        return Object.freeze({ schema: MANIFEST_SCHEMA, version: MANIFEST_VERSION, events: Object.freeze([]) });
+        const empty = Object.freeze({ schema: MANIFEST_SCHEMA, version: MANIFEST_VERSION, events: Object.freeze([]) });
+        await this.#cleanupOrphans(empty);
+        return empty;
       }
       throw error;
     }
@@ -288,7 +305,28 @@ export class NodeFileEventRepository implements EventRepository {
     } catch {
       throw new TypeError("Node file repository manifest is malformed JSON.");
     }
-    return validateManifest(value);
+    const manifest = validateManifest(value);
+    if (JSON.stringify(manifest) !== source) {
+      throw new TypeError("Node file repository manifest must use its canonical, duplicate-free JSON representation.");
+    }
+    await this.#cleanupOrphans(manifest);
+    return manifest;
+  }
+
+  async #cleanupOrphans(manifest: RepositoryManifest): Promise<void> {
+    const referenced = new Set(manifest.events.map((entry) => entry.filename));
+    const eventFiles = await readdir(this.#eventsDirectory);
+    for (const filename of eventFiles) {
+      if (EVENT_FILENAME_PATTERN.test(filename) && !referenced.has(filename)) {
+        await rm(join(this.#eventsDirectory, filename), { force: true }).catch(() => undefined);
+      }
+    }
+    const rootFiles = await readdir(this.#directory);
+    for (const filename of rootFiles) {
+      if (/^manifest\\.json\\.[0-9a-f-]{36}\\.tmp$/.test(filename)) {
+        await rm(join(this.#directory, filename), { force: true }).catch(() => undefined);
+      }
+    }
   }
 
   async #writeManifest(manifest: RepositoryManifest): Promise<void> {
@@ -318,6 +356,10 @@ export class NodeFileEventRepository implements EventRepository {
 
   async #readRecord(entry: StoredEventEntry): Promise<EventRepositoryRecord> {
     const path = join(this.#eventsDirectory, entry.filename);
+    const stat = await lstat(path);
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new TypeError("Stored MajikEvent payload must be a regular file.");
+    }
     const bytes = await readFile(path);
     if (bytes.byteLength !== entry.byteLength ||
         createHash("sha256").update(bytes).digest("base64url") !== entry.digest) {
