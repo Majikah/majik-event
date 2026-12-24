@@ -44,4 +44,6 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - Replace the lifecycle test's unsupported MajikTicket root import with a test-local Majik Signature-backed receipt signer using the declared public package API.
 - Derive lifecycle end-to-end test timestamps, delegation windows, and event dates from the runtime clock so issuer manifest revisions remain monotonic and the expiry/retry case remains within the trust window.
 
+### Integration note
 
+- The Phase 6 end-to-end test currently exposes a MajikTicket 1.0.0 signer-trust forwarding defect. The upstream fix is tracked in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52); MajikEvent's dependency update and complete verification remain pending until a corrected release is available.
