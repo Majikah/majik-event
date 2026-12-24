@@ -80,7 +80,7 @@ export class MajikEvent<TCustom extends object=Record<never,never>>{
   assertEventAdmissionCompatible(admission,{...(this.#schedule===undefined?{}:{schedule:this.#schedule}),...(seating===undefined?{}:{seating})});this.#admission=admission;this.#seating=seating;this.#benefits=benefits;
  }
  /** @internal Ticket issuance guard shared by later issuance surfaces. */
- assertCanIssueTicket():void{assertEventCanIssueTicket(this.#lifecycle);validateEventAdmission(this.#admission,{...(this.#schedule===undefined?{}:{schedule:this.#schedule}),...(this.#seating===undefined?{}:{seating:this.#seating})});}
+ assertCanIssueTicket():void{assertEventCanIssueTicket(this.#lifecycle);validateEventAdmission(this.#admission,{...(this.#schedule===undefined?{}:{schedule:this.#schedule}),...(this.#seating===undefined?{}:{seating:this.#seating}),...(this.#venue===undefined?{}:{venue:this.#venue})});}
 }
 /** @internal */
 export function createMajikEventShell<TCustom extends object>(state:MajikEventInternalState<TCustom>,authority:EventAuthority):MajikEvent<TCustom>{return MajikEvent.fromValidatedState(state,authority);}
