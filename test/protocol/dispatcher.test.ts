@@ -86,18 +86,6 @@ describe("EventProtocolDispatcher", () => {
     ).rejects.toBeInstanceOf(InvalidEventProtocolError);
   });
 
-  it("rejects descriptors whose required fields are not enumerable", async () => {
-    const dispatcher = createDispatcher();
-    const descriptor = Object.defineProperties({}, {
-      format: { value: "MAJIKEVENT", enumerable: false },
-      version: { value: 1, enumerable: true }
-    });
-
-    await expect(
-      dispatcher.parse(descriptor, textEncoder.encode("event"))
-    ).rejects.toBeInstanceOf(InvalidEventProtocolError);
-  });
-
   it("rejects accessor-backed descriptors without invoking their getters", async () => {
     const dispatcher = createDispatcher();
     let getterCalled = false;

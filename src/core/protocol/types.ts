@@ -64,9 +64,14 @@ export function parseEventProtocolDescriptor(value: unknown): EventProtocolDescr
   const formatProperty = getOwnDataProperty(value, "format");
   const versionProperty = getOwnDataProperty(value, "version");
 
-  if (formatProperty.kind !== "data" || versionProperty.kind !== "data") {
+  if (
+    formatProperty.kind !== "data" ||
+    versionProperty.kind !== "data" ||
+    !formatProperty.enumerable ||
+    !versionProperty.enumerable
+  ) {
     throw new InvalidEventProtocolError(
-      "Protocol descriptor properties must be own data properties."
+      "Protocol descriptor properties must be own enumerable data properties."
     );
   }
 

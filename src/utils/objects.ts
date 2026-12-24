@@ -1,7 +1,7 @@
 export type OwnDataPropertyResult =
   | { readonly kind: "missing" }
   | { readonly kind: "accessor" }
-  | { readonly kind: "data"; readonly value: unknown };
+  | { readonly kind: "data"; readonly value: unknown; readonly enumerable: boolean };
 
 export function hasOwn(value: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key);
@@ -39,5 +39,9 @@ export function getOwnDataProperty(
     return { kind: "accessor" };
   }
 
-  return { kind: "data", value: descriptor.value };
+  return {
+    kind: "data",
+    value: descriptor.value,
+    enumerable: descriptor.enumerable === true
+  };
 }

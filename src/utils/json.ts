@@ -50,7 +50,11 @@ export function isJsonValue(value: unknown): value is JsonValue {
 
         for (let index = 0; index < candidate.length; index += 1) {
           const property = getOwnDataProperty(candidate, String(index));
-          if (property.kind !== "data" || !visit(property.value)) {
+          if (
+            property.kind !== "data" ||
+            !property.enumerable ||
+            !visit(property.value)
+          ) {
             return false;
           }
         }
@@ -75,7 +79,11 @@ export function isJsonValue(value: unknown): value is JsonValue {
         }
 
         const property = getOwnDataProperty(candidate, key);
-        if (property.kind !== "data" || !visit(property.value)) {
+        if (
+          property.kind !== "data" ||
+          !property.enumerable ||
+          !visit(property.value)
+        ) {
           return false;
         }
       }
