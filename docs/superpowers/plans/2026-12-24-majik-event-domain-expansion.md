@@ -376,9 +376,9 @@ export type EventPartySizeInput =
       readonly partySize?: never;
     };
 
-export interface EventTicketIssueInput<
+export type EventTicketIssueInput<
   TCustom extends EventMetadataExtension = Record<never, never>,
-> extends EventPartySizeInput {
+> = EventPartySizeInput & {
   readonly issuerId: IssuerId;
   readonly attendanceMode: EventAttendanceMode;
   readonly access: EventAccess;
@@ -394,7 +394,7 @@ export interface EventTicketIssueInput<
   readonly transferPolicy?: TicketTransferPolicy;
   readonly supersedes?: TicketSupersessionReference;
   readonly metadata?: EventMetadata<TCustom>;
-}
+};
 
 export type EventTicketDraftInput<
   TCustom extends EventMetadataExtension = Record<never, never>,
