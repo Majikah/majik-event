@@ -289,3 +289,13 @@ The first reported Phase 6 Windows `npm run check` exposed exact-optional profil
 The next reported Windows run passed TypeScript and 234 of 235 tests, then failed when lifecycle signer preflight requested the newly delegated roster at the injected test time. `EventAuthority.delegateIssuer()` timestamps its signed manifest using the system clock; the fixture's injected clock was still one second before that manifest. The test now advances its injected clock to one second after the exact signed delegation-manifest timestamp before constructing the lifecycle. The trust resolver and historical-roster authorization checks remain enabled.
 
 - [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
+
+## Phase 6 upstream dependency blocker — MajikTicket signer trust (2026-12-25)
+
+The next Windows run passes TypeScript and reaches the E2E issuance path, where the pinned MajikTicket 1.0.0 `MajikTicketIssuanceCoordinator` calls `TrustResolver.resolveSigner()` without forwarding the ticket-pinned roster, signer role/principal, or frozen ticket issuance time. `AuthorityTrustService` therefore cannot validate the issuer delegation and correctly fails closed.
+
+The upstream correction is proposed in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52). It forwards the exact roster version/digest, role/principal, issuer `ticket.issue` scope, and `snapshot.issuedAt`, with regression coverage.
+
+- [ ] Merge and release the MajikTicket correction.
+- [ ] Update MajikEvent's pinned MajikTicket dependency and lockfile to the corrected release.
+- [ ] Rerun the complete Windows `npm run check` and `npm run docs:api`.
