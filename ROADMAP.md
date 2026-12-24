@@ -1,6 +1,6 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** PRs #4–#8 are merged. Task 5's event-entry@1 integration and EventAuthority lifecycle are merged; the earlier local verification follow-up is not treated as a verified full-suite pass. Phase 7 is being completed in one consolidated PR on `feat/event-persistence-v1`: V1 snapshot encoding/restore, encrypted MajikKey persistence, and the host-owned repository contract. Local verification is pending.
+**Current status (2026-12-24):** PRs #4–#8 are merged. Task 5's event-entry@1 integration and EventAuthority lifecycle are merged; the earlier local verification follow-up is not treated as a verified full-suite pass. Phase 7 is being completed in one consolidated PR on `feat/event-persistence-v1`: strict V1 snapshot encoding/restore, encrypted MajikKey persistence, the host-owned repository contract, and a Node filesystem reference adapter. Local verification is pending.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-24):** PRs #4–#8 are merged. Tasks 1–5 are implemented; prior local verification follow-ups are recorded without claiming a full-suite pass. Phase 7 persistence implementation is consolidated on `feat/event-persistence-v1` for PR #9; local verification is pending. Checkboxes reflect implementation evidence, not assumed test success.
+**Status (2026-12-24):** PRs #4–#8 are merged. Tasks 1–5 are implemented; prior local verification follow-ups are recorded without claiming a full-suite pass. Phase 7 V1 persistence, repository contract, and Node filesystem adapter are consolidated on `feat/event-persistence-v1` for PR #9; local verification is pending. Checkboxes reflect implementation evidence, not assumed test success.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
@@ -40,7 +40,6 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] NodeFileEventRepository validates serialized event identity before indexing, serializes operations with an exclusive cross-process lock, commits through an atomic canonical manifest, verifies SHA-256 payload integrity, and supports same-event key rotation.
 - [x] Node repository recovery removes unreferenced payloads and interrupted manifest temporary files while holding the repository lock.
 - [ ] Browser/database storage adapters: defer until a consumer defines transaction, durability and concurrency requirements.
-- [ ] Browser/database storage adapters: defer until a consumer establishes platform-specific persistence and concurrency requirements.
 - [ ] Local `npm run check` verification for the consolidated PR #9.
 
 ## Repository foundation
