@@ -21,6 +21,10 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - `npm run check` includes build-artifact and package-content verification through `npm run test:package`.
 - Public API tests import through the root source entry point instead of deep aggregate implementation paths.
 
+### Fixed
+
+- Align the Phase 6 lifecycle E2E clock with the signed issuer-delegation manifest timestamp before testing roster authorization.
+
 ### Security
 
 - Node filesystem storage is no longer part of the package root import graph; it is an explicit Node-only subpath.
