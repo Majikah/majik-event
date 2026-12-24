@@ -14,7 +14,8 @@ import {
   type ClockProvider,
   type EventAttendanceDraftInput,
   type EventId,
-  type FinalizedTicket,
+  FinalizedTicket,
+  type FinalizedTicketData,
   type HolderSignerResolver,
   type MajikKeySignerBinding,
   type MajikTicketDocument,
@@ -130,6 +131,7 @@ export class EventTicketVerifier {
 export class EventTicketAdmissionService {
   readonly #ticket: MajikTicket;
   readonly #redeemer: MajikTicketRedeemer;
+  readonly #profiles?: TicketProfileRegistry;
   readonly authorityId: string;
   readonly verifierId: VerifierId;
 
@@ -139,9 +141,11 @@ export class EventTicketAdmissionService {
     redeemer: MajikTicketRedeemer,
     authorityId: string,
     verifierId: VerifierId,
+    profiles?: TicketProfileRegistry,
   ) {
     this.#ticket = ticket;
     this.#redeemer = redeemer;
+    this.#profiles = profiles;
     this.authorityId = authorityId;
     this.verifierId = verifierId;
   }
@@ -172,23 +176,25 @@ export class EventTicketAdmissionService {
     return this.#redeemer.createAttempt();
   }
 
-  /** Redeem only a finalized event-entry ticket for this authority after current verification. */
+  /**
+   * Re-verify a scanner-parsed event ticket against current independent
+   * context, convert its complete proof bundle to FinalizedTicket, then redeem.
+   */
   async redeem(
-    ticket: FinalizedTicket,
+    ticket: MajikTicketDocument,
     context: EventTicketVerificationContext,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
     if (ticket.authorityId !== this.authorityId || ticket.profile.id !== "event-entry") {
-      throw new TypeError("Redemption accepts only finalized event-entry tickets for this authority.");
+      throw new TypeError("Redemption accepts only event-entry documents for this authority.");
     }
-    // Re-verify at the redemption boundary. Never trust a caller-supplied
-    // verification object as an admission capability.
     const verification = await this.verify(ticket, context);
     if (verification.status !== "valid" || verification.eligible !== true ||
         verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
       throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
     }
-    return this.#redeemer.redeem(ticket, verification, this.verifierId, attempt);
+    const finalized = toFinalizedTicket(ticket, this.#profiles);
+    return this.#redeemer.redeem(finalized, verification, this.verifierId, attempt);
   }
 }
 
@@ -204,6 +210,7 @@ export class EventTicketLifecycle<
   readonly #ticket: MajikTicket;
   readonly #verifier: EventTicketVerifier;
   readonly #redeemer: MajikTicketRedeemer;
+  readonly #profiles?: TicketProfileRegistry;
   readonly verifierId: VerifierId;
 
   /** @internal Construct through createEventTicketLifecycle. */
@@ -212,10 +219,12 @@ export class EventTicketLifecycle<
     ticket: MajikTicket,
     redeemer: MajikTicketRedeemer,
     verifierId: VerifierId,
+    profiles?: TicketProfileRegistry,
   ) {
     this.#event = event;
     this.#ticket = ticket;
     this.#redeemer = redeemer;
+    this.#profiles = profiles;
     this.verifierId = verifierId;
     this.#verifier = new EventTicketVerifier(ticket, verifierId);
   }
@@ -282,26 +291,25 @@ export class EventTicketLifecycle<
   }
 
   /**
-   * Re-verify the finalized ticket against independent scanner context, then
-   * consume one ticket-wide use. This does not allocate seats or enforce
-   * per-date/session/inclusion quotas.
+   * Re-verify a parsed document against independent scanner context, convert
+   * its complete proof bundle to FinalizedTicket, then consume one ticket-wide
+   * use. This does not allocate seats or enforce scoped quotas.
    */
   async redeem(
-    ticket: FinalizedTicket,
+    ticket: MajikTicketDocument,
     context: EventTicketVerificationContext,
     attempt?: TicketRedemptionAttempt,
   ): Promise<RedemptionResult> {
     if (ticket.authorityId !== this.#event.authorityId || ticket.profile.id !== "event-entry") {
-      throw new TypeError("Redemption accepts only finalized event-entry tickets for this event authority.");
+      throw new TypeError("Redemption accepts only event-entry documents for this event authority.");
     }
-    // Re-verify at the redemption boundary. A previous result or a caller-
-    // fabricated object must never act as an admission capability.
     const verification = await this.verify(ticket, context);
     if (verification.status !== "valid" || verification.eligible !== true ||
         verification.authorityTrusted !== true || verification.contextFreshness !== "current") {
       throw new TypeError("Redemption requires a valid ticket with current authenticated event context.");
     }
-    return this.#redeemer.redeem(ticket, verification, this.verifierId, attempt);
+    const finalized = toFinalizedTicket(ticket, this.#profiles);
+    return this.#redeemer.redeem(finalized, verification, this.verifierId, attempt);
   }
 }
 
@@ -412,6 +420,7 @@ export async function createEventTicketAdmissionService(
     redeemer,
     authenticated.authorityId,
     verifierId,
+    options.profiles,
   );
 }
 
@@ -584,12 +593,23 @@ export async function createEventTicketLifecycle<
     verifier: new MajikTicketVerifier(verificationService),
     redeemer,
   });
-  return new EventTicketLifecycle(event, ticket, redeemer, verifierId);
+  return new EventTicketLifecycle(event, ticket, redeemer, verifierId, profiles);
 }
 
 interface ParsedEventTicketScanContext {
   readonly profileContext: Readonly<Record<string, unknown>>;
   readonly holderPublicKeyFingerprint?: EventTicketVerificationContext["holderPublicKeyFingerprint"];
+}
+
+function toFinalizedTicket(
+  document: MajikTicketDocument,
+  profiles?: TicketProfileRegistry,
+): FinalizedTicket {
+  const data = document.toData();
+  if (!data.proofs) {
+    throw new TypeError("Redemption requires a parsed document with a complete finalized proof bundle.");
+  }
+  return new FinalizedTicket(data as FinalizedTicketData, profiles);
 }
 
 function parseScanContext(context: EventTicketVerificationContext): ParsedEventTicketScanContext {

@@ -378,9 +378,10 @@ describe("event ticket lifecycle end-to-end", () => {
       contextFreshness: "current",
     });
 
+    const scannerDocument = await scanner.parse(bytes);
     const scannerAttempt = scanner.createRedemptionAttempt();
-    const secondRedemption = await scanner.redeem(finalized, scanContext, scannerAttempt);
-    const retry = await scanner.redeem(finalized, scanContext, scannerAttempt);
+    const secondRedemption = await scanner.redeem(scannerDocument, scanContext, scannerAttempt);
+    const retry = await scanner.redeem(scannerDocument, scanContext, scannerAttempt);
     expect(secondRedemption).toMatchObject({
       status: "redeemed",
       ordinal: 2,
