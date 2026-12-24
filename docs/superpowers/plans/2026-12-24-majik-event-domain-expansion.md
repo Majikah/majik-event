@@ -825,15 +825,10 @@ export declare class MajikEvent<
 
 ### Exact `EventAuthority` component contract
 
-The root's `authority` property exposes this safe component, not the MajikKey instance:
+The root's `authority` property exposes this safe interface, not the MajikKey instance. The concrete `EventAuthorityImpl` and its `#majikKey` field remain module-private:
 
 ~~~ts
-export declare class EventAuthority {
-  private constructor(
-    state: EventAuthorityInternalState,
-    key: MajikKey,
-  );
-
+export interface EventAuthority {
   readonly authorityId: AuthorityId;
   readonly identity: Readonly<EventAuthorityIdentity>;
   readonly state: Readonly<EventAuthorityState>;
@@ -1096,7 +1091,7 @@ This is the required type inventory. A public type must be exported from its sub
 | `domain/event/event-lifecycle.ts` | `EventLifecycle`, `EventLifecycleSnapshot`. |
 | `domain/event/event-snapshot.ts` | `MajikEventSnapshot<TCustom>`. It contains canonical event state and `metadataExtensions`; it excludes derived metadata duplication, all key material and adapter instances. |
 | `domain/authority/majik-event-key-source.ts` | `MajikEventKeySource` (generate, mnemonic, instance, dangerous-json). |
-| `domain/authority/event-authority.ts` | `EventAuthority`. Its constructor and MajikKey field are private; consumers obtain it only through `MajikEvent.create()` or `MajikEvent.restore()`. |
+| `domain/authority/event-authority.ts` | Public `EventAuthority` interface. The concrete `EventAuthorityImpl`, its constructor and `#majikKey` field are private; consumers obtain the component only through `MajikEvent.create()` or `MajikEvent.restore()`. |
 | `domain/authority/event-authority-identity.ts` | `EventAuthorityIdentity`. |
 | `domain/authority/event-authority-state.ts` | `EventAuthorityState`, `EventAuthorityKeyState`, `EventAuthorityContextReference` (type alias to MajikTicket's `AuthorityContextReference`). |
 | `domain/authority/event-authority-bootstrap.ts` | `EventAuthorityBootstrapInput`, `EventAuthorityBootstrapResult`. Artifact members use MajikTicket's exported public types. |
