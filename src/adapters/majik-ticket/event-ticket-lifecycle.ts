@@ -97,6 +97,7 @@ export class EventTicketVerifier {
   constructor(ticket: MajikTicket, verifierId: VerifierId) {
     this.#ticket = ticket;
     this.verifierId = verifierId;
+    eventTicketVerifierTokens.set(this, Object.freeze({}));
   }
 
   /** Parsing is not signature verification or admission authorization. */
@@ -121,7 +122,7 @@ export class EventTicketVerifier {
         ? {}
         : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
     });
-    return registerVerifiedResult(result);
+    return registerVerifiedResult(result, eventTicketVerifierTokens.get(this)!);
   }
 }
 
@@ -134,6 +135,7 @@ export class EventTicketAdmissionService {
   readonly #ticket: MajikTicket;
   readonly #redeemer: MajikTicketRedeemer;
   readonly #profiles?: TicketProfileRegistry;
+  readonly #verificationToken: object = Object.freeze({});
   readonly authorityId: string;
   readonly verifierId: VerifierId;
 
@@ -171,7 +173,7 @@ export class EventTicketAdmissionService {
         ? {}
         : { holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint }),
     });
-    return registerVerifiedResult(result);
+    return registerVerifiedResult(result, this.#verificationToken);
   }
 
   /** Create an attempt once, persist it in the host workflow, and reuse it for exact retries. */
@@ -191,7 +193,7 @@ export class EventTicketAdmissionService {
     if (ticket.authorityId !== this.authorityId || ticket.profile.id !== "event-entry") {
       throw new TypeError("Redemption accepts only event-entry documents for this authority.");
     }
-    const trustedVerification = requireIssuedVerification(verification);
+    const trustedVerification = requireIssuedVerification(verification, this.#verificationToken);
     const finalized = toFinalizedTicket(ticket, this.#profiles);
     return this.#redeemer.redeem(finalized, trustedVerification, this.verifierId, attempt);
   }
@@ -301,7 +303,11 @@ export class EventTicketLifecycle<
     if (ticket.authorityId !== this.#event.authorityId || ticket.profile.id !== "event-entry") {
       throw new TypeError("Redemption accepts only event-entry documents for this event authority.");
     }
-    const trustedVerification = requireIssuedVerification(verification);
+    const verifierToken = eventTicketVerifierTokens.get(this.#verifier);
+    if (!verifierToken) {
+      throw new TypeError("This lifecycle has no registered verifier identity.");
+    }
+    const trustedVerification = requireIssuedVerification(verification, verifierToken);
     const finalized = toFinalizedTicket(ticket, this.#profiles);
     return this.#redeemer.redeem(finalized, trustedVerification, this.verifierId, attempt);
   }
@@ -595,10 +601,15 @@ interface ParsedEventTicketScanContext {
   readonly holderPublicKeyFingerprint?: EventTicketVerificationContext["holderPublicKeyFingerprint"];
 }
 
-const issuedValidVerifications = new WeakMap<object, ValidTicketVerificationResult>();
+const issuedValidVerifications = new WeakMap<
+  object,
+  { readonly owner: object; readonly result: ValidTicketVerificationResult }
+>();
+const eventTicketVerifierTokens = new WeakMap<EventTicketVerifier, object>();
 
 function registerVerifiedResult(
   result: TicketVerificationResult,
+  owner: object,
 ): TicketVerificationResult {
   if (
     result.status !== "valid" ||
@@ -609,21 +620,22 @@ function registerVerifiedResult(
     return result;
   }
   const issued = Object.freeze({ ...result }) as ValidTicketVerificationResult;
-  issuedValidVerifications.set(issued, issued);
+  issuedValidVerifications.set(issued, { owner, result: issued });
   return issued;
 }
 
 function requireIssuedVerification(
   result: TicketVerificationResult,
+  owner: object,
 ): ValidTicketVerificationResult {
   if (result === null || typeof result !== "object") {
     throw new TypeError("Redemption requires a valid result returned by this event ticket verifier.");
   }
   const issued = issuedValidVerifications.get(result);
-  if (!issued) {
-    throw new TypeError("Redemption requires the original valid result returned by this event ticket verifier.");
+  if (!issued || issued.owner !== owner) {
+    throw new TypeError("Redemption requires the original valid result returned by this exact verifier instance.");
   }
-  return issued;
+  return issued.result;
 }
 
 function toFinalizedTicket(

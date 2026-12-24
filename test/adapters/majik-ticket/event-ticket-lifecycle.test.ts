@@ -354,14 +354,16 @@ describe("event ticket lifecycle end-to-end", () => {
       verifierId: parseVerifierId("phase6-read-only-verifier"),
       clock,
     });
-    await expect(
-      readOnlyVerifier.verify(bytes, scanContext),
-    ).resolves.toMatchObject({
+    const readOnlyVerification = await readOnlyVerifier.verify(bytes, scanContext);
+    expect(readOnlyVerification).toMatchObject({
       status: "valid",
       eligible: true,
       authorityTrusted: true,
       contextFreshness: "current",
     });
+    await expect(
+      lifecycle.redeem(finalized, readOnlyVerification, lifecycle.createRedemptionAttempt()),
+    ).rejects.toThrow(/exact verifier instance/i);
 
     // The scanner receives public trust material and the application store only.
     // It is not given the event authority or issuer private keys.
