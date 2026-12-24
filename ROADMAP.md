@@ -1,14 +1,14 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-24):** Package/protocol foundation (PR #4) and lifecycle/authority foundation (PR #5) are merged. The expanded event-domain implementation (Task 3) is under PR #6 (`feat/event-composable-domains`). Follow-up fixes cover normalized schedule output types, partial content construction, and removal of an unused schedule-amendment type import, and explicit Node URL imports for the DOM-free build; rerun `npm run check` to verify.
+**Current status (2026-12-24):** PRs #4–#6 are merged. Task 3's composable event-domain foundation is complete. Task 4 (EventMetadata, safe metadata conversions and the MajikKey-backed creation factory) is under PR #7 (`feat/event-metadata-factory`); local verification is pending.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
 | 0 | Repository initialization, domain design, masterplan, checklist, roadmap | Completed |
 | 1 | TypeScript package foundation and shared identity contracts | Completed (PR #4) |
-| 2 | MajikEvent aggregate and event lifecycle | In review (Task 3) |
-| 3 | EventAuthority composed with a dedicated MajikKey | In progress (PR #5) |
-| 4 | Schedule, sessions, venue, and event content | In review (Task 3) |
+| 2 | MajikEvent aggregate, lifecycle and metadata/factory | In progress (Task 4, PR #7) |
+| 3 | EventAuthority composed with a dedicated MajikKey | Foundation completed (PR #5); factory in Task 4 |
+| 4 | Schedule, sessions, venue, and event content | Completed (PR #6) |
 | 5 | Signed authority context, schedule amendments, and key transitions | Planned |
 | 6 | MajikTicket authority and event-entry@1 integration | Planned |
 | 7 | Safe serialization, persistence ports, and runtime adapters | Planned |
@@ -26,15 +26,15 @@ Completed in PR #4: TypeScript ESM package, test/build configuration, pinned dir
 
 ### Phase 2 — Event core
 
-PR #5 established the explicit lifecycle state machine and aggregate shell. Task 3 adds validated details/category/visibility and the composable MajikEvent domain aggregate; this layer is awaiting local verification and PR review.
+PR #5 established the explicit lifecycle state machine and aggregate shell. PR #6 completed validated details/category/visibility and the composable MajikEvent domain aggregate. PR #7 adds the metadata projection and the factory that creates a dedicated MajikKey-backed EventAuthority.
 
 ### Phase 3 — Event-owned key
 
-PR #5 added EventAuthority's private MajikKey ownership boundary and strict explicit key-source parsing, including unlocked/core-complete instance validation and explicit dangerous-JSON handling. Actual create/generate/import flows, recovery-phrase handoff, exclusive key registry, and safe persistence remain open.
+PR #5 added EventAuthority's private MajikKey ownership boundary and strict explicit key-source parsing. PR #7 implements generate, mnemonic, instance and explicitly dangerous-JSON factory paths, derives authority identity through MajikTicket's public MajikKeySigningProvider, and returns a generated recovery phrase only once. Bootstrap/delegation/rotation and safe persistence remain later work.
 
 ### Phase 4 — Event information domains
 
-Task 3 adds stable event date/session IDs, named IANA time zones, optimistic schedule revisions, physical/online/hybrid venue values, reserved/GA/mixed seating, party admission, event-entry@1 benefits, and organizer/host/sponsor/tag/image/social-link content. Draft PR #6 also types validated schedule results with a required normalized sessions list and supports partial content input at the aggregate boundary. URL validation imports the WHATWG URL implementation from `node:url`, avoiding reliance on DOM library globals.
+Task 3 adds stable event date/session IDs, named IANA time zones, optimistic schedule revisions, physical/online/hybrid venue values, reserved/GA/mixed seating, party admission, event-entry@1 benefits, and organizer/host/sponsor/tag/image/social-link content. PR #6 also types validated schedule results with a required normalized sessions list and supports partial content input at the aggregate boundary. URL validation imports the WHATWG URL implementation from `node:url`, avoiding reliance on DOM library globals.
 
 ### Phase 5 — Authority context
 
@@ -76,4 +76,9 @@ The event-entry@1 date/session allowlist and inclusion redemption schedule do no
 - **Phase 7 — Persistence and runtime adapters:** implement an independent event-domain protocol registry/dispatcher with strict V1 selection; shared pure helpers live under src/utils.
 - **Phase 8 — Release:** expose src/majik-event.ts and src/index.ts public entry points, factories and quick aliases; verify strict type-level compatibility and package exports.
 
-Progress record (2026-12-24): PR #4 and PR #5 are merged. Task 3 domain models, validators, aggregate operations, and tests are under Draft PR #6 (`feat/event-composable-domains`); local verification is not yet complete. Task 4 metadata/factory, Task 5 ticket issuance, Task 6 serialization, Task 7 public exports/integration, and Task 8 release hardening remain open. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md.
+Progress record (2026-12-24): PRs #4–#6 are merged. Task 3 domain models, validators, aggregate operations, and scenario coverage are complete in PR #6. Task 4 metadata/factory implementation is under PR #7 (`feat/event-metadata-factory`); local verification remains pending. Task 5 ticket issuance, Task 6 serialization, Task 7 public exports/integration, and Task 8 release hardening remain open. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md.
+
+
+## Task 4 compatibility note (2026-12-24)
+
+MajikEvent draft metadata requires only a name and may omit `startsAt`. MajikTicket 1.0.0's event-shaped runtime metadata validator requires both `name` and `startsAt`. Parsing an unscheduled draft is supported, while projecting it to ticket metadata fails explicitly until a schedule start exists. The Task 5 ticket mapper must use scheduled event metadata and keep this boundary visible. MajikEvent metadata uses MajikTicket's public display-venue shape; online access URLs and credentials are not carried across. Custom extension values are JSON-only and the built-in price uses the actual MajikMoney class, matching MajikTicket 1.0.0's runtime validator; the SDK pins MajikMoney 2.2.0 directly. Embedded image byte payloads are capped at 64 KiB per image; MajikTicket does not define an aggregate metadata-byte cap, so Task 4 does not add one. Session timestamps also contribute to derived event-level start/end values. MajikTicket's reserved `metadataRefreshUrl` is rejected in this Task 4 contract rather than misclassified as a custom field.

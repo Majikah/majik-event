@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-24):** PR #4 package/protocol foundation and PR #5 lifecycle/authority foundation are merged. Task 3 domain implementation and test coverage are under Draft PR #6 (`feat/event-composable-domains`); local verification remains pending. Checkboxes below reflect implemented evidence, not assumed test success.
+**Status (2026-12-24):** PRs #4–#6 are merged. Task 3 domain implementation is complete. Task 4 metadata, pure conversions and the key-backed creation factory are under PR #7 (`feat/event-metadata-factory`); local verification remains pending. Checkboxes below reflect implemented evidence, not assumed test success.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
@@ -11,14 +11,19 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 3 follow-up: parsed schedule output requires a normalized `sessions` array; internal aggregate construction accepts partial `EventContentInput` and fills all collections.
 - [x] Task 3 follow-up: remove the unused `EventScheduleAmendmentInput` import from schedule validation.
 - [x] Task 3 follow-up: import `URL` from `node:url` so the Node-targeted build does not rely on DOM library globals.
-- [ ] Task 3: Domain models, validators, aggregate operations and scenario tests remain under review; rerun `npm run check` locally before merging.
-- [ ] Task 4 onward: EventMetadata/factory, ticket issuance, V1 persistence/serialization, root public API and release remain open.
+- [x] Task 4: event metadata accepts unscheduled drafts; TicketMetadata projection enforces MajikTicket 1.0.0's `startsAt` requirement.
+- [x] Task 4: generate, mnemonic, instance and explicitly dangerous-JSON key-source paths use distinct inputs; only the generate path returns a recovery phrase.
+- [x] Task 4: extension fields are JSON-only, built-in `price` is `MajikMoney`, and embedded image sizes are capped at MajikTicket 1.0.0's 64 KiB per-image limit (without inventing an aggregate metadata-byte cap).
+- [x] Task 4: session-only schedule timestamps contribute to event-level metadata; unsupported Ticket-reserved `metadataRefreshUrl` is rejected.
+- [x] Task 3: Domain models, validators, aggregate operations and requested event scenario matrix merged in PR #6.
+- [x] Task 4 implementation: generic EventMetadata, safe custom extensions, detached TicketMetadata conversions, derived metadata projection and MajikKey-backed factory are implemented in PR #7.
+- [ ] Task 4 verification: run `npm run check` locally; Task 5+ ticket issuance, V1 persistence/serialization, root public API and release remain open.
 
 ## Repository foundation
 
 - [x] TypeScript ESM package metadata and supported runtime are established.
 - [ ] Root exports expose only the intended public API.
-- [x] MajikTicket and MajikKey are direct, version-pinned dependencies.
+- [x] MajikTicket, MajikKey and MajikMoney are direct, version-pinned dependencies.
 - [ ] Browser-safe core and Node-specific adapters have explicit boundaries.
 - [x] README, masterplan, design, roadmap, and this checklist stay synchronized.
 - [x] No placeholder API is described as implemented.
