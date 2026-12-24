@@ -286,3 +286,177 @@ Steps:
 Implementation is complete only when all tasks have test evidence, the complete event-use-case matrix passes, lifecycle transitions fail closed, metadata conversions are detached and type/runtime validated, high-level/low-level ticket issuance parity is proven against the exact supported MajikTicket version, V1 event protocol dispatch rejects unknown versions, public root imports work from the packed package, and all required verification commands pass.
 
 No tests are implied by this plan. MajikEventManager remains a separate future project.
+
+
+## API contract details (locked for implementation)
+
+The following signatures are the target public contract. Implementation may refine internal helpers, but changing these public inputs/outputs requires an explicit design update and corresponding type tests.
+
+### Event metadata types
+
+~~~ts
+import type {
+  TicketMetadata,
+  TicketMetadataValue,
+} from "@majikah/majik-ticket";
+
+export interface EventMetadataRequiredFields {
+  readonly name: string;
+}
+
+export interface EventMetadataOptionalFields {
+  readonly category?: EventCategory;
+  readonly startsAt?: string;
+  readonly endsAt?: string;
+  readonly timeZone?: string;
+  readonly color?: string;
+  readonly price?: TicketMetadataValue;
+  readonly venue?: EventVenue;
+  readonly image?: EventImage;
+  readonly displayReference?: string;
+  readonly websiteUrl?: string;
+  readonly description?: string;
+  readonly organizer?: EventOrganizerMetadata;
+}
+
+export interface EventMetadataExtension {
+  readonly [key: string]: TicketMetadataValue;
+}
+
+export type ReservedEventMetadataKey =
+  | keyof EventMetadataRequiredFields
+  | keyof EventMetadataOptionalFields;
+
+export type EventMetadata<TCustom extends EventMetadataExtension = Record<never, never>> =
+  Readonly<
+    EventMetadataRequiredFields
+    & Partial<EventMetadataOptionalFields>
+    & (Extract<keyof TCustom, ReservedEventMetadataKey> extends never ? TCustom : never)
+  >;
+
+export type EventTicketMetadata<TCustom extends EventMetadataExtension = Record<never, never>> =
+  TicketMetadata<EventMetadata<TCustom>>;
+
+export type EventMetadataExtensionParser<TCustom extends EventMetadataExtension> =
+  (customFields: Readonly<Record<string, unknown>>) => TCustom;
+
+export function eventMetadataToTicketMetadata<
+  TCustom extends EventMetadataExtension,
+>(
+  metadata: EventMetadata<TCustom>,
+): EventTicketMetadata<TCustom>;
+
+export function parseEventMetadata<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+>(
+  input: unknown,
+  extensionParser?: EventMetadataExtensionParser<TCustom>,
+): EventMetadata<TCustom>;
+
+export function eventMetadataFromTicketMetadata<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+>(
+  metadata: TicketMetadata,
+  extensionParser?: EventMetadataExtensionParser<TCustom>,
+): EventMetadata<TCustom>;
+~~~
+
+Required name is the only required display field. startsAt is optional so a draft with an unscheduled date can still be represented. Metadata custom values are constrained to MajikTicket's public TicketMetadataValue contract. Reserved-key collisions are rejected both by the generic type and by runtime validation. The parser receives unknown and must not use a type assertion as validation.
+
+### Event party and ticket input types
+
+~~~ts
+export type EventPartySizeInput =
+  | {
+      readonly partySize: number;
+      readonly additionalGuests?: never;
+    }
+  | {
+      readonly additionalGuests: number;
+      readonly partySize?: never;
+    };
+
+export interface EventTicketIssueInput<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+> extends EventPartySizeInput {
+  readonly issuerId: IssuerId;
+  readonly attendanceMode: EventAttendanceMode;
+  readonly access: EventAccess;
+  readonly validity: TicketValidityRequest;
+  readonly usage: TicketUsagePolicy;
+  readonly signingPolicy: TicketSigningPolicy;
+  readonly admissionClass?: string;
+  readonly section?: string;
+  readonly gateId?: string;
+  readonly seatAssignments?: readonly string[];
+  readonly inclusions?: readonly EventTicketInclusion[];
+  readonly holderPolicy?: TicketHolderPolicy;
+  readonly transferPolicy?: TicketTransferPolicy;
+  readonly supersedes?: TicketSupersessionReference;
+  readonly metadata?: EventMetadata<TCustom>;
+}
+
+export type EventTicketDraftInput<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+> = TicketProfileDraftInput<"event-entry", EventTicketMetadata<TCustom>>;
+~~~
+
+The event itself supplies authorityId, eventId, scheduleRevisionAtIssue, current authorityContext reference and the event's primary metadata. The caller supplies the delegated issuerId, validity, usage, signing policy and ticket-specific attendance/access/party/seat/inclusion policy. When an optional metadata override is allowed, merge it only through a validated display-metadata operation; it must not override event identity, schedule claims or admission entitlements.
+
+The public methods are:
+
+~~~ts
+toTicketDraftInput<TCustom extends EventMetadataExtension>(
+  input: EventTicketIssueInput<TCustom>,
+): EventTicketDraftInput<TCustom>;
+
+issueTicket<TCustom extends EventMetadataExtension>(
+  ticket: MajikTicket,
+  input: EventTicketIssueInput<TCustom>,
+): Promise<PendingTicket>;
+~~~
+
+toTicketDraftInput produces a complete event-entry@1 draft input accepted by MajikTicket.createEventDraft() or issueEvent(). issueTicket performs the same mapping and calls ticket.issueEvent(). The two paths must be tested for equivalent draft state. The event's MajikKey remains authority-only; the separate issuer must be authenticated and actively delegated at issuance time.
+
+### Event protocol contract
+
+~~~ts
+export interface EventProtocolDescriptor {
+  readonly format: "MAJIKEVENT";
+  readonly version: 1;
+}
+
+export interface EventProtocolHandler<TSnapshot> {
+  readonly descriptor: EventProtocolDescriptor;
+  parse(input: Uint8Array | ArrayBuffer): Promise<TSnapshot>;
+  serialize(snapshot: TSnapshot): Promise<Uint8Array>;
+}
+~~~
+
+The V1 snapshot is a versioned event-domain representation, not a ticket and not an MJKTIX document. Registry selection uses the exact format/version descriptor. Unknown format/version pairs are rejected without retry. Persisted key material uses only MajikKey's safe encrypted JSON representation; recovery phrases, passphrases, raw private keys and dangerous JSON are never serialized. A restored key remains locked until explicitly unlocked.
+
+### Public facade contract
+
+~~~ts
+export class MajikEvent {
+  static create(input: MajikEventCreateInput): Promise<MajikEventCreationResult>;
+  static parseMetadata<TCustom extends EventMetadataExtension>(
+    input: unknown,
+    extensionParser?: EventMetadataExtensionParser<TCustom>,
+  ): EventMetadata<TCustom>;
+  static fromTicketMetadata<TCustom extends EventMetadataExtension>(
+    metadata: TicketMetadata,
+    extensionParser?: EventMetadataExtensionParser<TCustom>,
+  ): EventMetadata<TCustom>;
+
+  toTicketMetadata(): EventTicketMetadata;
+}
+
+export function createMajikEvent(
+  input: MajikEventCreateInput,
+): Promise<MajikEventCreationResult>;
+
+export const createEvent: typeof createMajikEvent;
+~~~
+
+createEvent is a quick alias of createMajikEvent, and both call MajikEvent.create. They are not separate creation implementations.
