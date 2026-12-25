@@ -24,12 +24,14 @@ function createKeyJson(): MajikKeyJSON {
     backup: "encrypted-mnemonic-verification-data",
     timestamp: "2026-12-24T00:00:00.000Z",
     keysVersion: 1,
-    keys: [{
-      id: "classic:x25519",
-      publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-      encryptedSecretKey: "encrypted-x25519-secret",
-      derivation: { scheme: "legacy-v1", version: 1 },
-    }],
+    keys: [
+      {
+        id: "classic:x25519",
+        publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        encryptedSecretKey: "encrypted-x25519-secret",
+        derivation: { scheme: "legacy-v1", version: 1 },
+      },
+    ],
   } as unknown as MajikKeyJSON;
 }
 
@@ -52,26 +54,36 @@ describe("MajikEvent V1 serialization", () => {
     };
     const bytes = serializeEventProtocolV1(createDocument(snapshot));
     const parsed = parseEventProtocolV1Document(bytes);
-    const payload = (parsed.snapshot as unknown as { readonly payload: {
-      readonly publicKey: Uint8Array;
-      readonly digest: unknown;
-    } }).payload;
+    const payload = (
+      parsed.snapshot as unknown as {
+        readonly payload: {
+          readonly publicKey: Uint8Array;
+          readonly digest: unknown;
+        };
+      }
+    ).payload;
 
     expect(payload.publicKey).toEqual(new Uint8Array([0, 1, 2, 127, 255]));
     expect(payload.publicKey).toBeInstanceOf(Uint8Array);
     expect(isTicketDigest(payload.digest)).toBe(true);
-    expect(isTicketDigest(payload.digest) && payload.digest.equals(digest)).toBe(true);
+    expect(
+      isTicketDigest(payload.digest) && payload.digest.equals(digest),
+    ).toBe(true);
   });
 
   it("encodes deterministically regardless of plain-object property insertion order", () => {
-    const first = serializeEventProtocolV1(createDocument({
-      details: { name: "Event", description: "Example" },
-      nested: { zebra: 1, alpha: 2 },
-    }));
-    const second = serializeEventProtocolV1(createDocument({
-      nested: { alpha: 2, zebra: 1 },
-      details: { description: "Example", name: "Event" },
-    }));
+    const first = serializeEventProtocolV1(
+      createDocument({
+        details: { name: "Event", description: "Example" },
+        nested: { zebra: 1, alpha: 2 },
+      }),
+    );
+    const second = serializeEventProtocolV1(
+      createDocument({
+        nested: { alpha: 2, zebra: 1 },
+        details: { description: "Example", name: "Event" },
+      }),
+    );
 
     expect(first).toEqual(second);
   });
@@ -85,12 +97,12 @@ describe("MajikEvent V1 serialization", () => {
   });
 
   it("rejects truncated and invalid UTF-8 envelopes", () => {
-    expect(() => parseEventProtocolV1Document(new TextEncoder().encode('{"descriptor":'))).toThrow(
-      InvalidEventProtocolError,
-    );
-    expect(() => readEventProtocolDescriptor(new Uint8Array([0xff, 0xfe, 0xfd]))).toThrow(
-      InvalidEventProtocolError,
-    );
+    expect(() =>
+      parseEventProtocolV1Document(new TextEncoder().encode('{"descriptor":')),
+    ).toThrow(InvalidEventProtocolError);
+    expect(() =>
+      readEventProtocolDescriptor(new Uint8Array([0xff, 0xfe, 0xfd])),
+    ).toThrow(InvalidEventProtocolError);
   });
 
   it("rejects an unknown future version without falling back to V1", () => {
@@ -98,7 +110,9 @@ describe("MajikEvent V1 serialization", () => {
       '{"descriptor":{"format":"MAJIKEVENT","version":2},"snapshot":{},"key":{}}',
     );
 
-    expect(() => readEventProtocolDescriptor(input)).toThrow(UnsupportedEventProtocolVersionError);
+    expect(() => readEventProtocolDescriptor(input)).toThrow(
+      UnsupportedEventProtocolVersionError,
+    );
   });
 
   it("rejects unsupported formats and unsafe nested object names", () => {
@@ -109,34 +123,44 @@ describe("MajikEvent V1 serialization", () => {
       '{"descriptor":{"format":"MAJIKEVENT","version":1},"snapshot":{"nested":{"__proto__":{}}},"key":{}}',
     );
 
-    expect(() => readEventProtocolDescriptor(unsupported)).toThrow(InvalidEventProtocolError);
+    expect(() => readEventProtocolDescriptor(unsupported)).toThrow(
+      InvalidEventProtocolError,
+    );
     expect(() => parseEventProtocolV1Document(unsafe)).toThrow(/unsafe/i);
   });
 
   it("rejects raw private-key fields and wire byte tags inside persisted MajikKey JSON", () => {
     const key = {
       ...createKeyJson(),
-      keys: [{
-        id: "classic:x25519",
-        publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-        encryptedSecretKey: "encrypted",
-        privateKeyBase64: "raw-secret",
-        derivation: { scheme: "legacy-v1", version: 1 },
-      }],
+      keys: [
+        {
+          id: "classic:x25519",
+          publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+          encryptedSecretKey: "encrypted",
+          privateKeyBase64: "raw-secret",
+          derivation: { scheme: "legacy-v1", version: 1 },
+        },
+      ],
     };
 
-    expect(() => parseSafeMajikKeyJSON(key)).toThrow(/raw private-key|unsafe property/i);
+    expect(() => parseSafeMajikKeyJSON(key)).toThrow(
+      /raw private-key|unsafe property/i,
+    );
 
     const wireTaggedKey = {
       ...createKeyJson(),
-      keys: [{
-        id: "classic:x25519",
-        publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-        encryptedSecretKey: "encrypted",
-        derivation: { scheme: "legacy-v1", version: 1 },
-        extension: { "$majikEvent": "bytes", data: "AQ==" },
-      }],
+      keys: [
+        {
+          id: "classic:x25519",
+          publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+          encryptedSecretKey: "encrypted",
+          derivation: { scheme: "legacy-v1", version: 1 },
+          extension: { $majikEvent: "bytes", data: "AQ==" },
+        },
+      ],
     };
-    expect(() => parseSafeMajikKeyJSON(wireTaggedKey)).toThrow(/unsafe property/i);
+    expect(() => parseSafeMajikKeyJSON(wireTaggedKey)).toThrow(
+      /unsafe property/i,
+    );
   });
 });
