@@ -34,6 +34,7 @@ import type { EventAuthorityContextState } from "../domain/authority/event-autho
 import type { EventIssuerDelegationInput } from "../domain/authority/event-issuer-delegation.js";
 import type { EventAuthorityBootstrapInput } from "../domain/authority/event-authority-bootstrap.js";
 import { requireCanonicalUtcTimestamp } from "../utils/timestamps.js";
+import { canonicalJsonStringify } from "../utils/canonical-json.js";
 
 export interface AuthorityBootstrapArtifacts {
   readonly trustAnchor: AuthorityTrustAnchor;
@@ -734,27 +735,11 @@ function assertSigningKey(key: MajikKey): void {
 }
 
 function canonicalContext(context: EventAuthorityContextState): string {
+  const payload: unknown = JSON.parse(
+    canonicalJsonStringify(context.payload),
+  );
   return JSON.stringify({
     state: context.state,
-    payload: sortJson(context.payload),
+    payload,
   });
-}
-
-function sortJson(
-  value: import("@majikah/majik-ticket").TicketJsonValue,
-): import("@majikah/majik-ticket").TicketJsonValue {
-  if (Array.isArray(value)) return value.map(sortJson);
-  if (value !== null && typeof value === "object") {
-    const result: Record<
-      string,
-      import("@majikah/majik-ticket").TicketJsonValue
-    > = {};
-    const record = value as {
-      readonly [key: string]: import("@majikah/majik-ticket").TicketJsonValue;
-    };
-    for (const key of Object.keys(record).sort())
-      result[key] = sortJson(record[key]!);
-    return result;
-  }
-  return value;
 }

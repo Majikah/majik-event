@@ -39,7 +39,6 @@ import type {
   EventTicketVerificationOptions,
   EventTicketAdmissionOptions,
 } from "./adapters/majik-ticket/event-ticket-lifecycle.js";
-import type { EventTicketIssueInput } from "./core/domain/ticketing/event-ticket-issue-input.js";
 
 /** Aggregate instance type returned by all creation and restoration methods. */
 export type MajikEvent<

@@ -5,6 +5,7 @@ import {
   getOwnDataProperty,
   isCalendarDate,
   isCanonicalUtcTimestamp,
+  isJsonValue,
   isPlainDataObject,
 } from "../../src/core/utils/index.js";
 
@@ -65,6 +66,13 @@ describe("core public utilities", () => {
     expect(Object.isFrozen(cloned)).toBe(true);
     expect(Object.isFrozen(cloned.nested)).toBe(true);
     expect(Object.isFrozen(cloned.nested.tags)).toBe(true);
+  });
+
+  it("bounds JSON-compatible values and rejects unsupported structures", () => {
+    expect(isJsonValue({ nested: [1, "two", true, null] })).toBe(true);
+    expect(isJsonValue({ amount: Number.NaN })).toBe(false);
+    expect(isJsonValue({ nested: new Date() })).toBe(false);
+    expect(isJsonValue({ text: "too long" }, { maxStringLength: 3 })).toBe(false);
   });
 
   it("validates Gregorian dates and canonical UTC timestamps", () => {

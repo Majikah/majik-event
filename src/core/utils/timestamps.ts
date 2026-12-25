@@ -81,6 +81,9 @@ export function requireCanonicalUtcTimestamp(
   value: unknown,
   field: string,
 ): string {
+  if (typeof value !== "string") {
+    throw new TypeError(field + " must be a canonical UTC timestamp.");
+  }
   if (!isCanonicalUtcTimestamp(value)) {
     throw new TypeError(
       field +
