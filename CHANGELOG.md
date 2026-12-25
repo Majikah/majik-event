@@ -63,6 +63,7 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - No CI workflows, GitHub release, or npm publication are included in this PR.
 
 ### Public ticket metadata type correction
+- Keep `EventOrganizerMetadata` structurally equivalent while declaring it as an object type alias, allowing nested organizer values to satisfy MajikTicket's recursive metadata value contract under `exactOptionalPropertyTypes`; add an organizer-bearing assignment regression fixture.
 
 - Make `EventTicketMetadata<TCustom>` explicitly satisfy MajikTicket's record-shaped `TicketMetadata` constraint, including nested venue, image, and organizer values, without widening the domain-facing `EventMetadata<TCustom>` contract.
 - Reuse the canonical event ticket metadata projection for `EventTicketMetadataValue` and add a root-level type regression test for MajikTicket compatibility.

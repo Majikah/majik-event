@@ -14,6 +14,10 @@ type FestivalFields={
 
 const metadata:EventMetadata<FestivalFields>={
   name:"Typed Festival",
+  organizer:{
+    name:"Majikah",
+    websiteUrl:"https://majikah.solutions",
+  },
   stage:"Main",
   familyFriendly:true,
   tags:["music","community"],
@@ -25,6 +29,7 @@ const ticketValue:TicketMetadataValue=extension.tags;
 describe("EventMetadata type contract",()=>{
   it("keeps custom metadata fields typed through the TicketMetadata projection",()=>{
     expect(ticketMetadata.stage).toBe("Main");
+    expect(ticketMetadata.organizer?.name).toBe("Majikah");
     expect(extension.familyFriendly).toBe(true);
     expect(ticketValue).toEqual(["music"]);
   });

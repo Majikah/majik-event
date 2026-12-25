@@ -6,7 +6,7 @@ export interface EventOrganizer {
 export type EventOrganizerInput = EventOrganizer;
 
 /** Public organizer fields projected into unsigned event display metadata. */
-export interface EventOrganizerMetadata {
+export type EventOrganizerMetadata = {
   readonly name: string;
   readonly websiteUrl?: string;
-}
+};
