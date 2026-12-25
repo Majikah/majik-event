@@ -104,7 +104,7 @@ export function inspectEventPayload<
     authorityId: state.authorityId,
     authorityKeyFingerprint: authority.identity.keyFingerprint,
     status: state.lifecycle.status,
-    category: state.category,
+    category: state.category ?? "other",
     visibility: state.visibility,
     ...(state.schedule === undefined
       ? {}

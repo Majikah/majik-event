@@ -69,7 +69,9 @@ describe("MajikEvent creation factory", () => {
       festivalTrack: "Main",
     });
     expect(
-      MajikEvent.toTicketMetadata(result.event.metadata),
+      MajikEvent.toTicketMetadata<{ readonly festivalTrack: string }>(
+        result.event.metadata,
+      ),
     ).toMatchObject({
       name: "Factory Festival",
       startsAt: "2027-06-01T02:00:00.000Z",
