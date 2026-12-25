@@ -732,7 +732,14 @@ export function parseEventProtocolV1Document<
   const snapshot = decodeWireValue(envelope.snapshot, 0, nodes);
   // MajikKey JSON is already plain JSON; typed wire values are forbidden in
   // this subtree so private-key persistence remains encrypted-string-only.
-  const safeKey = parseSafeMajikKeyJSON(envelope.key);
+  let safeKey: MajikKeyJSON;
+  try {
+    safeKey = parseSafeMajikKeyJSON(envelope.key);
+  } catch {
+    throw new InvalidEventProtocolError(
+      "Persisted MajikEvent authority key data is invalid or unsupported.",
+    );
+  }
   if (!isPlainRecord(snapshot))
     throw new InvalidEventProtocolError(
       "Event snapshot payload must be a JSON object.",
