@@ -367,8 +367,15 @@ export class MajikEvent<
       document.snapshot,
       extensionParser,
     );
-    const safeKeyJson = parseSafeMajikKeyJSON(document.key);
-    const key = MajikKey.fromJSON(safeKeyJson);
+    let key: MajikKey;
+    try {
+      const safeKeyJson = parseSafeMajikKeyJSON(document.key);
+      key = MajikKey.fromJSON(safeKeyJson);
+    } catch {
+      throw new TypeError(
+        "Persisted MajikEvent authority key data is invalid or unsupported.",
+      );
+    }
     try {
       if (!key.isCoreComplete)
         throw new TypeError(

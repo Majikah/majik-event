@@ -227,6 +227,27 @@ describe("MajikEvent V1 persistence", () => {
     event.authority.lock();
   });
 
+  it("sanitizes malformed persisted key records without echoing secret fields", async () => {
+    const { event } = await createEvent("Malformed persisted key record event");
+    const serialized = await event.serialize();
+    const envelope = JSON.parse(new TextDecoder().decode(serialized)) as {
+      key: unknown;
+    };
+    const secretMarker = "PERSISTED_KEY_SECRET_CANARY";
+    envelope.key = { privateKeyBase64: secretMarker };
+
+    const failure = await MajikEvent.restore(
+      new TextEncoder().encode(JSON.stringify(envelope)),
+    ).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(TypeError);
+    expect((failure as Error).message).toBe(
+      "Persisted MajikEvent authority key data is invalid or unsupported.",
+    );
+    expect((failure as Error).message).not.toContain(secretMarker);
+    event.authority.lock();
+  });
+
   it("preserves a stale signed-context boundary rather than blessing changed state during restore", async () => {
     const { event, key } = await createEvent("Stale context persistence event");
     await event.authority.createBootstrap(bootstrapInput());
