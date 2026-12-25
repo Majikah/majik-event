@@ -352,7 +352,7 @@ MajikEventManager is a future orchestration/ownership layer that may coordinate 
 
 ## 18. Versioning, source layout and strict types
 
-Use a versioned event-domain protocol independent of MJKTIX, with exact V1 dispatch only and no fallback or speculative V2. Put domain, identity, ports, protocol, services and validation under src/core; shared pure helpers under src/utils; MajikTicket integration under src/adapters/majik-ticket; facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Enable strict TypeScript, noImplicitAny and exactOptionalPropertyTypes; prohibit explicit and inferred any.
+Use a versioned event-domain protocol independent of MJKTIX, with exact V1 dispatch only and no fallback or speculative V2. Put domain, identity, ports, protocol, services and validation under src/core; shared pure helpers under src/core/utils (exported through @majikah/majik-event/utils); MajikTicket integration under src/adapters/majik-ticket; the static MajikEvent orchestrator and aggregate instance type under src/majik-event.ts; root public barrel under src/index.ts. Enable strict TypeScript, noImplicitAny and exactOptionalPropertyTypes; prohibit explicit and inferred any.
 
 
 ## Phase 7 implementation boundary

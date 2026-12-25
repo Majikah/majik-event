@@ -32,6 +32,7 @@ import type {
   MajikEventCreationResult,
 } from "./core/domain/event/majik-event.js";
 import type { MajikEventSnapshot } from "./core/domain/event/event-snapshot.js";
+import { eventMetadataToTicketMetadata } from "./core/domain/metadata/event-metadata-conversions.js";
 import type { EventProtocolV1Document } from "./core/protocol/v1/snapshot.js";
 import type { EventPayloadInspection } from "./core/utils/event-payload.js";
 import type {
@@ -81,6 +82,12 @@ export const MajikEvent = class MajikEvent {
     extensionParser?: EventMetadataExtensionParser<TCustom>,
   ): EventMetadata<TCustom> {
     return MajikEventAggregate.parseMetadata(input, extensionParser);
+  }
+
+  static toTicketMetadata<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(metadata: EventMetadata<TCustom>): EventTicketMetadata<TCustom> {
+    return eventMetadataToTicketMetadata(metadata);
   }
 
   static fromTicketMetadata<

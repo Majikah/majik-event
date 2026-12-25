@@ -53,7 +53,7 @@ Supported key sources are `generate`, `mnemonic`, `instance`, and the explicitly
 
 ## Aggregate and domain API
 
-`MajikEvent` is the static SDK orchestrator and aggregate instance type. Its static API includes creation, restoration, metadata conversion, payload build/parse/inspection, and ticket lifecycle/verifier/admission composition. Returned event objects retain the aggregate instance prototype and satisfy `instanceof MajikEvent`. Each returned event represents one occurrence and exposes canonical identity, authority, lifecycle, details, category, visibility, schedule, venue, seating, admission, benefits, content, metadata, and capability projections.
+`MajikEvent` is the static SDK orchestrator and aggregate instance type. Its static API includes creation, restoration, `toTicketMetadata()`/`fromTicketMetadata()` conversion, payload build/parse/inspection, and ticket lifecycle/verifier/admission composition. Returned event objects retain the aggregate instance prototype and satisfy `instanceof MajikEvent`. Each returned event represents one occurrence and exposes canonical identity, authority, lifecycle, details, category, visibility, schedule, venue, seating, admission, benefits, content, metadata, and capability projections.
 
 Principal methods:
 

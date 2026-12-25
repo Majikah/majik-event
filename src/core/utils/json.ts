@@ -63,6 +63,7 @@ export function isJsonValue(
     ancestors.add(candidate);
     try {
       if (Array.isArray(candidate)) {
+        if (Object.getPrototypeOf(candidate) !== Array.prototype) return false;
         const lengthProperty = getOwnDataProperty(candidate, "length");
         if (
           lengthProperty.kind !== "data" ||
@@ -132,7 +133,15 @@ export function cloneJsonValue<T extends JsonValue>(value: T): T {
   function clone(candidate: JsonValue): JsonValue {
     if (candidate === null || typeof candidate !== "object") return candidate;
     if (Array.isArray(candidate)) {
-      return Object.freeze(candidate.map((entry) => clone(entry)));
+      const result: JsonValue[] = [];
+      for (let index = 0; index < candidate.length; index += 1) {
+        const property = getOwnDataProperty(candidate, String(index));
+        if (property.kind !== "data" || !property.enumerable) {
+          throw new TypeError("JSON array entries must be own data properties.");
+        }
+        result.push(clone(property.value as JsonValue));
+      }
+      return Object.freeze(result);
     }
     const output: Record<string, JsonValue> = Object.create(null) as Record<
       string,

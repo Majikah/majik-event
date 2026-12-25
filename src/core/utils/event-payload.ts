@@ -56,8 +56,10 @@ function parseValidatedEventPayload<
   return { document, parsed };
 }
 
-/** Parse the V1 envelope and validate its key-free event snapshot. This does not
- * reconstruct or unlock a MajikKey or establish trust in embedded authority records. */
+/**
+ * Parse and validate the V1 envelope and key-free event snapshot. This does not
+ * reconstruct or unlock a MajikKey or establish trust in embedded authority records.
+ */
 export function parseEventPayload<
   TCustom extends EventMetadataExtension = Record<never, never>,
 >(

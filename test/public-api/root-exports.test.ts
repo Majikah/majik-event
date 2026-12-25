@@ -59,6 +59,8 @@ describe("MajikEvent package root", () => {
   it("exports stable factories and portable protocol/repository contracts", () => {
     expect(PublicApi.createEvent).toBe(PublicApi.createMajikEvent);
     expect(PublicApi.MajikEvent.create).toBeTypeOf("function");
+    expect(PublicApi.MajikEvent.toTicketMetadata).toBeTypeOf("function");
+    expect(PublicApi.MajikEvent.fromTicketMetadata).toBeTypeOf("function");
     expect(PublicApi.MajikEvent.restore).toBeTypeOf("function");
     expect(PublicApi.MajikEvent.buildPayload).toBeTypeOf("function");
     expect(PublicApi.MajikEvent.createPayload).toBeTypeOf("function");

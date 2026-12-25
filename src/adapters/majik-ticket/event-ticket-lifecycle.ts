@@ -4,7 +4,7 @@ import {
   isCalendarDate,
   isPlainDataObject,
   isPlainObject,
-  readOptionalDataProperty,
+  hasOwn,
   readRequiredDataProperty,
 } from "../../core/utils/index.js";
 import {
@@ -903,8 +903,8 @@ function parseScanContext(
     const profileContext: Record<string, unknown> = { expectedEventId };
 
     for (const field of ["calendarDate", "sessionId", "gateId"] as const) {
-      const value = readOptionalDataProperty(context, field);
-      if (value === undefined) continue;
+      if (!hasOwn(context, field)) continue;
+      const value = readRequiredDataProperty(context, field);
       if (
         typeof value !== "string" ||
         value.length === 0 ||
@@ -918,10 +918,12 @@ function parseScanContext(
       profileContext[field] = value;
     }
 
-    const holderFingerprint = readOptionalDataProperty(
+    const holderFingerprint = hasOwn(
       context,
       "holderPublicKeyFingerprint",
-    );
+    )
+      ? readRequiredDataProperty(context, "holderPublicKeyFingerprint")
+      : undefined;
     if (
       holderFingerprint !== undefined &&
       (typeof holderFingerprint !== "string" ||
@@ -936,7 +938,7 @@ function parseScanContext(
 
     const calendarDate = profileContext.calendarDate;
     const sessionId = profileContext.sessionId;
-    if (calendarDate !== undefined && !isCalendarDate(calendarDate as string)) {
+    if (calendarDate !== undefined && !isCalendarDate(calendarDate)) {
       throw new TypeError(
         "Scan context calendarDate must be a real YYYY-MM-DD calendar date.",
       );
