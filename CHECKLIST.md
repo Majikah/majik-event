@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-25):** PRs #4–#11 are merged. Phase 6 ticket lifecycle, Phase 7 persistence, and Phase 8 public API/release hardening are on `main`. Phase 9 stabilization is in review. Implementation checkboxes record committed work; Windows, minimum-Node, and release verification remain unchecked until evidence is available.
+**Status (2026-12-25):** PRs #4–#12 are merged. Phase 9 stabilization is on `main`. Phase 10 lifecycle, metadata, ticketing, and architecture acceptance closeout is in review on `feat/lifecycle-metadata-ticket-acceptance`. Implementation acceptance items are checked only where code and regression coverage are present; Windows, minimum-Node, and release verification remain unchecked until evidence is available.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
@@ -177,46 +177,46 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 
 ## Lifecycle acceptance
 
-- [ ] EventStatus is draft | scheduled | ongoing | postponed | moved | cancelled | completed.
-- [ ] Every transition is checked against the allowed transition matrix and appended to lifecycle history.
-- [ ] moved identifies schedule, venue or combined movement and links to the replacement revision.
-- [ ] cancelled and completed are terminal in V1.
-- [ ] Local clock passage does not silently mutate status.
-- [ ] Draft, postponed, pending moved, cancelled and completed events reject new ticket issuance.
-- [ ] Cancelled event context is signed; ticket revocation remains a separate status update.
+- [x] EventStatus is draft | scheduled | ongoing | postponed | moved | cancelled | completed.
+- [x] Every transition is checked against the allowed transition matrix and appended to lifecycle history.
+- [x] moved identifies schedule, venue or combined movement and links to the aggregate's exact current replacement revision; confirmation rejects stale replacements.
+- [x] cancelled and completed are terminal in V1.
+- [x] Local clock passage does not silently mutate status.
+- [x] Draft, postponed, pending moved, cancelled and completed events reject new ticket issuance.
+- [x] Cancellation is performed through cancelAndPublishContext(), which publishes the signed cancelled context and rolls lifecycle back if publication fails; ticket revocation remains a separate MajikTicket status update.
 
 ## EventMetadata acceptance
 
-- [ ] EventMetadata<TCustom> separates required/optional fields and supports caller-typed safe extensions.
-- [ ] name is required; startsAt and other schedule fields remain optional for unscheduled drafts.
-- [ ] eventMetadataToTicketMetadata, parseEventMetadata and eventMetadataFromTicketMetadata are pure and public.
-- [ ] event.toTicketMetadata(), MajikEvent.parseMetadata() and MajikEvent.fromTicketMetadata() are public.
-- [ ] Conversions return detached snapshots and preserve safe custom values.
-- [ ] Parsing rejects reserved-key collisions, unsafe prototypes/accessors/cycles, unsupported values and secret-bearing property names.
-- [ ] Metadata never authorizes admission, payment, ownership, cancellation, schedule state or online access.
+- [x] EventMetadata<TCustom> separates required/optional fields and supports caller-typed safe extensions.
+- [x] name is required; startsAt and other schedule fields remain optional for unscheduled drafts.
+- [x] eventMetadataToTicketMetadata, parseEventMetadata and eventMetadataFromTicketMetadata are pure and public.
+- [x] event.toTicketMetadata(), MajikEvent.parseMetadata() and MajikEvent.fromTicketMetadata() are public.
+- [x] Conversions return detached snapshots and preserve safe custom values.
+- [x] Parsing rejects reserved-key collisions, unsafe prototypes/accessors/cycles, unsupported values, authority-bearing display fields, and secret-bearing property names including secret-looking *Id / *Ref fields.
+- [x] Metadata never authorizes admission, payment, ownership, cancellation, schedule state or online access.
 
 ## Ticketing and manager boundary
 
-- [ ] MajikEvent has a direct @majikah/majik-ticket dependency and imports only its public root API.
-- [ ] event.issueTicket(ticketSdk, input) delegates to MajikTicket.issueEvent() and returns PendingTicket.
-- [ ] event.toTicketDraftInput(input) returns the exact TicketProfileDraftInput<"event-entry", EventTicketMetadata> public input type.
-- [ ] High-level and low-level paths produce equivalent event-entry@1 draft inputs.
-- [ ] Event-owned authority key and delegated issuer identity/key remain distinct.
-- [ ] Additional proofs and finalization remain MajikTicket responsibilities.
-- [ ] No MajikEventManager class or placeholder export is included in this scope.
+- [x] MajikEvent has a direct @majikah/majik-ticket dependency and imports only its public root API.
+- [x] event.issueTicket(ticketSdk, input) delegates to MajikTicket.issueEvent() and returns PendingTicket.
+- [x] event.toTicketDraftInput(input) returns the exact TicketProfileDraftInput<"event-entry", EventTicketMetadata> public input type.
+- [x] High-level and low-level paths produce equivalent event-entry@1 draft inputs.
+- [x] Event-owned authority key and delegated issuer identity/key remain distinct.
+- [x] Additional proofs and finalization remain MajikTicket responsibilities.
+- [x] No MajikEventManager class or placeholder export is included in this scope.
 
 ## Protocol, layout and type-safety acceptance
 
-- [ ] Event-domain protocol is independent of MJKTIX and implements explicit V1 dispatch only.
-- [ ] Unknown versions and malformed descriptors fail without fallback parsing.
-- [ ] src/core owns domain, identity, ports, protocol, services and validation.
-- [ ] src/utils is the single home for shared pure helpers.
-- [ ] src/adapters/majik-ticket uses MajikTicket public root exports.
-- [ ] src/majik-event.ts exposes facade, factories and quick aliases; src/index.ts is the root public barrel.
-- [ ] strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are enabled.
-- [ ] No explicit or inferred any is introduced; untrusted data is unknown until validated.
-- [ ] Type-level tests cover metadata extensions, mutually exclusive party inputs, ticket input compatibility and root imports.
-- [ ] Integration tests cover the required event-use-case matrix and combined capabilities.
+- [x] Event-domain protocol is independent of MJKTIX and implements explicit V1 dispatch only.
+- [x] Unknown versions and malformed descriptors fail without fallback parsing.
+- [x] src/core owns domain, identity, ports, protocol, services and validation.
+- [x] src/utils is the single home for shared pure helpers.
+- [x] src/adapters/majik-ticket uses MajikTicket public root exports.
+- [x] src/majik-event.ts exposes facade, factories and quick aliases; src/index.ts is the root public barrel.
+- [x] strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are enabled.
+- [x] No explicit or inferred any is introduced; untrusted data is unknown until validated.
+- [x] Type-level tests cover metadata extensions, mutually exclusive party inputs, ticket input compatibility and root imports.
+- [x] Integration tests cover the required event-use-case matrix and combined capabilities.
 
 
 ### Task 4 local-check follow-up
@@ -320,3 +320,14 @@ The signer-trust forwarding defect was corrected upstream in [MajikTicket PR #52
 Schedule revisions use monotonically increasing revision numbers and exact predecessor revision links. Published tamper-evident event history is carried by MajikTicket's signed authority-context chain and its predecessor digests; MAJIKEVENT V1 does not introduce a second schedule-specific digest chain. Restored schedule revisions are structurally replay-validated and are not independently authenticated outside the signed context history.
 
 Browser/database adapters, browser builds, distributed redemption, seat inventory, per-date/session/inclusion quota ledgers, payments, refunds, and benefit fulfillment remain deferred until a concrete application defines the required guarantees.
+
+## Phase 10 — lifecycle, metadata, ticketing, and architecture acceptance
+
+- [x] Aggregate move transitions are bound to current schedule/venue replacement revisions; stale move confirmation cannot re-open ticket issuance.
+- [x] Aggregate cancellation requires successful signed authority-context publication; failed publication restores the prior lifecycle.
+- [x] Metadata rejects authority-bearing display fields and closes the secret-name reference-suffix bypass.
+- [x] Public root type tests assert caller extension typing, exact event-entry@1 draft input compatibility, PendingTicket return type, and mutually exclusive party-size inputs.
+- [x] Integration coverage maps built-in event categories through the same MajikTicket event-entry@1 profile and tests plus-one/plus-two total party sizing.
+- [ ] Windows verification: npm ci, npm run docs:api, and npm run check on the PR head.
+- [ ] Minimum supported Node.js 22.12.0 verification and current runtime verification.
+- [ ] Final package/tarball and release review; no publication is authorized by this implementation PR.

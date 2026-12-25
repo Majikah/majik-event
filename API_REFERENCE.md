@@ -161,6 +161,28 @@ The Node filesystem adapter is imported from `@majikah/majik-event/node`. It use
 - Phase 6 issuer, independent verifier, and scanner admission compositions are exposed through the public event-ticket lifecycle API.
 - No CommonJS or browser-specific distribution is claimed.
 
+## Lifecycle transitions and cancellation
+
+`event.transitionLifecycle(input)` applies one explicit V1 transition through the lifecycle matrix and appends its immutable history record. It does not derive status from the local clock. `cancelled` and `completed` are terminal.
+
+A transition to `moved` must state whether the schedule, venue, or both changed. The aggregate requires each supplied revision to equal the current replacement revision and to be later than the initial revision. Confirming a pending move must repeat those exact current revision references and the confirmation/publication timestamps; a newer amendment makes the old move reference stale.
+
+Cancellation is intentionally not available through the synchronous generic transition method. Use:
+
+```ts
+const result = await event.cancelAndPublishContext({
+  occurredAt: new Date().toISOString(),
+  actor,
+  reason: "The event was cancelled by its authority.",
+});
+```
+
+`cancelAndPublishContext()` records the terminal lifecycle transition and publishes the new cancelled event context through the event's signed MajikTicket authority-context chain. If publication fails, the aggregate restores its prior lifecycle. This operation does not revoke tickets; ticket revocation is a separate MajikTicket ticket-status update.
+
+## Event metadata boundary
+
+`EventMetadata<TCustom>` requires `name`; schedule and presentation fields remain optional for drafts. The pure `parseEventMetadata()`, `eventMetadataToTicketMetadata()`, and `eventMetadataFromTicketMetadata()` functions, along with the aggregate/static convenience methods, return detached display snapshots. Extension keys cannot collide with reserved fields, carry secret/reusable credentials, or introduce authority-bearing status, admission, payment, ownership, cancellation, schedule-state, or online-access fields. Event metadata never grants those capabilities.
+
 ## Public export inventory
 
 Run `npm run docs:api` to regenerate the inventory directly from the package entry-point declarations.

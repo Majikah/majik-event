@@ -14,7 +14,9 @@ describe("event ticket service construction boundary", () => {
 
   it("prevents direct EventTicketAdmissionService construction", () => {
     expect(() =>
-      Reflect.construct(EventTicketAdmissionService, [Symbol("forged-factory-token")]),
+      Reflect.construct(EventTicketAdmissionService, [
+        Symbol("forged-factory-token"),
+      ]),
     ).toThrow(/through its factory/i);
   });
 

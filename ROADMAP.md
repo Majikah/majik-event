@@ -1,6 +1,6 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-25):** PRs #4–#11 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, and Phase 8 public API/release hardening are on `main`. Phase 9 stabilization and release-readiness work is in review on `chore/phase-9-stabilization-release-readiness`. No successful full Windows `npm run check`, minimum-Node verification, or public release is recorded yet.
+**Current status (2026-12-25):** PRs #4–#12 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, Phase 8 public API/release hardening, and Phase 9 stabilization are on `main`. Phase 10 lifecycle, metadata, ticketing, and architecture acceptance closeout is in review on `feat/lifecycle-metadata-ticket-acceptance`. No successful full Windows `npm run check`, minimum-Node verification, or public release is recorded yet.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
@@ -194,3 +194,9 @@ Schedule revisions remain monotonically numbered and link to their exact predece
 ### Explicitly deferred
 
 Database/browser storage adapters, distributed redemption, atomic seat inventory, per-date/session/inclusion consumption ledgers, payment settlement, browser-specific package output, and benefit fulfillment remain out of scope until a concrete consumer defines those contracts.
+
+## Phase 10 — Lifecycle, metadata, ticketing, and architecture acceptance
+
+Consolidate the remaining public-contract acceptance matrix in one reviewable change. Bind moved-event references to exact replacement schedule/venue revisions at the aggregate boundary. Make cancellation an explicit asynchronous operation that signs the cancelled event context and rolls back local lifecycle state if publication fails; ticket revocation remains separate. Keep EventMetadata display-only by rejecting authority-bearing fields and close secret-name suffix bypasses. Strengthen public type tests for custom metadata, exclusive party-size input, exact event-entry@1 draft compatibility, and root imports; extend ticket mapping coverage across event categories and plus-one/plus-two semantics.
+
+Implementation and regression coverage are committed in the Phase 10 review branch. Windows commands, minimum Node.js 22.12.0 verification, and release/package review remain pending. No CI workflow or release publication is included.

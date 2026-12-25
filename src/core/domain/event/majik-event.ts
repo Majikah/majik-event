@@ -56,8 +56,11 @@ import type { EventBenefitInput } from "../benefits/event-benefit.js";
 import type { EventAuthority } from "../authority/event-authority.js";
 import type { EventLifecycle } from "./event-lifecycle.js";
 import type {
+  EventLifecycleCancellationInput,
+  EventLifecycleCancellationResult,
   EventLifecycleTransitionInput,
   EventLifecycleTransitionRecord,
+  EventMoveReference,
 } from "./event-lifecycle-transition.js";
 import type { EventDetails, EventDetailsUpdate } from "./event-details.js";
 import type { EventCategory } from "./event-category.js";
@@ -438,10 +441,72 @@ export class MajikEvent<
     this.#content = mergeEventContent(this.#content, input);
     return this.content;
   }
+  /**
+   * Cancel this event and publish its cancelled state in the signed
+   * MajikTicket authority-context chain. Ticket revocation is independent.
+   *
+   * The lifecycle is rolled back if context publication fails, so the
+   * aggregate cannot expose a cancellation that was not successfully signed.
+   */
+  async cancelAndPublishContext(
+    input: EventLifecycleCancellationInput,
+  ): Promise<EventLifecycleCancellationResult> {
+    const previousLifecycle = this.#lifecycle;
+    const result = transitionEventLifecycle(previousLifecycle, {
+      ...input,
+      to: "cancelled",
+    });
+    this.#lifecycle = result.lifecycle;
+    try {
+      const publication = await this.#authority.publishContext();
+      return Object.freeze({
+        transition: result.transition,
+        publication,
+      });
+    } catch (error) {
+      this.#lifecycle = previousLifecycle;
+      throw error;
+    }
+  }
+
+  #assertMoveReferencesCurrentRevisions(
+    move: EventMoveReference | undefined,
+  ): void {
+    if (move === undefined) return;
+    if (move.kind === "schedule" || move.kind === "both") {
+      if (
+        this.#schedule === undefined ||
+        move.scheduleRevision !== this.#schedule.revision ||
+        this.#schedule.revision <= 1
+      ) {
+        throw new TypeError(
+          "A moved event must reference the exact current replacement schedule revision.",
+        );
+      }
+    }
+    if (move.kind === "venue" || move.kind === "both") {
+      if (
+        this.#venue === undefined ||
+        move.venueRevision !== this.#venue.revision ||
+        this.#venue.revision <= 1
+      ) {
+        throw new TypeError(
+          "A moved event must reference the exact current replacement venue revision.",
+        );
+      }
+    }
+  }
+
   transitionLifecycle(
     input: EventLifecycleTransitionInput,
   ): EventLifecycleTransitionRecord {
     const result = transitionEventLifecycle(this.#lifecycle, input);
+    if (result.transition.to === "cancelled") {
+      throw new TypeError(
+        "Use cancelAndPublishContext() so cancellation is recorded in signed event authority context.",
+      );
+    }
+    this.#assertMoveReferencesCurrentRevisions(result.transition.move);
     this.#lifecycle = result.lifecycle;
     return result.transition;
   }

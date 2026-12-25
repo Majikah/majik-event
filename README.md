@@ -6,7 +6,7 @@ MajikEvent is the domain model for representing one event as a durable, independ
 
 MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
 
-> **Project status (2026-12-25):** PRs #4–#11 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, and Phase 8 public API/release hardening are on `main`. Phase 9 stabilization is in review: bounded dangerous-JSON validation, factory-enforced ticket service construction, repository concurrency coverage, exact MajikTicket 1.0.1 pinning, and documentation reconciliation. The full Windows verification and minimum-Node release checks remain pending; no public release has been published.
+> **Project status (2026-12-25):** PRs #4–#12 are merged. Phase 9 stabilization is on `main`. Phase 10 consolidates lifecycle, metadata, ticketing, and architecture acceptance fixes in review. Full Windows verification and minimum-Node release checks remain pending; no public release has been published.
 
 
 The package currently targets Node.js >=22.12.0 and exposes the filesystem repository only from `@majikah/majik-event/node`. Browser-specific support is not claimed. The dependency on MajikTicket is pinned to 1.0.1; see the changelog and release checklist for the remaining verification gates.
@@ -212,9 +212,9 @@ Contest events can issue admission or participant-access tickets. Submissions, j
 
 ## Event lifecycle and metadata
 
-The V1 lifecycle is draft, scheduled, ongoing, postponed, moved, cancelled and completed. Transitions are explicit, validated and append-only; cancelled/completed are terminal. Only scheduled/ongoing events can issue new tickets. Signed context reflects cancellation; ticket revocation is a separate MajikTicket status update.
+The V1 lifecycle is draft, scheduled, ongoing, postponed, moved, cancelled and completed. Every requested transition is checked against the V1 matrix and appended to immutable history; cancelled/completed are terminal and local clock passage never mutates status. A moved transition identifies schedule, venue or combined movement and must reference the aggregate's exact current replacement revision(s), including when the move is confirmed. Only scheduled/ongoing events without a pending move can issue new tickets. Cancellation uses `event.cancelAndPublishContext()`: it publishes the cancelled state in the signed authority-context chain and rolls back the lifecycle if publication fails. Ticket revocation is a separate MajikTicket status update.
 
-EventMetadata<TCustom> has required and optional fields plus caller-typed custom fields. name is required, while schedule/presentation fields are optional so unscheduled drafts can exist. Pure conversion/parsing functions and event methods convert to/from MajikTicket's generic TicketMetadata. The projection remains detached display-only metadata, not signed admission data.
+EventMetadata<TCustom> has required and optional fields plus caller-typed, safe JSON extensions. name is required, while schedule/presentation fields are optional so unscheduled drafts can exist. The public pure conversions/parsers produce detached snapshots; parsing rejects reserved-key collisions, unsafe objects, unsupported values, secret-bearing property names, and authority-bearing fields such as status, admission, payment, ownership, cancellation, schedule revision and online access. Metadata remains display-only and never grants admission, payment, ownership, lifecycle or online access.
 
 ## Two ticket issuance paths
 

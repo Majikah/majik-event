@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   EVENT_PROTOCOL_V1,
-  type EventProtocolHandler
+  type EventProtocolHandler,
 } from "../../src/core/protocol/types.js";
 import {
   InvalidEventProtocolError,
-  UnsupportedEventProtocolVersionError
+  UnsupportedEventProtocolVersionError,
 } from "../../src/core/protocol/errors.js";
 import { EventProtocolDispatcher } from "../../src/core/protocol/dispatcher.js";
 import { InMemoryEventProtocolRegistry } from "../../src/core/protocol/registry.js";
@@ -21,7 +21,7 @@ const testHandler: EventProtocolHandler<string> = {
   },
   async serialize(snapshot) {
     return textEncoder.encode(snapshot);
-  }
+  },
 };
 
 function createDispatcher(): EventProtocolDispatcher {
@@ -35,9 +35,11 @@ describe("EventProtocolDispatcher", () => {
     const dispatcher = createDispatcher();
     const descriptor = { format: "MAJIKEVENT", version: 1 } as const;
 
-    await expect(dispatcher.parse(descriptor, textEncoder.encode("event-v1"))).resolves.toEqual({
+    await expect(
+      dispatcher.parse(descriptor, textEncoder.encode("event-v1")),
+    ).resolves.toEqual({
       descriptor: EVENT_PROTOCOL_V1,
-      snapshot: "event-v1"
+      snapshot: "event-v1",
     });
   });
 
@@ -53,7 +55,10 @@ describe("EventProtocolDispatcher", () => {
     const dispatcher = createDispatcher();
 
     await expect(
-      dispatcher.parse({ format: "MJKTIX", version: 1 }, textEncoder.encode("ticket"))
+      dispatcher.parse(
+        { format: "MJKTIX", version: 1 },
+        textEncoder.encode("ticket"),
+      ),
     ).rejects.toBeInstanceOf(InvalidEventProtocolError);
   });
 
@@ -61,7 +66,10 @@ describe("EventProtocolDispatcher", () => {
     const dispatcher = createDispatcher();
 
     await expect(
-      dispatcher.parse({ format: "MAJIKEVENT", version: 2 }, textEncoder.encode("future"))
+      dispatcher.parse(
+        { format: "MAJIKEVENT", version: 2 },
+        textEncoder.encode("future"),
+      ),
     ).rejects.toBeInstanceOf(UnsupportedEventProtocolVersionError);
   });
 
@@ -77,34 +85,37 @@ describe("EventProtocolDispatcher", () => {
     { format: "MAJIKEVENT", version: 1.5 },
     { format: "MAJIKEVENT", version: Number.NaN },
     { format: "MAJIKEVENT", version: Number.POSITIVE_INFINITY },
-    { format: "MAJIKEVENT", version: 1, extra: true }
+    { format: "MAJIKEVENT", version: 1, extra: true },
   ])("rejects malformed protocol descriptors: %j", async (descriptor) => {
     const dispatcher = createDispatcher();
 
     await expect(
-      dispatcher.parse(descriptor, textEncoder.encode("event"))
+      dispatcher.parse(descriptor, textEncoder.encode("event")),
     ).rejects.toBeInstanceOf(InvalidEventProtocolError);
   });
 
   it("rejects accessor-backed descriptors without invoking their getters", async () => {
     const dispatcher = createDispatcher();
     let getterCalled = false;
-    const descriptor = Object.defineProperties({}, {
-      format: {
-        enumerable: true,
-        get() {
-          getterCalled = true;
-          return "MAJIKEVENT";
-        }
+    const descriptor = Object.defineProperties(
+      {},
+      {
+        format: {
+          enumerable: true,
+          get() {
+            getterCalled = true;
+            return "MAJIKEVENT";
+          },
+        },
+        version: {
+          enumerable: true,
+          value: 1,
+        },
       },
-      version: {
-        enumerable: true,
-        value: 1
-      }
-    });
+    );
 
     await expect(
-      dispatcher.parse(descriptor, textEncoder.encode("event"))
+      dispatcher.parse(descriptor, textEncoder.encode("event")),
     ).rejects.toBeInstanceOf(InvalidEventProtocolError);
     expect(getterCalled).toBe(false);
   });
@@ -114,6 +125,8 @@ describe("EventProtocolDispatcher", () => {
 
     registry.register(testHandler);
 
-    expect(() => registry.register(testHandler)).toThrow(InvalidEventProtocolError);
+    expect(() => registry.register(testHandler)).toThrow(
+      InvalidEventProtocolError,
+    );
   });
 });

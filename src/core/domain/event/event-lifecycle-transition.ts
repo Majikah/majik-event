@@ -2,6 +2,7 @@ import type { AuthorityId, IssuerId, SignerId } from "@majikah/majik-ticket";
 import type { MajikEvent } from "./majik-event.js";
 import type { EventStatus } from "./event-status.js";
 import type { EventAuthorityContextReference } from "../authority/event-authority-state.js";
+import type { EventAuthorityContextPublishResult } from "../authority/event-authority-bootstrap.js";
 import type { EventMetadataExtension } from "../metadata/event-metadata.js";
 
 /**
@@ -52,6 +53,14 @@ export interface EventLifecycleTransitionInput {
   readonly move?: EventMoveReference;
 }
 
+/** Input for the aggregate's signed cancellation operation. */
+export type EventLifecycleCancellationInput = Omit<
+  EventLifecycleTransitionInput,
+  "to"
+> & {
+  readonly reason: string;
+};
+
 export interface EventLifecycleTransitionRecord {
   readonly revision: number;
   readonly from: EventStatus;
@@ -68,4 +77,10 @@ export interface EventLifecycleTransitionResult<
   readonly event: MajikEvent<TCustom>;
   readonly transition: EventLifecycleTransitionRecord;
   readonly authorityContext: EventAuthorityContextReference;
+}
+
+/** Result of recording cancellation and publishing its signed authority context. */
+export interface EventLifecycleCancellationResult {
+  readonly transition: EventLifecycleTransitionRecord;
+  readonly publication: EventAuthorityContextPublishResult;
 }

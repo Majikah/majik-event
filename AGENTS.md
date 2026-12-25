@@ -52,6 +52,15 @@ MajikEvent is an event-domain SDK with one dedicated MajikKey authority per even
 - Public API tests must import from the package root. Internal tests may import implementation modules.
 - Keep the generated export inventory in `API_REFERENCE.md` synchronized with `npm run docs:api`.
 
+## Lifecycle and metadata invariants
+
+- Never infer or mutate EventStatus from local wall-clock passage. Status changes only through explicit, matrix-validated transitions.
+- A moved transition must identify schedule, venue, or both and reference the exact current replacement revision(s). Revalidate those references when confirming the move.
+- Do not use the synchronous generic lifecycle transition method to cancel an aggregate. Use `cancelAndPublishContext()` so the cancelled event context is signed; restore lifecycle state if publication fails.
+- Ticket revocation is a separate MajikTicket status update and must not be implied by event cancellation.
+- EventMetadata is an unsigned, detached display projection. Reject authority-bearing claims and secret/reusable credential property names, including names suffixed with `Id`, `Ref`, `Reference`, or `Fingerprint`.
+- Preserve caller-typed safe JSON extensions and pure detached metadata conversions; never use display metadata as admission, payment, ownership, lifecycle, schedule, or online-access authority.
+
 ## Verification
 
 Run from a clean checkout using the lockfile:

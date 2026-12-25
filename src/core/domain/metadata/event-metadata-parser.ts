@@ -16,6 +16,24 @@ import {
   requiredValue,
 } from "../../validation/event-domain-common.js";
 
+const NON_DISPLAY_AUTHORITY_KEYS = new Set([
+  "status",
+  "state",
+  "lifecycle",
+  "admission",
+  "access",
+  "payment",
+  "paymentStatus",
+  "ownership",
+  "owner",
+  "cancellation",
+  "cancelled",
+  "scheduleRevision",
+  "onlineAccess",
+  "joinUrl",
+  "meetingUrl",
+  "streamUrl",
+]);
 const RESERVED_KEYS = new Set([
   "name",
   "category",
@@ -32,6 +50,7 @@ const RESERVED_KEYS = new Set([
   "organizer",
   "metadataRefreshUrl",
   "$majikEvent",
+  ...NON_DISPLAY_AUTHORITY_KEYS,
 ]);
 const MAX_ROOT_ENTRIES = 64;
 const MAX_COLLECTION_ENTRIES = 256;
@@ -99,13 +118,31 @@ function safeKey(key: string, field: string): void {
     .toLowerCase();
   const tokens = normalized.split(/[^a-z0-9]+/).filter(Boolean);
   const suffix = tokens[tokens.length - 1];
-  if (
+  const referenceSuffix =
     suffix === "id" ||
     suffix === "ref" ||
     suffix === "reference" ||
-    suffix === "fingerprint"
-  )
-    return;
+    suffix === "fingerprint";
+  const referenceTokens = referenceSuffix ? tokens.slice(0, -1) : tokens;
+  const referencePair = SECRET_PAIRS.some(([first, second]) =>
+    referenceTokens.some(
+      (token, index) =>
+        token === first && referenceTokens[index + 1] === second,
+    ),
+  );
+  const referenceCompact = referenceTokens.join("");
+  const referenceContainsSecret =
+    referenceTokens.some((token) => SECRET_TOKENS.has(token)) ||
+    referencePair ||
+    [
+      "privatekey",
+      "secretkey",
+      "keymaterial",
+      "keybackup",
+      "apikey",
+      "apitoken",
+    ].some((part) => referenceCompact.includes(part));
+  if (referenceSuffix && !referenceContainsSecret) return;
   const pair = SECRET_PAIRS.some(([first, second]) =>
     tokens.some(
       (token, index) => token === first && tokens[index + 1] === second,
@@ -583,6 +620,12 @@ export function parseEventMetadata<
   for (const property of keys) {
     if (typeof property !== "string")
       invalid("metadata", "cannot contain symbol keys.");
+    if (NON_DISPLAY_AUTHORITY_KEYS.has(property)) {
+      invalid(
+        "metadata." + property,
+        "is authority-bearing and is not permitted in display-only event metadata.",
+      );
+    }
     if (!RESERVED_KEYS.has(property)) {
       customInput[property] = requiredValue(source, property);
     }

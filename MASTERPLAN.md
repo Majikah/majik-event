@@ -1,6 +1,6 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-25):** PRs #4–#11 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, and Phase 8 public API/release hardening are implemented on `main`. Phase 9 consolidates stabilization, documentation reconciliation, and release-readiness hardening. Windows verification, minimum-supported-Node validation, and release approval remain outstanding.
+**Status (2026-12-25):** PRs #4–#12 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, Phase 8 public API/release hardening, and Phase 9 stabilization are on `main`. Phase 10 lifecycle, metadata, ticketing, and architecture acceptance closeout is in review on `feat/lifecycle-metadata-ticket-acceptance`. Windows verification, minimum-supported-Node validation, and release approval remain outstanding.
 
 ## 1. Vision
 
@@ -431,3 +431,15 @@ ScheduleRevision remains a monotonic structural history with exact predecessor r
 ### Deferred capabilities
 
 Database/browser persistence, browser-specific distribution, distributed scanner synchronization, seat inventory transactions, date/session/inclusion consumption ledgers, payment settlement, refunds, and benefit fulfillment remain application-level or future consumer-defined concerns.
+
+## Phase 10 — Lifecycle, metadata, ticketing, and architecture acceptance
+
+Phase 10 closes the remaining public acceptance matrix without introducing a new event wire format or ticket protocol. The aggregate now binds moved-event transition references to the exact current replacement schedule and/or venue revision, and re-checks those references when a pending move is confirmed. Local time is not a lifecycle authority.
+
+Cancellation is an explicit asynchronous aggregate operation: `cancelAndPublishContext()` records cancellation and publishes the cancelled state in the signed authority-context chain. The aggregate restores its previous lifecycle if publication fails. Existing tickets are not implicitly revoked; ticket revocation remains a distinct MajikTicket status update.
+
+EventMetadata remains a detached, unsigned display projection. Authority-bearing fields (including status, admission, payment, ownership, cancellation, schedule revision and online access) are rejected, and secret-looking identifier/reference property names do not bypass the extension key filter. Pure conversions and the aggregate/static conveniences remain public.
+
+The public type suite covers custom metadata extensions, reserved authority-key collisions, mutually exclusive party-size inputs, the exact event-entry@1 ticket draft input, the PendingTicket issue result, and root exports. Ticket mapping coverage exercises built-in event categories and plus-one/plus-two party totals. Existing suites retain lifecycle matrix, issuance gate, protocol V1 dispatch, multi-day/seat/session/benefit capability, attendance-mode, and MajikTicket issue/finalize/verify/redeem integration coverage.
+
+Windows `npm ci`, `npm run docs:api`, and `npm run check`, minimum Node.js 22.12.0 verification, and final package/release review remain pending until run and inspected. This phase does not add CI, publish a package, or create a GitHub Release.

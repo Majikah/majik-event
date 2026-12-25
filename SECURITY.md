@@ -75,3 +75,9 @@ SHA-256 payload integrity is not authenticity. Protect repository directories wi
 Please report suspected vulnerabilities through [GitHub Security Advisories](https://github.com/Majikah/majik-event/security/advisories/new). Include the affected version, reproduction steps, impact, and any mitigation discovered. Do not include recovery phrases, private keys, vault passphrases, or live customer data in the report.
 
 We will acknowledge reports through the GitHub advisory workflow and coordinate a fix and disclosure. No response-time SLA is implied by this policy.
+
+## Event lifecycle and display metadata boundaries
+
+Event lifecycle status is explicit domain state; a local clock must not silently change it. A move record is accepted by the aggregate only when its schedule/venue revision references match the current replacement revisions, and move confirmation rechecks those references. Cancellation is exposed as an asynchronous operation that signs the cancelled event context; if signed publication fails, the aggregate rolls its lifecycle state back. Existing ticket revocation is a separate MajikTicket status operation.
+
+EventMetadata is an unsigned display projection. Its parser rejects lifecycle, admission, payment, ownership, cancellation, schedule-state, and online-access fields rather than allowing display extensions to resemble authorization claims. Custom extension property names are screened for secrets and reusable credentials even when suffixed with identifier or reference terms. Do not use EventMetadata to grant access or establish payment, ownership, or authority.
