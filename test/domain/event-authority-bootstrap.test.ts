@@ -318,6 +318,36 @@ describe("EventAuthority MajikTicket V1 records", () => {
 
     setup.authority.lock();
   });
+  it("sanitizes failed replacement-key imports without echoing dangerous input", async () => {
+    const setup = await createAuthority("rotation-import-error-test");
+    await setup.authority.createBootstrap(bootstrapInput());
+    const secretMarker = "ROTATION_IMPORT_SECRET_CANARY";
+    let failure: unknown;
+
+    try {
+      await setup.authority.rotateKey({
+        nextKeySource: {
+          kind: "dangerous-json",
+          json: secretMarker,
+        },
+        effectiveAt: new Date().toISOString(),
+        reason: "Reject malformed replacement key input",
+      });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(TypeError);
+    expect((failure as Error).message).toBe(
+      "MajikEvent could not initialize the replacement authority key source. Verify the mnemonic checksum, supported language, vault passphrase policy, or dangerous key data.",
+    );
+    expect((failure as Error).message).not.toContain(secretMarker);
+    expect(setup.authority.state.rotationRevision).toBe(0);
+    expect(setup.key.isUnlocked).toBe(true);
+
+    setup.authority.lock();
+  });
+
   it("publishes cancellation as a signed event-context state without revoking tickets", async () => {
     const mnemonic = await MajikKey.generateMnemonic(128, "en");
     const key = await MajikKey.create(
