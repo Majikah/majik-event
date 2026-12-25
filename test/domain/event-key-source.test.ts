@@ -56,6 +56,30 @@ describe("MajikEventKeySource validation", () => {
     expect(() => parseMajikEventKeySource(source)).toThrow();
   });
 
+  it("rejects dangerous JSON objects that exceed the configured nesting depth", () => {
+    const deeplyNested: Record<string, unknown> = {};
+    let cursor = deeplyNested;
+    for (let index = 0; index < 66; index += 1) {
+      const next: Record<string, unknown> = {};
+      cursor.child = next;
+      cursor = next;
+    }
+    expect(() => parseMajikEventKeySource({ kind: "dangerous-json", json: deeplyNested }))
+      .toThrow(/bounded|depth/i);
+  });
+
+  it("rejects dangerous JSON objects that exceed the node budget", () => {
+    const tooManyValues = Array.from({ length: 100_001 }, () => null);
+    expect(() => parseMajikEventKeySource({ kind: "dangerous-json", json: { values: tooManyValues } }))
+      .toThrow(/bounded|depth/i);
+  });
+
+  it("rejects hostile proxy-backed JSON without leaking reflection errors", () => {
+    const hostile = new Proxy({}, { ownKeys() { throw new Error("hostile ownKeys trap"); } });
+    expect(() => parseMajikEventKeySource({ kind: "dangerous-json", json: hostile }))
+      .toThrow(/bounded|plain JSON-safe/i);
+  });
+
   it("rejects accessor-backed fields without invoking their getters", () => {
     let getterCalled = false;
     const source = Object.defineProperties({}, {

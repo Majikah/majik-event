@@ -18,7 +18,7 @@ import {
 } from "@majikah/majik-event/node";
 ```
 
-The package root does not export or import the Node filesystem repository. Use the explicit `/node` entry only in Node.js applications. Internal source folders are not package subpaths.
+The package root does not export or import the Node filesystem repository. Use the explicit `/node` entry only in Node.js applications. Internal source folders are not package subpaths. The supported direct MajikTicket version is pinned to 1.0.1; update the dependency and compatibility tests together rather than widening the range casually.
 
 ## Event creation
 
@@ -59,6 +59,8 @@ Principal methods:
 - `createEventTicketLifecycle(event, options)` composes coordinated issuance, proof collection/finalization, independent trust-backed verification, and ticket-wide redemption.
 - `createEventTicketVerifier(options)` creates an independent verification-only service from public trust material.
 - `createEventTicketAdmissionService(options)` creates scanner-side verification and atomic redemption without event or issuer private keys.
+
+The ticket lifecycle, verifier, and admission service instances are constructed through their factory functions. Their constructors are not intended as consumer entry points because the factories perform trust, signer, and receipt-signer preflight.
 - `toSnapshot()` returns a detached, key-free snapshot.
 - `serialize()` writes the MAJIKEVENT V1 envelope with registry-form encrypted MajikKey JSON.
 - `MajikEvent.restore(bytes, extensionParser?)` validates and reconstructs the event. The restored authority is locked and must be explicitly unlocked before signing.
@@ -89,7 +91,7 @@ MajikTicket V1 date/session/inclusion scopes do not provide atomic consumption q
 
 ## End-to-end event ticket lifecycle
 
-The root API composes MajikEvent with the pinned MajikTicket 1.0.0 public services; it does not implement a second ticket/signature protocol.
+The root API composes MajikEvent with the pinned MajikTicket 1.0.1 public services; it does not implement a second ticket/signature protocol.
 
 ```ts
 import { createEventTicketLifecycle } from "@majikah/majik-event";
@@ -154,7 +156,7 @@ The Node filesystem adapter is imported from `@majikah/majik-event/node`. It use
 
 - Package format: ESM only.
 - Minimum runtime: Node.js 22.12.0.
-- Direct dependencies are pinned: MajikTicket 1.0.0, MajikKey 1.4.0, and MajikMoney 2.2.0.
+- Direct dependencies are pinned: MajikTicket 1.0.1, MajikKey 1.4.0, and MajikMoney 2.2.0.
 - The Node filesystem adapter is same-host storage, not distributed coordination.
 - Phase 6 issuer, independent verifier, and scanner admission compositions are exposed through the public event-ticket lifecycle API.
 - No CommonJS or browser-specific distribution is claimed.

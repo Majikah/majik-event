@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,20 +17,18 @@ import {
   type EventAttendanceDraftInput,
   type MajikKeySignerBinding,
   type MajikTicket,
-  type MajikTicketRedeemer,
   type PendingTicket,
   type RedemptionStore,
   type TicketRedemptionReceiptSigner,
 } from "@majikah/majik-ticket";
 import { FileRedemptionStore } from "@majikah/majik-ticket/node";
 import {
-  EventTicketLifecycle,
   createEventTicketAdmissionService,
+  issueEventAttendanceDraft,
   createEventTicketLifecycle,
   createEventTicketVerifier,
 } from "../../../src/adapters/majik-ticket/event-ticket-lifecycle.js";
 import { createMajikEvent } from "../../../src/core/domain/event/majik-event.js";
-import type { MajikEvent } from "../../../src/core/domain/event/majik-event.js";
 
 const invalidTrust = {
   trustAnchor: {} as AuthorityTrustAnchor,
@@ -67,9 +65,6 @@ describe("EventTicketLifecycle attendance helper routing", () => {
         usage: { mode: "single" as const },
         signingPolicy: {},
       };
-      const event = {
-        toTicketDraftInput: vi.fn(() => draft),
-      } as unknown as MajikEvent;
       const pending = {
         ticketId: "pending-phase6",
       } as unknown as PendingTicket;
@@ -85,15 +80,7 @@ describe("EventTicketLifecycle attendance helper routing", () => {
         ),
       };
       const ticket = helpers as unknown as MajikTicket;
-      const lifecycle = new EventTicketLifecycle(
-        event,
-        ticket,
-        {} as MajikTicketRedeemer,
-        parseVerifierId("phase6-helper-test"),
-      );
-
-      await expect(lifecycle.issue({} as never)).resolves.toBe(pending);
-      expect(event.toTicketDraftInput).toHaveBeenCalledOnce();
+      await expect(issueEventAttendanceDraft(ticket, draft as never)).resolves.toBe(pending);
 
       const helper = helpers[helperName];
       expect(helper).toHaveBeenCalledOnce();

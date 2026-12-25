@@ -183,6 +183,37 @@ describe("NodeFileEventRepository", () => {
     event.authority.lock();
   });
 
+  it("serializes concurrent saves from independent repository clients", async () => {
+    const { repository, directory } = await createRepository();
+    const secondRepository = await NodeFileEventRepository.open({
+      directory,
+      lockTimeoutMs: 5_000,
+      lockRetryIntervalMs: 5,
+    });
+    const [first, second] = await Promise.all([
+      createEvent("Concurrent repository writer one"),
+      createEvent("Concurrent repository writer two"),
+    ]);
+
+    await Promise.all([
+      repository.save({
+        eventId: first.event.eventId,
+        authorityKeyFingerprint: first.event.authority.identity.keyFingerprint,
+        serializedEvent: first.serialized,
+      }),
+      secondRepository.save({
+        eventId: second.event.eventId,
+        authorityKeyFingerprint: second.event.authority.identity.keyFingerprint,
+        serializedEvent: second.serialized,
+      }),
+    ]);
+
+    expect(await repository.get(first.event.eventId)).toMatchObject({ eventId: first.event.eventId });
+    expect(await secondRepository.get(second.event.eventId)).toMatchObject({ eventId: second.event.eventId });
+    first.event.authority.lock();
+    second.event.authority.lock();
+  });
+
   it("fails closed when another process leaves the exclusive lock present", async () => {
     const { repository, directory } = await createRepository();
     await writeFile(join(directory, "repository.lock"), "held");

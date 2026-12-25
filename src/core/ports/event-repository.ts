@@ -20,9 +20,11 @@ export interface EventRepositoryRecord {
  * fingerprint is released in the same atomic update. Assigning an eventId or
  * fingerprint owned by a different event must fail without partial writes.
  *
- * Returned records and input byte arrays must be detached copies. The SDK does
- * not ship a filesystem/database adapter until a concrete runtime consumer
- * establishes the required concurrency and durability semantics.
+ * Returned records and input byte arrays must be detached copies. The SDK ships
+ * a same-host Node filesystem reference adapter through the explicit
+ * @majikah/majik-event/node entry point. Database/browser adapters remain
+ * consumer-specific until their transaction, concurrency, and durability
+ * semantics are established.
  */
 export interface EventRepository {
   get(eventId: EventId): Promise<EventRepositoryRecord | undefined>;

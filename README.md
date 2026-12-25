@@ -6,7 +6,10 @@ MajikEvent is the domain model for representing one event as a durable, independ
 
 MajikEvent is not a ticket marketplace, event-hosting SaaS, payment processor, identity provider, or replacement for MajikTicket. It models the event and its authority; MajikTicket remains the protocol and SDK for portable ticket documents, issuance, verification, and redemption.
 
-> **Project status (2026-12-25):** PRs #4–#10 are merged. The event aggregate, authority, event-entry@1 mapping, MAJIKEVENT V1 persistence, and public package/release contract are on `main`. Consolidated Phase 6 completion is in PR #11: coordinated issuance, independent scanner verification, explicit event/date/session/gate eligibility, and atomic ticket-wide redemption composition. Its Windows verification gate remains pending; a public package release has not been cut.
+> **Project status (2026-12-25):** PRs #4–#11 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, and Phase 8 public API/release hardening are on `main`. Phase 9 stabilization is in review: bounded dangerous-JSON validation, factory-enforced ticket service construction, repository concurrency coverage, exact MajikTicket 1.0.1 pinning, and documentation reconciliation. The full Windows verification and minimum-Node release checks remain pending; no public release has been published.
+
+
+The package currently targets Node.js >=22.12.0 and exposes the filesystem repository only from `@majikah/majik-event/node`. Browser-specific support is not claimed. The dependency on MajikTicket is pinned to 1.0.1; see the changelog and release checklist for the remaining verification gates.
 
 ## Core idea
 
