@@ -6,12 +6,21 @@ import {
 } from "../../../src/adapters/majik-ticket/event-ticket-lifecycle.js";
 
 describe("event ticket service construction boundary", () => {
-  it.each([
-    ["EventTicketVerifier", EventTicketVerifier],
-    ["EventTicketAdmissionService", EventTicketAdmissionService],
-    ["EventTicketLifecycle", EventTicketLifecycle],
-  ])("%s rejects construction without its private factory token", (_name, Constructor) => {
-    expect(() => Reflect.construct(Constructor, [Symbol("forged-factory-token")]))
-      .toThrow(/through its factory/i);
+  it("prevents direct EventTicketVerifier construction", () => {
+    expect(() =>
+      Reflect.construct(EventTicketVerifier, [Symbol("forged-factory-token")]),
+    ).toThrow(/through its factory/i);
+  });
+
+  it("prevents direct EventTicketAdmissionService construction", () => {
+    expect(() =>
+      Reflect.construct(EventTicketAdmissionService, [Symbol("forged-factory-token")]),
+    ).toThrow(/through its factory/i);
+  });
+
+  it("prevents direct EventTicketLifecycle construction", () => {
+    expect(() =>
+      Reflect.construct(EventTicketLifecycle, [Symbol("forged-factory-token")]),
+    ).toThrow(/through its factory/i);
   });
 });

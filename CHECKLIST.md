@@ -290,15 +290,13 @@ The next reported Windows run passed TypeScript and 234 of 235 tests, then faile
 
 - [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
 
-## Phase 6 upstream dependency blocker — MajikTicket signer trust (2026-12-25)
+## Phase 6 upstream dependency correction — resolved (2026-12-25)
 
-The next Windows run passes TypeScript and reaches the E2E issuance path, where the pinned MajikTicket 1.0.0 `MajikTicketIssuanceCoordinator` calls `TrustResolver.resolveSigner()` without forwarding the ticket-pinned roster, signer role/principal, or frozen ticket issuance time. `AuthorityTrustService` therefore cannot validate the issuer delegation and correctly fails closed.
+The signer-trust forwarding defect was corrected upstream in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52) and released as MajikTicket 1.0.1. The correction forwards the ticket-pinned roster version/digest, signer role/principal, issuer `ticket.issue` scope, and frozen `snapshot.issuedAt` to trust resolution.
 
-The upstream correction is proposed in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52). It forwards the exact roster version/digest, role/principal, issuer `ticket.issue` scope, and `snapshot.issuedAt`, with regression coverage.
-
-- [ ] Merge and release the MajikTicket correction.
-- [ ] Update MajikEvent's pinned MajikTicket dependency and lockfile to the corrected release.
-- [ ] Rerun the complete Windows `npm run check` and `npm run docs:api`.
+- [x] Merge the upstream signer-trust correction.
+- [x] Adopt the corrected MajikTicket 1.0.1 release and synchronize the dependency lockfile.
+- [ ] Rerun the complete Windows `npm run check` and `npm run docs:api` against the current Phase 9 PR head.
 
 ## Phase 9 — stabilization and release readiness
 

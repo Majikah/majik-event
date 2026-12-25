@@ -397,11 +397,11 @@ The next Windows run passed type checking and failed during lifecycle signer pre
 
 The full Windows `npm run check` is still required and is not marked passed.
 
-## Phase 6 dependency correction — MajikTicket signer trust resolution (2026-12-25)
+## Phase 6 dependency correction — resolved upstream (2026-12-25)
 
-The Windows E2E test now reaches the coordinator but fails because MajikTicket 1.0.0 drops the authorization context when calling `TrustResolver.resolveSigner()`. Its coordinator already possesses the exact roster snapshot, signer role/principal, and ticket `snapshot.issuedAt`; these must be forwarded so AuthorityTrustService can select the historical manifest and validate issuer delegation at the signed issue time. The failure is a real trust-boundary bug in the dependency, not a MajikEvent policy mismatch.
+MajikTicket PR #52 corrected the issuance coordinator so it forwards the exact ticket-pinned roster, signer role/principal, required issuer scope, and frozen `snapshot.issuedAt` to signer trust resolution. The correction is reflected in MajikTicket 1.0.1, which MajikEvent now pins exactly in package.json and package-lock.json.
 
-[MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52) contains the upstream source/test/documentation correction. MajikEvent must adopt a corrected MajikTicket release before the full Phase 6 check can pass. Verification remains pending and no local workaround weakens resolver validation.
+This resolves the upstream dependency defect; it does not establish that the full MajikEvent Windows check has passed. That verification remains an explicit Phase 9 release gate.
 
 ## Phase 9 — Stabilization and release readiness
 

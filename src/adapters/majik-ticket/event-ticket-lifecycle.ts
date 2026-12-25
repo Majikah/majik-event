@@ -105,8 +105,16 @@ export class EventTicketVerifier {
   readonly verifierId: VerifierId;
 
   /** Internal construction is restricted to the authenticated factory path. */
-  constructor(token: typeof EVENT_TICKET_FACTORY_TOKEN, ticket: MajikTicket, verifierId: VerifierId) {
-    if (token !== EVENT_TICKET_FACTORY_TOKEN) throw new TypeError("Construct EventTicketVerifier through its factory.");
+  constructor(
+    token: typeof EVENT_TICKET_FACTORY_TOKEN,
+    ticket: MajikTicket,
+    verifierId: VerifierId,
+  ) {
+    if (token !== EVENT_TICKET_FACTORY_TOKEN) {
+      throw new TypeError(
+        "Construct EventTicketVerifier through its factory.",
+      );
+    }
     this.#ticket = ticket;
     this.verifierId = verifierId;
     eventTicketVerifierTokens.set(this, Object.freeze({}));
@@ -162,7 +170,11 @@ export class EventTicketAdmissionService {
     verifierId: VerifierId,
     profiles?: TicketProfileRegistry,
   ) {
-    if (token !== EVENT_TICKET_FACTORY_TOKEN) throw new TypeError("Construct EventTicketAdmissionService through its factory.");
+    if (token !== EVENT_TICKET_FACTORY_TOKEN) {
+      throw new TypeError(
+        "Construct EventTicketAdmissionService through its factory.",
+      );
+    }
     this.#ticket = ticket;
     this.#redeemer = redeemer;
     this.#profiles = profiles;
@@ -254,13 +266,21 @@ export class EventTicketLifecycle<
     verifierId: VerifierId,
     profiles?: TicketProfileRegistry,
   ) {
-    if (token !== EVENT_TICKET_FACTORY_TOKEN) throw new TypeError("Construct EventTicketLifecycle through its factory.");
+    if (token !== EVENT_TICKET_FACTORY_TOKEN) {
+      throw new TypeError(
+        "Construct EventTicketLifecycle through its factory.",
+      );
+    }
     this.#event = event;
     this.#ticket = ticket;
     this.#redeemer = redeemer;
     this.#profiles = profiles;
     this.verifierId = verifierId;
-    this.#verifier = new EventTicketVerifier(EVENT_TICKET_FACTORY_TOKEN, ticket, verifierId);
+    this.#verifier = new EventTicketVerifier(
+      EVENT_TICKET_FACTORY_TOKEN,
+      ticket,
+      verifierId,
+    );
   }
 
   /**
@@ -434,7 +454,11 @@ export async function createEventTicketVerifier(
     ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
     verifier: new MajikTicketVerifier(verificationService),
   });
-  return new EventTicketVerifier(EVENT_TICKET_FACTORY_TOKEN, ticket, verifierId);
+  return new EventTicketVerifier(
+    EVENT_TICKET_FACTORY_TOKEN,
+    ticket,
+    verifierId,
+  );
 }
 
 /**
