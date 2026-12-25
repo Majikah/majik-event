@@ -98,8 +98,7 @@ describe("MajikEvent package root", () => {
   it("keeps ticket draft and factory result types caller-specific", () => {
     expectTypeOf<EventTicketIssueInput<CampaignMetadata>>().not.toBeAny();
     expectTypeOf<EventTicketDraftInput<CampaignMetadata>>().not.toBeAny();
-    expectTypeOf<EventTicketMetadata<CampaignMetadata>>()
-      .not.toBeAny();
+    expectTypeOf<EventTicketMetadata<CampaignMetadata>>().not.toBeAny();
     expectTypeOf<EventMetadataIsTicketCompatible>().toEqualTypeOf<true>();
     expectTypeOf<
       EventTicketDraftInput<CampaignMetadata>
