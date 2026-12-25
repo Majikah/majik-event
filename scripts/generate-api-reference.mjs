@@ -27,6 +27,13 @@ function symbolKind(symbol) {
     ? checker.getAliasedSymbol(symbol)
     : symbol;
   if (resolved.flags & ts.SymbolFlags.Class) return "class";
+  const declaration = resolved.valueDeclaration;
+  if (
+    declaration &&
+    ts.isVariableDeclaration(declaration) &&
+    declaration.initializer &&
+    ts.isClassExpression(declaration.initializer)
+  ) return "class";
   if (resolved.flags & ts.SymbolFlags.Function) return "function";
   if (resolved.flags & ts.SymbolFlags.Interface) return "interface";
   if (resolved.flags & ts.SymbolFlags.TypeAlias) return "type";

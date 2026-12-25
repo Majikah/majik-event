@@ -33,7 +33,7 @@ import type { EventAuthorityIdentity } from "../domain/authority/event-authority
 import type { EventAuthorityContextState } from "../domain/authority/event-authority-bootstrap.js";
 import type { EventIssuerDelegationInput } from "../domain/authority/event-issuer-delegation.js";
 import type { EventAuthorityBootstrapInput } from "../domain/authority/event-authority-bootstrap.js";
-import { isCanonicalUtcTimestamp } from "../utils/timestamps.js";
+import { requireCanonicalUtcTimestamp } from "../utils/timestamps.js";
 
 export interface AuthorityBootstrapArtifacts {
   readonly trustAnchor: AuthorityTrustAnchor;
@@ -67,8 +67,8 @@ export async function createAuthorityBootstrapRecords(input: {
   readonly context: EventAuthorityContextState;
 }): Promise<AuthorityBootstrapArtifacts> {
   assertSigningKey(input.key);
-  const issuedAt = canonicalTimestamp(input.bootstrap.issuedAt, "issuedAt");
-  const validUntil = canonicalTimestamp(
+  const issuedAt = requireCanonicalUtcTimestamp(input.bootstrap.issuedAt, "issuedAt");
+  const validUntil = requireCanonicalUtcTimestamp(
     input.bootstrap.validUntil,
     "validUntil",
   );
@@ -197,7 +197,7 @@ export async function appendAuthorityManifest(input: {
   const previous = input.bundle.manifests.at(-1);
   if (!previous)
     throw new TypeError("Authority trust bundle has no initial manifest.");
-  const issuedAt = canonicalTimestamp(input.issuedAt, "issuedAt");
+  const issuedAt = requireCanonicalUtcTimestamp(input.issuedAt, "issuedAt");
   if (Date.parse(issuedAt) < Date.parse(previous.payload.issuedAt)) {
     throw new RangeError("Authority manifest timestamps must be monotonic.");
   }
@@ -266,8 +266,8 @@ export async function appendAuthorityContextUpdate(input: {
   readonly contextFingerprint: string;
 }> {
   assertSigningKey(input.key);
-  const issuedAt = canonicalTimestamp(input.issuedAt, "issuedAt");
-  const validUntil = canonicalTimestamp(input.validUntil, "validUntil");
+  const issuedAt = requireCanonicalUtcTimestamp(input.issuedAt, "issuedAt");
+  const validUntil = requireCanonicalUtcTimestamp(input.validUntil, "validUntil");
   if (Date.parse(validUntil) <= Date.parse(issuedAt))
     throw new RangeError("Context validUntil must be later than issuedAt.");
   const previous = input.bundle.contextUpdates
@@ -343,7 +343,7 @@ export async function rotateAuthorityRecords(input: {
 }> {
   assertSigningKey(input.oldKey);
   assertSigningKey(input.newKey);
-  const effectiveAt = canonicalTimestamp(input.effectiveAt, "effectiveAt");
+  const effectiveAt = requireCanonicalUtcTimestamp(input.effectiveAt, "effectiveAt");
   const now = Date.now();
   if (Date.parse(effectiveAt) > now)
     throw new RangeError(
@@ -568,11 +568,11 @@ function normalizeDelegations(input: readonly EventIssuerDelegationInput[]): {
         "Issuer principals, signer IDs and key fingerprints must be unique in one authority roster.",
       );
     }
-    const notBefore = canonicalTimestamp(
+    const notBefore = requireCanonicalUtcTimestamp(
       entry.notBefore,
       "delegation.notBefore",
     );
-    const expiresAt = canonicalTimestamp(
+    const expiresAt = requireCanonicalUtcTimestamp(
       entry.expiresAt,
       "delegation.expiresAt",
     );
@@ -584,7 +584,7 @@ function normalizeDelegations(input: readonly EventIssuerDelegationInput[]): {
     if (
       signer.notBefore !== undefined &&
       Date.parse(notBefore) <
-        Date.parse(canonicalTimestamp(signer.notBefore, "signer.notBefore"))
+        Date.parse(requireCanonicalUtcTimestamp(signer.notBefore, "signer.notBefore"))
     ) {
       throw new RangeError(
         "Issuer delegation cannot begin before the signer key is active.",
@@ -593,7 +593,7 @@ function normalizeDelegations(input: readonly EventIssuerDelegationInput[]): {
     if (
       signer.expiresAt !== undefined &&
       Date.parse(expiresAt) >
-        Date.parse(canonicalTimestamp(signer.expiresAt, "signer.expiresAt"))
+        Date.parse(requireCanonicalUtcTimestamp(signer.expiresAt, "signer.expiresAt"))
     ) {
       throw new RangeError(
         "Issuer delegation cannot outlive the signer key descriptor.",
@@ -723,16 +723,6 @@ function cloneSigner(signer: TicketSignerIdentity): TicketSignerIdentity {
       ? {}
       : { scopes: Object.freeze([...signer.scopes]) }),
   });
-}
-
-function canonicalTimestamp(value: string, field: string): string {
-  if (!isCanonicalUtcTimestamp(value)) {
-    throw new TypeError(
-      field +
-        " must be a canonical UTC ISO 8601 timestamp with millisecond precision.",
-    );
-  }
-  return value;
 }
 
 function assertSigningKey(key: MajikKey): void {

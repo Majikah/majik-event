@@ -51,7 +51,7 @@ import {
   rotateAuthorityRecords,
 } from "../../services/event-authority-service.js";
 import { canonicalEventContext } from "../../services/event-context-service.js";
-import { isCanonicalUtcTimestamp } from "../../utils/timestamps.js";
+import { requireCanonicalUtcTimestamp } from "../../utils/timestamps.js";
 import {
   requireDataObject,
   assertAllowedKeys,
@@ -329,7 +329,7 @@ class EventAuthorityImpl implements EventAuthority {
     const roster = this.#requireRoster();
     const issuerId = parseIssuerId(input.issuerId);
     const signerId = parseSignerId(input.signerId);
-    const revokedAt = canonicalTimestamp(input.revokedAt, "revokedAt");
+    const revokedAt = requireCanonicalUtcTimestamp(input.revokedAt, "revokedAt");
     const maxClockSkewMs =
       bundle.manifests.at(-1)!.payload.policy.maxClockSkewMs;
     if (Date.parse(revokedAt) > Date.now() + maxClockSkewMs) {
@@ -541,7 +541,7 @@ class EventAuthorityImpl implements EventAuthority {
         "Key rotation reason must be a non-empty string of at most 512 characters.",
       );
     }
-    const effectiveAt = canonicalTimestamp(input.effectiveAt, "effectiveAt");
+    const effectiveAt = requireCanonicalUtcTimestamp(input.effectiveAt, "effectiveAt");
     const source = parseMajikEventKeySource(input.nextKeySource);
     const previousKey = this.#majikKey;
     const previousKeyFingerprint = previousKey.fingerprint;
@@ -766,8 +766,8 @@ function stripDelegationSigner(
     issuerId: parseIssuerId(input.issuerId),
     signerId: parseSignerId(input.signerId),
     scopes: Object.freeze([...input.scopes]),
-    notBefore: canonicalTimestamp(input.notBefore, "delegation.notBefore"),
-    expiresAt: canonicalTimestamp(input.expiresAt, "delegation.expiresAt"),
+    notBefore: requireCanonicalUtcTimestamp(input.notBefore, "delegation.notBefore"),
+    expiresAt: requireCanonicalUtcTimestamp(input.expiresAt, "delegation.expiresAt"),
   });
 }
 
@@ -812,8 +812,8 @@ function assertIssuerDelegationInput(input: EventIssuerDelegationInput): void {
       "Issuer delegation scopes must be unique bounded strings and include ticket.issue.",
     );
   }
-  const notBefore = canonicalTimestamp(input.notBefore, "delegation.notBefore");
-  const expiresAt = canonicalTimestamp(input.expiresAt, "delegation.expiresAt");
+  const notBefore = requireCanonicalUtcTimestamp(input.notBefore, "delegation.notBefore");
+  const expiresAt = requireCanonicalUtcTimestamp(input.expiresAt, "delegation.expiresAt");
   if (Date.parse(expiresAt) <= Date.parse(notBefore)) {
     throw new RangeError(
       "Issuer delegation expiresAt must be later than notBefore.",
@@ -822,7 +822,7 @@ function assertIssuerDelegationInput(input: EventIssuerDelegationInput): void {
   if (
     signer.notBefore !== undefined &&
     Date.parse(notBefore) <
-      Date.parse(canonicalTimestamp(signer.notBefore, "signer.notBefore"))
+      Date.parse(requireCanonicalUtcTimestamp(signer.notBefore, "signer.notBefore"))
   ) {
     throw new RangeError(
       "Issuer delegation cannot begin before the signer key is active.",
@@ -831,7 +831,7 @@ function assertIssuerDelegationInput(input: EventIssuerDelegationInput): void {
   if (
     signer.expiresAt !== undefined &&
     Date.parse(expiresAt) >
-      Date.parse(canonicalTimestamp(signer.expiresAt, "signer.expiresAt"))
+      Date.parse(requireCanonicalUtcTimestamp(signer.expiresAt, "signer.expiresAt"))
   ) {
     throw new RangeError(
       "Issuer delegation cannot outlive the signer key descriptor.",
@@ -845,16 +845,6 @@ function assertIssuerDelegationInput(input: EventIssuerDelegationInput): void {
       "Issuer signer descriptor does not authorize ticket.issue.",
     );
   }
-}
-
-function canonicalTimestamp(value: string, field: string): string {
-  if (!isCanonicalUtcTimestamp(value)) {
-    throw new TypeError(
-      field +
-        " must be a canonical UTC ISO 8601 timestamp with millisecond precision.",
-    );
-  }
-  return value;
 }
 
 function cloneIdentity(

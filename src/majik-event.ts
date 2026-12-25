@@ -17,9 +17,9 @@ import {
   parseEventPayload,
 } from "./core/utils/index.js";
 import {
-  createEventTicketLifecycle,
-  createEventTicketVerifier,
-  createEventTicketAdmissionService,
+  createEventTicketLifecycle as createEventTicketLifecycleInternal,
+  createEventTicketVerifier as createEventTicketVerifierInternal,
+  createEventTicketAdmissionService as createEventTicketAdmissionServiceInternal,
 } from "./adapters/majik-ticket/event-ticket-lifecycle.js";
 import type {
   EventMetadata,
@@ -134,15 +134,15 @@ export const MajikEvent = class MajikEvent {
     event: MajikEventAggregate<TCustom>,
     options: EventTicketLifecycleOptions,
   ) {
-    return createEventTicketLifecycle(event, options);
+    return createEventTicketLifecycleInternal(event, options);
   }
 
   static createTicketVerifier(options: EventTicketVerificationOptions) {
-    return createEventTicketVerifier(options);
+    return createEventTicketVerifierInternal(options);
   }
 
   static createTicketAdmissionService(options: EventTicketAdmissionOptions) {
-    return createEventTicketAdmissionService(options);
+    return createEventTicketAdmissionServiceInternal(options);
   }
 
   static [Symbol.hasInstance](value: unknown): boolean {

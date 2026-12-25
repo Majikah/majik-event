@@ -75,3 +75,17 @@ export function isCanonicalUtcTimestamp(value: unknown): value is string {
   return Number.isFinite(milliseconds) &&
     new Date(milliseconds).toISOString() === value;
 }
+
+/** Validate and return a canonical UTC timestamp with millisecond precision. */
+export function requireCanonicalUtcTimestamp(
+  value: unknown,
+  field: string,
+): string {
+  if (!isCanonicalUtcTimestamp(value)) {
+    throw new TypeError(
+      field +
+        " must be a canonical UTC ISO 8601 timestamp with millisecond precision.",
+    );
+  }
+  return value;
+}

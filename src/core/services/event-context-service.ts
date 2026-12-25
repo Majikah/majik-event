@@ -1,4 +1,5 @@
 import type { TicketJsonValue } from "@majikah/majik-ticket";
+import { canonicalJsonStringify } from "../utils/canonical-json.js";
 import type { MajikEvent } from "../domain/event/majik-event.js";
 import type { EventAuthorityContextState } from "../domain/authority/event-authority-bootstrap.js";
 
@@ -99,19 +100,7 @@ export function createEventAuthorityContext<
 
 /** Deterministic comparison string for deciding whether a signed context is current. */
 export function canonicalEventContext(value: TicketJsonValue): string {
-  return JSON.stringify(canonicalize(value));
-}
-
-function canonicalize(value: TicketJsonValue): TicketJsonValue {
-  if (Array.isArray(value)) return value.map((entry) => canonicalize(entry));
-  if (value !== null && typeof value === "object") {
-    const target: Record<string, TicketJsonValue> = {};
-    const record = value as { readonly [key: string]: TicketJsonValue };
-    for (const key of Object.keys(record).sort())
-      target[key] = canonicalize(record[key]!);
-    return target;
-  }
-  return value;
+  return canonicalJsonStringify(value);
 }
 
 function jsonObject(value: object): TicketJsonValue {

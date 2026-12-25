@@ -472,15 +472,11 @@ export async function createEventTicketAdmissionService(
     authenticated.manifest.authority.publicKeyFingerprint,
     authenticated.roster.signers,
   );
-  const verificationService = new MajikTicketVerificationService({
-    trustResolver: trustService,
-    rosterResolver: trustService,
-    statusResolver: trustService,
-    authorityContextResolver: trustService,
+  const verificationService = createEventTicketVerificationService({
+    trustService,
     ...(options.holderSignerResolver === undefined
       ? {}
       : { holderSignerResolver: options.holderSignerResolver }),
-    eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
     ...(options.clockSkewToleranceMs === undefined

@@ -19,7 +19,11 @@ export function canonicalJsonStringify(value: unknown): string {
       if (!Number.isFinite(candidate)) {
         throw new TypeError("Canonical JSON numbers must be finite.");
       }
-      return JSON.stringify(candidate);
+      const encoded = JSON.stringify(candidate);
+      if (encoded === undefined) {
+        throw new TypeError("Canonical JSON numbers must be finite.");
+      }
+      return encoded;
     }
     if (candidate === undefined) return "null";
     if (typeof candidate !== "object") {

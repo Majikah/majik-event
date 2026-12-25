@@ -42,15 +42,29 @@ export function createEventPayload<
  * reconstruct or unlock a MajikKey and does not establish trust in authority
  * records embedded in the payload.
  */
+function parseValidatedEventPayload<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+>(
+  input: Uint8Array | ArrayBuffer,
+  extensionParser?: EventMetadataExtensionParser<TCustom>,
+) {
+  const document = parseEventProtocolV1Document<TCustom>(input);
+  const parsed = parseMajikEventSnapshot<TCustom>(
+    document.snapshot,
+    extensionParser,
+  );
+  return { document, parsed };
+}
+
+/** Parse the V1 envelope and validate its key-free event snapshot. This does not
+ * reconstruct or unlock a MajikKey or establish trust in embedded authority records. */
 export function parseEventPayload<
   TCustom extends EventMetadataExtension = Record<never, never>,
 >(
   input: Uint8Array | ArrayBuffer,
   extensionParser?: EventMetadataExtensionParser<TCustom>,
 ): EventProtocolV1Document<TCustom> {
-  const document = parseEventProtocolV1Document<TCustom>(input);
-  parseMajikEventSnapshot<TCustom>(document.snapshot, extensionParser);
-  return document;
+  return parseValidatedEventPayload(input, extensionParser).document;
 }
 
 export interface EventPayloadInspection {
@@ -75,9 +89,8 @@ export function inspectEventPayload<
   input: Uint8Array | ArrayBuffer,
   extensionParser?: EventMetadataExtensionParser<TCustom>,
 ): EventPayloadInspection {
-  const document = parseEventProtocolV1Document<TCustom>(input);
-  const parsed = parseMajikEventSnapshot<TCustom>(
-    document.snapshot,
+  const { document, parsed } = parseValidatedEventPayload(
+    input,
     extensionParser,
   );
   const { state, authority } = parsed;

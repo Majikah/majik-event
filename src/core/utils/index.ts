@@ -15,6 +15,7 @@ export {
   toIsoTimestamp,
   isCalendarDate,
   isCanonicalUtcTimestamp,
+  requireCanonicalUtcTimestamp,
 } from "./timestamps.js";
 export { areBytesEqual, copyBytes, isBinaryInput } from "./binary.js";
 export { canonicalJsonStringify, compareUtf8 } from "./canonical-json.js";
