@@ -278,7 +278,7 @@ import {
 } from "@majikah/majik-event/utils";
 ```
 
-The root `MajikEvent` value is the static SDK orchestrator. Alongside `create` and `restore`, it exposes `buildPayload`, `createPayload`, `parsePayload`, `inspectPayload`, and ticket composition factories such as `createTicketLifecycle`. Returned values remain aggregate instances and satisfy `instanceof MajikEvent`.
+The root `MajikEvent` value is the static SDK orchestrator. Alongside `create` and `restore`, it exposes `toTicketMetadata`, `fromTicketMetadata`, `buildPayload`, `createPayload`, `parsePayload`, `inspectPayload`, and ticket composition factories such as `createTicketLifecycle`. Returned values remain aggregate instances and satisfy `instanceof MajikEvent`.
 
 The `@majikah/majik-event/utils` subpath is a portable, pure-helper entry point. It includes bounded JSON validation/cloning, safe own-property inspection, canonical JSON, date/timestamp helpers, binary helpers, and event-payload construction/parsing/inspection. Payload inspection validates the event state but does not unlock keys or authenticate a trust bundle. MAJIKEVENT currently has only V1, so no no-op migration or upgrade helper is exposed; version-to-version migration will be added only when a later protocol version exists.
 

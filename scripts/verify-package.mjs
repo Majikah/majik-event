@@ -21,6 +21,8 @@ assert.equal(typeof rootApi.MajikEvent, "function");
 assert.equal(typeof rootApi.createMajikEvent, "function");
 assert.equal(rootApi.createEvent, rootApi.createMajikEvent);
 assert.equal(typeof rootApi.MajikEvent.create, "function");
+assert.equal(typeof rootApi.MajikEvent.toTicketMetadata, "function");
+assert.equal(typeof rootApi.MajikEvent.fromTicketMetadata, "function");
 assert.equal(typeof rootApi.MajikEvent.buildPayload, "function");
 assert.equal(typeof rootApi.MajikEvent.createPayload, "function");
 assert.equal(typeof rootApi.MajikEvent.parsePayload, "function");
