@@ -918,14 +918,15 @@ function parseScanContext(
       profileContext[field] = value;
     }
 
-    const holderFingerprint = hasOwn(
+    const holderFingerprintProvided = hasOwn(
       context,
       "holderPublicKeyFingerprint",
-    )
+    );
+    const holderFingerprint = holderFingerprintProvided
       ? readRequiredDataProperty(context, "holderPublicKeyFingerprint")
       : undefined;
     if (
-      holderFingerprint !== undefined &&
+      holderFingerprintProvided &&
       (typeof holderFingerprint !== "string" ||
         holderFingerprint.length === 0 ||
         holderFingerprint.trim() !== holderFingerprint ||
