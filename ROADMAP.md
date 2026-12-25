@@ -180,7 +180,7 @@ The complete Windows `npm run check` remains pending.
 
 Phase 9 closes the gap between merged implementation and a verifiable release candidate. It is a stabilization phase, not a new product-feature phase.
 
-Included in the current consolidated PR:
+Completed and merged on `main` across the Phase 9 stabilization and security-hardening closeout:
 
 - Pin `@majikah/majik-ticket@1.0.1` exactly and synchronize the package lockfile.
 - Bound dangerous MajikKey JSON object traversal by depth, node count, per-string length, and aggregate string content; reject hostile reflection traps without evaluating getters.
@@ -202,7 +202,7 @@ Database/browser storage adapters, distributed redemption, atomic seat inventory
 
 Consolidate the remaining public-contract acceptance matrix in one reviewable change. Bind moved-event references to exact replacement schedule/venue revisions at the aggregate boundary. Make cancellation an explicit asynchronous operation that signs the cancelled event context and rolls back local lifecycle state if publication fails; ticket revocation remains separate. Keep EventMetadata display-only by rejecting authority-bearing fields and close secret-name suffix bypasses. Strengthen public type tests for custom metadata, exclusive party-size input, exact event-entry@1 draft compatibility, and root imports; extend ticket mapping coverage across event categories and plus-one/plus-two semantics.
 
-Implementation and regression coverage are committed in the Phase 10 review branch. PR #13 merged the implementation and regression coverage. Windows commands, minimum Node.js 22.12.0 verification, and release/package review remain part of the single final release gate below. No CI workflow or release publication is included.
+Implementation and regression coverage were merged in PR #13. Windows commands, minimum Node.js 22.12.0 verification, and release/package review remain part of the single final release gate below. No CI workflow or release publication is included.
 
 
 ## Phase 11 — Adversarial security hardening (PR #14)
