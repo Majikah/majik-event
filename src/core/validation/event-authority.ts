@@ -16,7 +16,7 @@ import type {
 import type { EventAuthorityIdentity } from "../domain/authority/event-authority-identity.js";
 import type { MajikEventKeySource } from "../domain/authority/majik-event-key-source.js";
 import { isJsonValue } from "../../utils/json.js";
-import { getOwnDataProperty } from "../../utils/objects.js";
+import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
 import { parseIsoTimestamp } from "../../utils/timestamps.js";
 
 const MAX_LABEL_LENGTH = 128;
