@@ -107,4 +107,36 @@ describe("EventMetadata",()=>{
     expect(Object.isFrozen(parsed.custom)).toBe(true);
     expect(Object.isFrozen(parsed.custom.tags)).toBe(true);
   });
+  it("rejects authority-bearing fields and secret-bearing reference property names", () => {
+    for (const key of [
+      "status",
+      "state",
+      "lifecycle",
+      "admission",
+      "access",
+      "payment",
+      "paymentStatus",
+      "ownership",
+      "owner",
+      "cancellation",
+      "cancelled",
+      "scheduleRevision",
+      "onlineAccess",
+      "joinUrl",
+      "meetingUrl",
+      "streamUrl",
+    ]) {
+      expect(() => parseEventMetadata({
+        name: "Display-only Event",
+        [key]: "must not authorize anything",
+      })).toThrow(/authority-bearing|display-only/i);
+    }
+
+    expect(() => parseEventMetadataExtensions({
+      accessTokenId: "not-a-token",
+    })).toThrow(/secret or reusable credentials/i);
+    expect(() => parseEventMetadataExtensions({
+      privateKeyRef: "not-a-key",
+    })).toThrow(/secret or reusable credentials/i);
+  });
 });

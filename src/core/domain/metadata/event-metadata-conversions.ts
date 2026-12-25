@@ -13,7 +13,7 @@ export function eventMetadataToTicketMetadata<
   TCustom extends EventMetadataExtension = Record<never, never>,
 >(metadata: EventMetadata<TCustom>): EventTicketMetadata<TCustom> {
   const parsed = parseEventMetadata<TCustom>(metadata);
-  // MajikTicket 1.0.0 validates event-shaped display metadata as name + startsAt.
+  // MajikTicket's event-entry@1 metadata contract requires name + startsAt.
   // MajikEvent drafts may omit startsAt, but those snapshots cannot be attached to a ticket yet.
   if (parsed.startsAt === undefined) {
     throw new TypeError(

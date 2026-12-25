@@ -35,10 +35,30 @@ export interface EventMetadataExtension {
   readonly [key: string]: TicketJsonValue;
 }
 
+/**
+ * Fields owned by lifecycle, admission, payment, identity, and access-control
+ * domains are not valid display metadata or custom extension keys.
+ */
 export type ReservedEventMetadataKey =
   | keyof EventMetadataRequiredFields
   | keyof EventMetadataOptionalFields
-  | "metadataRefreshUrl";
+  | "metadataRefreshUrl"
+  | "status"
+  | "state"
+  | "lifecycle"
+  | "admission"
+  | "access"
+  | "payment"
+  | "paymentStatus"
+  | "ownership"
+  | "owner"
+  | "cancellation"
+  | "cancelled"
+  | "scheduleRevision"
+  | "onlineAccess"
+  | "joinUrl"
+  | "meetingUrl"
+  | "streamUrl";
 
 /** A custom extension cannot shadow a built-in field. */
 export type EventMetadataCustomFields<TCustom extends EventMetadataExtension> =

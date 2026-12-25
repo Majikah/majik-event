@@ -9,6 +9,7 @@ import {
   parseSignerId,
 } from "@majikah/majik-ticket";
 import { createEventAuthority } from "../../src/core/domain/authority/event-authority.js";
+import { createMajikEvent } from "../../src/core/domain/event/majik-event.js";
 import type { EventAuthorityContextState } from "../../src/core/domain/authority/event-authority-bootstrap.js";
 import type { EventAuthorityIdentity } from "../../src/core/domain/authority/event-authority-identity.js";
 import { createEventTicketTrustService } from "../../src/adapters/majik-ticket/event-ticket-trust.js";
@@ -263,4 +264,69 @@ describe("EventAuthority MajikTicket V1 records", () => {
 
     setup.authority.lock();
   });
+  it("publishes cancellation as a signed event-context state without revoking tickets", async () => {
+    const mnemonic = await MajikKey.generateMnemonic(128, "en");
+    const key = await MajikKey.create(
+      mnemonic,
+      PASSPHRASE,
+      "Cancellation event authority",
+    );
+    const { event } = await createMajikEvent({
+      keySource: { kind: "instance", key },
+      details: { name: "Cancellation Context Test" },
+    });
+    const actor = {
+      kind: "authority" as const,
+      authorityId: event.authority.identity.authorityId,
+      signerId: event.authority.identity.signerId,
+    };
+
+    try {
+      event.transitionLifecycle({
+        to: "scheduled",
+        occurredAt: new Date(Date.now() - 120_000).toISOString(),
+        actor,
+      });
+      const bootstrap = await event.authority.createBootstrap({
+        ...bootstrapInput(),
+        issuedAt: new Date(Date.now() - 60_000).toISOString(),
+      });
+      const cancellation = await event.cancelAndPublishContext({
+        occurredAt: new Date().toISOString(),
+        actor,
+        reason: "The event was cancelled by its authority.",
+      });
+
+      expect(event.status).toBe("cancelled");
+      expect(cancellation.transition.to).toBe("cancelled");
+      expect(cancellation.publication.contextRevision).toBe(2);
+      event.authority.assertContextCurrent();
+
+      const trust = createEventTicketTrustService({
+        anchor: bootstrap.trustAnchor,
+        bundle: cancellation.publication.trustBundle,
+        checkpoint: bootstrap.checkpoint,
+      });
+      await expect(trust.verifyBundle()).resolves.toMatchObject({
+        status: "authenticated",
+      });
+      const resolved = await trust.resolve(
+        cancellation.publication.authorityContext,
+      );
+      expect(resolved.status).toBe("current");
+      if (resolved.status !== "current") {
+        throw new Error("Cancelled event context must resolve as current.");
+      }
+      expect(resolved.snapshot.payload).toMatchObject({
+        state: "cancelled",
+        value: {
+          eventId: event.eventId,
+          status: "cancelled",
+        },
+      });
+    } finally {
+      event.authority.lock();
+    }
+  });
+
 });

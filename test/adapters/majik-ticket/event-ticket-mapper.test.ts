@@ -180,6 +180,60 @@ describe("MajikTicket event-entry mapper", () => {
     })).toThrow(/settlement|payment proof/i);
   });
 
+  it.each([
+    { additionalGuests: 1, expectedPartySize: 2 },
+    { additionalGuests: 2, expectedPartySize: 3 },
+  ])(
+    "counts the primary attendee plus $additionalGuests additional guests",
+    ({ additionalGuests, expectedPartySize }) => {
+      const draft = toEventTicketDraftInput(
+        event,
+        createIssueInput({ additionalGuests }),
+      );
+      expect(draft.profileData.partySize).toBe(expectedPartySize);
+    },
+  );
+
+  it.each([
+    "concert",
+    "theater",
+    "movie-house",
+    "club",
+    "seminar",
+    "contest",
+    "conference",
+    "festival",
+    "workshop",
+    "meetup",
+    "other",
+  ] as const)(
+    "maps the %s event category through the same event-entry@1 ticket profile",
+    (category) => {
+      const categorizedEvent = createTestEvent({
+        category,
+        schedule,
+        venue,
+        admission,
+        lifecycle,
+        benefits: [includedBenefit],
+      });
+      const draft = toEventTicketDraftInput(
+        categorizedEvent,
+        createIssueInput({ partySize: 1 }, configuredAccess, categorizedEvent),
+      );
+      expect(draft.profileData).toMatchObject({
+        eventId: categorizedEvent.eventId,
+        scheduleRevisionAtIssue: 1,
+        attendanceMode: "in-person",
+        partySize: 1,
+      });
+      expect(draft.metadata).toMatchObject({
+        name: "Test event",
+        category,
+      });
+    },
+  );
+
   it("delegates the validated high-level issue request to MajikTicket.issueEvent", async () => {
     const input = createIssueInput();
     const expectedDraft = event.toTicketDraftInput(input);

@@ -65,6 +65,8 @@ export type {
 } from "./core/domain/event/event-lifecycle.js";
 export type {
   EventActorReference,
+  EventLifecycleCancellationInput,
+  EventLifecycleCancellationResult,
   EventLifecycleTransitionInput,
   EventLifecycleTransitionRecord,
   EventLifecycleTransitionResult,

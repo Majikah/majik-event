@@ -61,3 +61,11 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - The complete Windows `npm ci`, `npm run docs:api`, and `npm run check` must still be run against this PR's head.
 - Minimum-supported Node.js 22.12.0 verification and final package/release review remain outstanding.
 - No CI workflows, GitHub release, or npm publication are included in this PR.
+
+### Phase 10 acceptance closeout
+
+- Bind moved-event transitions and their confirmations to the aggregate's exact current replacement schedule/venue revisions.
+- Add an asynchronous signed-context cancellation operation with lifecycle rollback when publication fails; keep ticket revocation separate.
+- Reject authority-bearing EventMetadata fields and secret-bearing extension names with identifier/reference suffixes.
+- Expand aggregate lifecycle, clock-independence, metadata security, public type-contract, and event-category ticket-mapping regression coverage.
+- Keep Windows, minimum-Node, and release/package verification gates pending until verified on the PR head.
