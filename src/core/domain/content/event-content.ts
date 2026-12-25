@@ -7,6 +7,7 @@ import type {
   EventSocialLink,
   EventSocialLinkInput,
 } from "./event-social-link.js";
+/** Public interface describing event content in the MajikEvent domain. */
 export interface EventContent {
   readonly organizers: readonly EventOrganizer[];
   readonly hosts: readonly EventHost[];
@@ -15,6 +16,7 @@ export interface EventContent {
   readonly images: readonly EventImage[];
   readonly socialLinks: readonly EventSocialLink[];
 }
+/** Validated input shape for event content operations. */
 export interface EventContentInput {
   readonly organizers?: readonly EventOrganizerInput[];
   readonly hosts?: readonly EventHostInput[];
@@ -23,4 +25,5 @@ export interface EventContentInput {
   readonly images?: readonly EventImage[];
   readonly socialLinks?: readonly EventSocialLinkInput[];
 }
+/** Public type describing event content update in the MajikEvent domain. */
 export type EventContentUpdate = EventContentInput;

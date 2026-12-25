@@ -1,80 +1,87 @@
 # Agent guidance
 
-## Project purpose and boundaries
+These instructions apply to coding agents working in this repository.
 
-MajikEvent is an event-domain SDK with one dedicated MajikKey authority per event occurrence. MajikTicket owns ticket protocol and lifecycle primitives. MajikEvent composes them; it must not fork or duplicate MJKTIX protocol behavior.
+## Project purpose
 
-- Preserve the one-way dependency direction: MajikEvent may depend on MajikKey and MajikTicket; neither dependency may import MajikEvent.
-- Keep one composable event aggregate. Do not add category-specific event subclasses.
-- Do not introduce a marketplace, payments, refunds, hosted event service, organizer identity platform, seat inventory, or distributed redemption into this SDK.
-- Keep EventId, AuthorityId, signer IDs, key IDs, issuer IDs, and key fingerprints distinct.
-- The event authority key is separate from issuer/staff/holder signers and the redemption receipt signer.
+MajikEvent is an event-domain SDK with one dedicated MajikKey authority per event occurrence. It composes MajikTicket for ticket issuance, verification, and redemption. It must not create a parallel ticket format or signature protocol.
 
-## Package and source layout
+## Package facts
 
-- TypeScript ESM package; supported Node.js floor is `>=22.12.0`.
-- `src/index.ts` is the package root; `src/majik-event.ts` owns the static `MajikEvent` orchestrator and the aggregate instance type.
-- `@majikah/majik-event/node` is the only supported Node filesystem-adapter entry. Do not import Node-only adapters from the portable root.
-- `@majikah/majik-event/utils` is the supported pure-utility/payload-helper entry, implemented in `src/core/utils/index.ts`.
-- Internal `core`, `validation`, `services`, and adapter implementation paths are not supported package subpaths, except the deliberate `./utils` entry mapped to `src/core/utils/index.ts`.
-- Import MajikTicket contracts only from its public package root (except its documented `/node` entry in Node-only tests/adapters).
-- Do not create local substitutes for MajikTicket IDs, ticket schemas, signature rules, trust records, or redemption receipts.
-- Keep direct dependency versions deliberate and exact; update package.json and package-lock.json together.
+- Package: **@majikah/majik-event**.
+- TypeScript, ESM-only.
+- Minimum runtime: Node.js 22.12.0.
+- Public root: **src/index.ts**.
+- Stable facade: **src/majik-event.ts**.
+- Node filesystem adapter: **src/node.ts**, exposed as **@majikah/majik-event/node**.
+- Pure utilities: **src/core/utils/index.ts**, exposed as **@majikah/majik-event/utils**.
+- There is no **bin** entry and no MajikEvent CLI in this package.
+- The package is still version 0.1.0 / unreleased unless the release owner updates that status.
+
+Do not use deep internal source paths in consumer documentation or examples. The supported public imports are the three package entry points above.
+
+## Architecture boundaries
+
+- MajikEvent may depend on MajikKey and MajikTicket; neither dependency may import MajikEvent.
+- Keep one composable event aggregate. Do not create event-category subclasses.
+- Keep EventId, AuthorityId, issuer IDs, signer IDs, key IDs, and key fingerprints distinct.
+- EventId remains stable across schedule changes and authority-key rotation.
+- The event authority key, issuer/staff/holder keys, and receipt-signer key must be distinct.
+- MajikTicket owns ticket formats, ticket signatures, proof validation, verification semantics, redemption counters, and signed receipts.
+- Do not introduce payments, refunds, seat inventory, guest accounts, marketplace logic, online meeting credentials, or distributed redemption into this SDK.
+- A seat assignment is a ticket claim, not an inventory reservation.
+- The current public EventAuthority API can bootstrap authority trust and delegate/revoke issuers; it does not expose general staff/holder roster enrollment. Do not invent such methods or document a runnable multi-staff flow.
+- MajikEventManager is a future concept only. Do not import it, export it, or describe it as an existing class.
 
 ## Security invariants
 
-- Use an explicit MajikEvent key-source discriminant: `generate`, `mnemonic`, `instance`, or explicitly dangerous `dangerous-json`.
-- Never retain, log, or serialize recovery phrases, vault passphrases, or raw private-key material.
-- Persist only MajikKey's registry-form encrypted JSON. Restored event keys must begin locked.
-- A trust anchor and monotonic rollback checkpoint must be provisioned independently from replaceable event documents and ticket bytes.
-- Fail closed on missing, stale, forked, or unauthenticated authority context and signer-roster state.
-- Factory functions for ticket lifecycle, verification, and admission perform trust/signer/receipt-signer preflight. Do not expose a constructor path that bypasses those checks.
-- Scanner expected EventId/date/session/gate and holder identity are independent scanner facts, never values trusted from the presented ticket.
-- A valid verification result is not a redemption receipt or inventory reservation. Reuse the exact attempt and verifier-issued result for retries.
-- Bound recursive validation of all untrusted JSON-like input. Never evaluate getters while validating untrusted objects.
+- Keep an explicit key-source discriminator: generate, mnemonic, instance, or dangerous-json.
+- Never log, persist in ordinary event data, or serialize recovery phrases, vault passphrases, raw private keys, or dangerous JSON.
+- Persist only MajikKey's registry-form encrypted JSON through the event envelope. Restored keys must start locked.
+- Provision trust anchors and monotonic rollback checkpoints independently from replaceable event documents, bundles, and tickets.
+- Fail closed on missing, stale, forked, unauthenticated, or rolled-back authority state.
+- Scanner expected EventId/date/session/gate and presenter identity are independent scan facts, not ticket-supplied facts.
+- Parse, verify, authorize, and redeem are separate operations.
+- A redemption retry must reuse the original verifier-issued result object and exact redemption attempt.
+- Never use display metadata as an authorization or payment source.
+- Do not place online join credentials in event venue data, metadata, or public content.
 
-## Domain and persistence rules
+## Source and documentation conventions
 
-- Event lifecycle and schedule revisions are explicit, immutable, and append-only.
-- EventId remains stable across schedule amendments and authority-key rotation.
-- Schedule revisions are structurally linked by predecessor revision. Tamper-evident published event-context history is provided by MajikTicket's signed authority-context chain; do not claim a separate schedule digest chain in MAJIKEVENT V1.
-- MAJIKEVENT V1 must use exact format/version dispatch. Unknown versions must never fall back to V1.
-- Keep snapshots key-free; serialize the encrypted key separately.
-- EventRepository implementations must enforce EventId and authority-key-fingerprint uniqueness atomically and return detached byte arrays.
-- NodeFileEventRepository is a same-host reference adapter, not distributed coordination or a power-loss durability guarantee.
-- Browser/database persistence and distributed inventory/redemption require a concrete consumer contract before implementation.
+- Add JSDoc to every exported class, interface, type alias, enum/value contract, public method, and factory function.
+- Explain the purpose of non-obvious properties and parameters, accepted modes, and relevant validation constraints.
+- Avoid comments that merely restate a symbol name.
+- Keep examples copyable and tied to the current public API. Label host-application placeholders clearly.
+- Do not claim browser support, database adapters, distributed coordination, or CLI behavior without a shipped implementation and package entry.
+- Update README.md, INSTALLATION_GUIDE.md, API_REFERENCE.md, SECURITY.md, and CHANGELOG.md when the public contract or user workflow changes.
+- Preserve the API export markers in API_REFERENCE.md. Run the API generator after changing exports.
+- Keep developer-only implementation plans and temporary checklists out of the public documentation set.
 
-## Code and test conventions
+## Development and verification
 
-- Strict TypeScript, `noImplicitAny`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, and no implicit `any`.
-- Validate `unknown` at trust boundaries. Prefer own data descriptors and reject accessors, symbols, unsafe prototypes, cycles, and excessive structures.
-- Use `luxon` for user-facing relative-time formatting if such UI is ever introduced; this SDK should not add UI dependencies.
-- Add regression tests for every trust-boundary, parsing, serialization, concurrency, or lifecycle change.
-- Public API tests must import from the package root. Internal tests may import implementation modules.
-- Keep the generated export inventory in `API_REFERENCE.md` synchronized with `npm run docs:api`.
-- Keep reusable pure functions in `src/core/utils`; domain-specific rules stay with their owning domain/service. Do not create duplicate validators, canonicalizers, or descriptor readers in adapters.
-- `MajikEvent` is the static composition/orchestration surface. Preserve the event aggregate instance type, `instanceof MajikEvent`, and existing static factory/restore/metadata methods when expanding it.
-- Utility payload inspection is not trust authentication, key unlocking, redemption, or migration. Do not add migration/upgrade placeholders without a real previous/next protocol version.
+Install the locked dependencies:
 
-## Lifecycle and metadata invariants
-
-- Never infer or mutate EventStatus from local wall-clock passage. Status changes only through explicit, matrix-validated transitions.
-- A moved transition must identify schedule, venue, or both and reference the exact current replacement revision(s). Revalidate those references when confirming the move.
-- Do not use the synchronous generic lifecycle transition method to cancel an aggregate. Use `cancelAndPublishContext()` so the cancelled event context is signed; restore lifecycle state if publication fails.
-- Ticket revocation is a separate MajikTicket status update and must not be implied by event cancellation.
-- EventMetadata is an unsigned, detached display projection. Reject authority-bearing claims and secret/reusable credential property names, including names suffixed with `Id`, `Ref`, `Reference`, or `Fingerprint`.
-- Preserve caller-typed safe JSON extensions and pure detached metadata conversions; never use display metadata as admission, payment, ownership, lifecycle, schedule, or online-access authority.
-
-## Verification
-
-Run from a clean checkout using the lockfile:
-
-```powershell
+~~~bash
 npm ci
+~~~
+
+Available repository scripts:
+
+~~~bash
+npm run build
+npm run typecheck
+npm test
 npm run docs:api
+npm run test:package
 npm run check
-```
+~~~
 
-The release candidate must also be checked on Node.js 22.12.0 and the current development runtime. Do not claim any command passed unless it was actually executed and its result inspected.
+Run npm run docs:api after public export changes. Run npm run check before proposing a change when the environment permits. Include unrun or failed checks honestly; do not claim they passed.
 
-Do not add CI workflows, publish npm packages, create GitHub releases, or merge pull requests unless explicitly requested.
+## Pull request scope
+
+- Keep changes focused and reviewable.
+- Add or update tests for behavior changes.
+- Update public documentation for API changes.
+- Do not add CI workflows, publish packages, tag releases, or change repository visibility unless specifically requested.
+- Do not remove tests, build configuration, package verification scripts, or source files as part of a documentation cleanup.

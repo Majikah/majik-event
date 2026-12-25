@@ -28,6 +28,7 @@
     "LICENSE",
     "SECURITY.md",
     "API_REFERENCE.md",
+    "INSTALLATION_GUIDE.md",
     "CHANGELOG.md"
   ],
   "sideEffects": false,

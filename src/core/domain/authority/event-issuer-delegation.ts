@@ -18,6 +18,7 @@ export interface EventIssuerDelegationInput extends AuthorityIssuerDelegation {
   readonly signer: TicketSignerIdentity;
 }
 
+/** Updated signed roster, manifest, trust bundle, and checkpoint after issuer delegation. */
 export interface EventIssuerDelegationResult {
   readonly delegation: AuthorityIssuerDelegation;
   readonly manifest: SignedAuthorityManifest;
@@ -26,6 +27,7 @@ export interface EventIssuerDelegationResult {
   readonly checkpoint: AuthorityManifestCheckpoint;
 }
 
+/** Request to withdraw one issuer signer from the current event authority roster. */
 export interface EventIssuerRevocationInput {
   readonly issuerId: IssuerId;
   readonly signerId: SignerId;
@@ -33,6 +35,7 @@ export interface EventIssuerRevocationInput {
   readonly reason: string;
 }
 
+/** Signed trust artifacts returned after an issuer delegation is revoked. */
 export interface EventIssuerRevocationResult {
   readonly issuerId: IssuerId;
   readonly signerId: SignerId;

@@ -1,6 +1,6 @@
 # MajikEvent API Reference
 
-This reference describes the deliberately supported package entry points. The generated export inventory below is derived from the TypeScript declarations in `src/index.ts` and `src/node.ts`; run `npm run docs:api` after changing public exports.
+This reference describes the deliberately supported package entry points. For an event-owner walkthrough with copyable setup, issuance, and scanner examples, see [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md). This SDK currently has no CLI; see [CLI_README.md](CLI_README.md). The generated export inventory below is derived from the TypeScript declarations in `src/index.ts` and `src/node.ts`; run `npm run docs:api` after changing public exports.
 
 ## Installation and module entry points
 

@@ -10,8 +10,10 @@ import {
  * different version or to the unrelated MJKTIX ticket protocol.
  */
 export class EventProtocolDispatcher {
+  /** Create a dispatcher backed by the host's event-protocol registry. */
   constructor(private readonly registry: EventProtocolRegistry) {}
 
+  /** Validate the descriptor and parse bytes with its exact registered handler. */
   async parse(
     descriptorInput: unknown,
     input: Uint8Array | ArrayBuffer,
@@ -33,6 +35,7 @@ export class EventProtocolDispatcher {
     return Object.freeze({ descriptor, snapshot });
   }
 
+  /** Validate the descriptor and serialize with its exact registered handler. */
   async serialize<TSnapshot>(
     descriptorInput: unknown,
     snapshot: TSnapshot,

@@ -31,6 +31,7 @@ export type EventActorReference =
       readonly systemId: string;
     };
 
+/** Public type describing event move kind in the MajikEvent domain. */
 export type EventMoveKind = "schedule" | "venue" | "both";
 
 /**
@@ -45,6 +46,7 @@ export interface EventMoveReference {
   readonly publishedAt?: string;
 }
 
+/** Validated input shape for event lifecycle transition operations. */
 export interface EventLifecycleTransitionInput {
   readonly to: EventStatus;
   readonly occurredAt: string;
@@ -61,6 +63,7 @@ export type EventLifecycleCancellationInput = Omit<
   readonly reason: string;
 };
 
+/** Immutable history record describing event lifecycle transition record. */
 export interface EventLifecycleTransitionRecord {
   readonly revision: number;
   readonly from: EventStatus;
@@ -71,6 +74,7 @@ export interface EventLifecycleTransitionRecord {
   readonly move?: EventMoveReference;
 }
 
+/** Result returned after event lifecycle transition result operations complete. */
 export interface EventLifecycleTransitionResult<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > {

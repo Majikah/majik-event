@@ -42,6 +42,7 @@ interface RepositoryManifest {
   readonly events: readonly StoredEventEntry[];
 }
 
+/** Configuration for the same-host filesystem event repository. */
 export interface NodeFileEventRepositoryOptions {
   /** Directory owned exclusively by this repository instance and its host application. */
   readonly directory: string;
@@ -52,9 +53,11 @@ export interface NodeFileEventRepositoryOptions {
 }
 
 /** Raised when another process holds the repository lock for too long. */
+/** Raised when another process holds the repository lock beyond the configured wait. */
 export class EventRepositoryBusyError extends Error {
   readonly code = "ERR_EVENT_REPOSITORY_BUSY" as const;
 
+  /** Create an error describing a same-host repository lock timeout. */
   constructor(timeoutMs: number) {
     super(
       "MajikEvent repository lock was not acquired within " +
@@ -77,6 +80,10 @@ export class EventRepositoryBusyError extends Error {
  * must confirm that no writer remains and remove the stale repository.lock.
  * The adapter never guesses whether a lock is stale based on PID reuse or
  * machine-local time.
+ */
+/**
+ * Same-host Node.js filesystem implementation of the portable EventRepository contract.
+ * It uses a lock file and atomic manifest replacement; it is not distributed storage.
  */
 export class NodeFileEventRepository implements EventRepository {
   readonly #directory: string;
@@ -105,6 +112,7 @@ export class NodeFileEventRepository implements EventRepository {
   }
 
   /** Create or open a repository directory without following a symlink at the directory itself. */
+  /** Open a repository directory, creating its initial manifest when needed. */
   static async open(
     options: NodeFileEventRepositoryOptions,
   ): Promise<NodeFileEventRepository> {
@@ -164,6 +172,7 @@ export class NodeFileEventRepository implements EventRepository {
     return repository;
   }
 
+  /** Load one event by EventId and return a detached serialized record. */
   async get(
     eventId: EventRepositoryRecord["eventId"],
   ): Promise<EventRepositoryRecord | undefined> {
@@ -175,6 +184,7 @@ export class NodeFileEventRepository implements EventRepository {
     });
   }
 
+  /** Find the event currently bound to an active authority-key fingerprint. */
   async getByAuthorityKeyFingerprint(
     fingerprint: EventRepositoryRecord["authorityKeyFingerprint"],
   ): Promise<EventRepositoryRecord | undefined> {
@@ -188,6 +198,7 @@ export class NodeFileEventRepository implements EventRepository {
     });
   }
 
+  /** Atomically save an event while enforcing EventId and fingerprint uniqueness. */
   async save(record: EventRepositoryRecord): Promise<void> {
     const input = parseEventRepositoryRecord(record);
     const eventId = parseEventId(input.eventId);
@@ -272,6 +283,7 @@ export class NodeFileEventRepository implements EventRepository {
     });
   }
 
+  /** Remove an event record and release its active authority-key fingerprint. */
   async delete(eventId: EventRepositoryRecord["eventId"]): Promise<void> {
     const parsedId = parseEventId(eventId);
     await this.#withLock(async () => {

@@ -4,6 +4,10 @@ import type {
   MnemonicLanguage,
 } from "@majikah/majik-key";
 
+/**
+ * Explicit source used to create or adopt an event's dedicated MajikKey.
+ * Prefer generate or mnemonic; dangerous-json is reserved for controlled migration.
+ */
 export type MajikEventKeySource =
   | {
       readonly kind: "generate";

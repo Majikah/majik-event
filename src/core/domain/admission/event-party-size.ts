@@ -1,3 +1,4 @@
+/** Validated input shape for event party size operations in MajikEvent. */
 export type EventPartySizeInput =
   | { readonly partySize: number; readonly additionalGuests?: never }
   | { readonly additionalGuests: number; readonly partySize?: never };
