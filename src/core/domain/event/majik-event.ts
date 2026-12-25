@@ -589,6 +589,23 @@ export class MajikEvent<
     });
   }
 }
+/** @internal
+ * Test fixture bridge for constructing arbitrary validated domain state.
+ * Excluded from generated declarations and package entry points.
+ */
+export function createMajikEventShell<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+>(
+  state: MajikEventInternalState<TCustom>,
+  authority: EventAuthority,
+): MajikEvent<TCustom> {
+  return MajikEvent.fromValidatedState(
+    state,
+    authority,
+    MAJIKEVENT_CONSTRUCTION_TOKEN,
+  );
+}
+
 Object.freeze(MajikEvent.prototype);
 Object.freeze(MajikEvent);
 

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { Buffer } from "node:buffer";
 import { MajikKey } from "@majikah/majik-key";
 import { MajikEvent } from "../../src/core/domain/event/majik-event.js";
+import { createEventSchedule } from "../../src/core/services/event-schedule-service.js";
 
 const mnemonic =
   "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -113,6 +114,18 @@ describe("MajikEvent security boundaries", () => {
     const created = await MajikEvent.create({
       keySource: { kind: "instance", key },
       details: { name: "Secret egress boundary event" },
+      schedule: createEventSchedule({
+        timeZone: "Asia/Manila",
+        dates: [
+          {
+            dateId: "security-test-date",
+            calendarDate: "2027-04-01",
+            startsAt: "2027-04-01T01:00:00.000Z",
+            endsAt: "2027-04-01T10:00:00.000Z",
+          },
+        ],
+        sessions: [],
+      }),
     });
     const wire = new TextDecoder().decode(await created.event.serialize());
     const ticketMetadata = JSON.stringify(created.event.toTicketMetadata());

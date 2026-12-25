@@ -342,9 +342,8 @@ describe("EventTicketEligibilityEvaluator", () => {
   );
 
   it("never authorizes when the authenticated event context is missing", async () => {
-    const context = {
-      ...createContext(),
-      authorityContext: undefined,
+    const context: TicketEligibilityContext = {
+      now: new Date("2027-03-01T00:00:00.000Z"),
     };
     await expect(
       new EventTicketEligibilityEvaluator().evaluate(createTicket(), context),
