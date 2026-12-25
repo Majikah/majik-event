@@ -36,11 +36,11 @@ const created = await createMajikEvent({
   keySource: {
     kind: "generate",
     vaultPassphrase: process.env.EVENT_VAULT_PASSPHRASE!,
-    label: "Spring Conference authority",
+    label: "Majikah Solutions OPC",
   },
   details: {
-    name: "Spring Developer Conference",
-    description: "A gathering for software builders.",
+    name: "Majikah Conference",
+    description: "A gathering for investors, stakeholders, and software builders.",
   },
   schedule: {
     timeZone: "Asia/Manila",
@@ -55,10 +55,10 @@ const created = await createMajikEvent({
   },
   venue: {
     type: "physical",
-    venueId: "manila-hall",
-    name: "Manila Conference Hall",
+    venueId: "smx-convention-center",
+    name: "SMX Convention Center",
     address: {
-      city: "Manila",
+      city: "Pasay",
       country: "Philippines",
       countryCode: "PH",
     },
