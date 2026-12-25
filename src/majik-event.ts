@@ -1,18 +1,157 @@
 /**
- * Stable MajikEvent domain facade.
+ * Root MajikEvent orchestrator and stable public domain facade.
  *
- * This entry intentionally excludes implementation helpers, validators,
- * aggregate reconstruction hooks, and Node filesystem adapters.
+ * The static API composes the validated aggregate, MAJIKEVENT payload helpers,
+ * and MajikTicket adapters. Aggregate instances retain their original class
+ * identity and are recognized by instanceof MajikEvent.
  */
-export {
-  MajikEvent,
+import {
+  MajikEvent as MajikEventAggregate,
   createMajikEvent,
   createEvent,
 } from "./core/domain/event/majik-event.js";
-export type {
+import {
+  buildEventPayload,
+  createEventPayload,
+  inspectEventPayload,
+  parseEventPayload,
+} from "./core/utils/index.js";
+import {
+  createEventTicketLifecycle,
+  createEventTicketVerifier,
+  createEventTicketAdmissionService,
+} from "./adapters/majik-ticket/event-ticket-lifecycle.js";
+import type {
+  EventMetadata,
+  EventMetadataExtension,
+  EventMetadataExtensionParser,
+  EventTicketMetadata,
+} from "./core/domain/metadata/event-metadata.js";
+import type {
   MajikEventCreateInput,
   MajikEventCreationResult,
 } from "./core/domain/event/majik-event.js";
+import type { MajikEventSnapshot } from "./core/domain/event/event-snapshot.js";
+import type { EventProtocolV1Document } from "./core/protocol/v1/snapshot.js";
+import type { EventPayloadInspection } from "./core/utils/event-payload.js";
+import type {
+  EventTicketLifecycleOptions,
+  EventTicketVerificationOptions,
+  EventTicketAdmissionOptions,
+} from "./adapters/majik-ticket/event-ticket-lifecycle.js";
+import type { EventTicketIssueInput } from "./core/domain/ticketing/event-ticket-issue-input.js";
+
+/** Aggregate instance type returned by all creation and restoration methods. */
+export type MajikEvent<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+> = MajikEventAggregate<TCustom>;
+
+export { createMajikEvent, createEvent };
+export type { MajikEventCreateInput, MajikEventCreationResult };
+
+/**
+ * Static SDK entry point. Instances are created through create/restore and
+ * retain the underlying aggregate's prototype and constructor identity.
+ */
+export const MajikEvent = class MajikEvent {
+  private constructor() {
+    throw new TypeError("MajikEvent is a static SDK orchestrator.");
+  }
+
+  static create<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(
+    input: MajikEventCreateInput<TCustom>,
+  ): Promise<MajikEventCreationResult<TCustom>> {
+    return createMajikEvent(input);
+  }
+
+  static restore<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(
+    input: Uint8Array | ArrayBuffer,
+    extensionParser?: EventMetadataExtensionParser<TCustom>,
+  ): Promise<MajikEventAggregate<TCustom>> {
+    return MajikEventAggregate.restore(input, extensionParser);
+  }
+
+  static parseMetadata<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(
+    input: unknown,
+    extensionParser?: EventMetadataExtensionParser<TCustom>,
+  ): EventMetadata<TCustom> {
+    return MajikEventAggregate.parseMetadata(input, extensionParser);
+  }
+
+  static fromTicketMetadata<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(
+    metadata:
+      | import("@majikah/majik-ticket").TicketMetadata
+      | EventTicketMetadata<TCustom>,
+    extensionParser?: EventMetadataExtensionParser<TCustom>,
+  ): EventMetadata<TCustom> {
+    return MajikEventAggregate.fromTicketMetadata(metadata, extensionParser);
+  }
+
+  static buildPayload<
+    TCustom extends EventMetadataExtension,
+  >(document: EventProtocolV1Document<TCustom>): Uint8Array {
+    return buildEventPayload(document);
+  }
+
+  static createPayload<
+    TCustom extends EventMetadataExtension,
+  >(
+    snapshot: MajikEventSnapshot<TCustom>,
+    encryptedKey: import("@majikah/majik-key").MajikKeyJSON,
+  ): Uint8Array {
+    return createEventPayload(snapshot, encryptedKey);
+  }
+
+  static parsePayload<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(
+    input: Uint8Array | ArrayBuffer,
+    extensionParser?: EventMetadataExtensionParser<TCustom>,
+  ): EventProtocolV1Document<TCustom> {
+    return parseEventPayload(input, extensionParser);
+  }
+
+  static inspectPayload<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(
+    input: Uint8Array | ArrayBuffer,
+    extensionParser?: EventMetadataExtensionParser<TCustom>,
+  ): EventPayloadInspection {
+    return inspectEventPayload(input, extensionParser);
+  }
+
+  static createTicketLifecycle<
+    TCustom extends EventMetadataExtension = Record<never, never>,
+  >(
+    event: MajikEventAggregate<TCustom>,
+    options: EventTicketLifecycleOptions,
+  ) {
+    return createEventTicketLifecycle(event, options);
+  }
+
+  static createTicketVerifier(options: EventTicketVerificationOptions) {
+    return createEventTicketVerifier(options);
+  }
+
+  static createTicketAdmissionService(options: EventTicketAdmissionOptions) {
+    return createEventTicketAdmissionService(options);
+  }
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return value instanceof MajikEventAggregate;
+  }
+};
+
+Object.freeze(MajikEvent.prototype);
+Object.freeze(MajikEvent);
 
 export type { MajikEventKeySource } from "./core/domain/authority/majik-event-key-source.js";
 export type { EventAuthority } from "./core/domain/authority/event-authority.js";

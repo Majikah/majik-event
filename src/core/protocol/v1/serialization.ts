@@ -7,6 +7,7 @@ import {
 } from "../types.js";
 import { InvalidEventProtocolError } from "../errors.js";
 import type { EventProtocolV1Document } from "./snapshot.js";
+import { isPlainObject } from "../../utils/objects.js";
 
 const MAX_EVENT_BYTES = 32 * 1024 * 1024;
 const MAX_JSON_DEPTH = 64;
@@ -79,13 +80,6 @@ function decodeBase64(value: unknown): Uint8Array {
     if (offset < output.length) output[offset++] = combined & 255;
   }
   return output;
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }
 
 function encodeWireValue(
@@ -171,7 +165,7 @@ function encodeWireValue(
       }
       return result;
     }
-    if (!isPlainRecord(value)) {
+    if (!isPlainObject(value)) {
       throw new InvalidEventProtocolError(
         "Event snapshot objects must be plain data records.",
       );
@@ -240,7 +234,7 @@ function decodeWireValue(
     return Object.freeze(
       value.map((entry) => decodeWireValue(entry, depth + 1, nodes)),
     );
-  if (!isPlainRecord(value))
+  if (!isPlainObject(value))
     throw new InvalidEventProtocolError(
       "Decoded event data must contain plain records.",
     );
@@ -488,7 +482,7 @@ function parseEnvelope(
 ): Record<string, unknown> {
   const text = decodeInput(input);
   const raw = new StrictJsonReader(text).parse();
-  if (!isPlainRecord(raw))
+  if (!isPlainObject(raw))
     throw new InvalidEventProtocolError(
       "MajikEvent envelope must be a JSON object.",
     );
@@ -561,7 +555,7 @@ function assertPlainKeyJson(
     }
     return;
   }
-  if (!isPlainRecord(value)) {
+  if (!isPlainObject(value)) {
     throw new InvalidEventProtocolError(
       "Persisted MajikKey must contain JSON values only.",
     );
@@ -597,7 +591,7 @@ function assertPlainKeyJson(
 /** Validate the registry-only, encrypted-at-rest MajikKey JSON representation. */
 export function parseSafeMajikKeyJSON(value: unknown): MajikKeyJSON {
   assertPlainKeyJson(value);
-  if (!isPlainRecord(value))
+  if (!isPlainObject(value))
     throw new InvalidEventProtocolError(
       "Persisted MajikKey must be a plain JSON object.",
     );
@@ -740,7 +734,7 @@ export function parseEventProtocolV1Document<
       "Persisted MajikEvent authority key data is invalid or unsupported.",
     );
   }
-  if (!isPlainRecord(snapshot))
+  if (!isPlainObject(snapshot))
     throw new InvalidEventProtocolError(
       "Event snapshot payload must be a JSON object.",
     );
@@ -754,7 +748,7 @@ export function parseEventProtocolV1Document<
 
 function sortForJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortForJson);
-  if (isPlainRecord(value)) {
+  if (isPlainObject(value)) {
     const result: Record<string, unknown> = Object.create(null) as Record<
       string,
       unknown
@@ -776,7 +770,7 @@ function parseSerializationDocument<
   TCustom extends
     import("../../domain/metadata/event-metadata.js").EventMetadataExtension,
 >(value: unknown): EventProtocolV1Document<TCustom> {
-  if (!isPlainRecord(value)) {
+  if (!isPlainObject(value)) {
     throw new InvalidEventProtocolError(
       "V1 serialization input must be a plain data object.",
     );

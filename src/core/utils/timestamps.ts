@@ -21,14 +21,9 @@ export function toIsoTimestamp(epochMilliseconds: number): string {
 }
 
 export function parseIsoTimestamp(value: unknown): number | null {
-  if (typeof value !== "string") {
-    return null;
-  }
-
+  if (typeof value !== "string") return null;
   const match = ISO_TIMESTAMP_PATTERN.exec(value);
-  if (!match) {
-    return null;
-  }
+  if (!match) return null;
 
   const year = Number(match[1]);
   const month = Number(match[2]);
@@ -40,18 +35,10 @@ export function parseIsoTimestamp(value: unknown): number | null {
   const offsetMinute = match[10] === undefined ? 0 : Number(match[10]);
 
   if (
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > 31 ||
-    hour > 23 ||
-    minute > 59 ||
-    second > 59 ||
-    offsetHour > 23 ||
-    offsetMinute > 59
-  ) {
-    return null;
-  }
+    month < 1 || month > 12 || day < 1 || day > 31 ||
+    hour > 23 || minute > 59 || second > 59 ||
+    offsetHour > 23 || offsetMinute > 59
+  ) return null;
 
   const calendarDate = new Date(0);
   calendarDate.setUTCFullYear(year, month - 1, day);
@@ -59,10 +46,32 @@ export function parseIsoTimestamp(value: unknown): number | null {
     calendarDate.getUTCFullYear() !== year ||
     calendarDate.getUTCMonth() !== month - 1 ||
     calendarDate.getUTCDate() !== day
-  ) {
-    return null;
-  }
+  ) return null;
 
   const epochMilliseconds = Date.parse(value);
   return Number.isFinite(epochMilliseconds) ? epochMilliseconds : null;
+}
+
+/** Validate a real proleptic-Gregorian calendar date in YYYY-MM-DD form. */
+export function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
+/** True only for canonical UTC ISO timestamps with millisecond precision. */
+export function isCanonicalUtcTimestamp(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const milliseconds = Date.parse(value);
+  return Number.isFinite(milliseconds) &&
+    new Date(milliseconds).toISOString() === value;
 }

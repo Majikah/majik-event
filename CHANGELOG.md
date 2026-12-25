@@ -6,6 +6,8 @@ All notable changes to MajikEvent are documented here. This project follows sema
 
 ### Added
 
+- Static root `MajikEvent` orchestrator for event creation/restoration, payload build/parse/inspection, and ticket lifecycle/verifier/admission composition.
+- Supported `@majikah/majik-event/utils` entry point with bounded JSON cloning, safe property inspection, canonical JSON, binary/date/timestamp helpers, and MAJIKEVENT V1 payload utilities.
 - Deliberate ESM package-root API through `@majikah/majik-event`.
 - Stable `src/majik-event.ts` domain facade and root declaration entry point.
 - Explicit Node filesystem adapter entry point through `@majikah/majik-event/node`.
@@ -17,6 +19,8 @@ All notable changes to MajikEvent are documented here. This project follows sema
 
 ### Changed
 
+- Consolidate pure helpers under `src/core/utils`, replace duplicate canonical JSON/date/byte/timestamp/object helpers, and share scanner ticket-verification and MajikTicket verification-service setup.
+- Move the domain aggregate type behind the root static orchestrator while retaining aggregate instances and `instanceof MajikEvent` behavior.
 - Package metadata now declares `exports`, `types`, `main`, package files, and supported Node runtime.
 - `npm run check` includes build-artifact and package-content verification through `npm run test:package`.
 - Public API tests import through the root source entry point instead of deep aggregate implementation paths.

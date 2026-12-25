@@ -1,4 +1,13 @@
 import {
+  areBytesEqual,
+  isBinaryInput,
+  isCalendarDate,
+  isPlainDataObject,
+  isPlainObject,
+  readOptionalDataProperty,
+  readRequiredDataProperty,
+} from "../../core/utils/index.js";
+import {
   MajikTicket,
   MajikTicketIssuanceCoordinator,
   MajikTicketIssuer,
@@ -133,18 +142,13 @@ export class EventTicketVerifier {
     input: MajikTicketDocument | Uint8Array | ArrayBuffer,
     context: EventTicketVerificationContext,
   ): Promise<TicketVerificationResult> {
-    const document = isBinary(input) ? await this.#ticket.parse(input) : input;
-    const scanContext = parseScanContext(context);
-    const result = await this.#ticket.verifier.verify(document, {
-      verifierId: this.verifierId,
-      profileContext: scanContext.profileContext,
-      ...(scanContext.holderPublicKeyFingerprint === undefined
-        ? {}
-        : {
-            holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint,
-          }),
-    });
-    return registerVerifiedResult(result, eventTicketVerifierTokens.get(this)!);
+    return verifyEventTicket(
+      this.#ticket,
+      this.verifierId,
+      input,
+      context,
+      eventTicketVerifierTokens.get(this)!,
+    );
   }
 }
 
@@ -192,18 +196,13 @@ export class EventTicketAdmissionService {
     input: MajikTicketDocument | Uint8Array | ArrayBuffer,
     context: EventTicketVerificationContext,
   ): Promise<TicketVerificationResult> {
-    const document = isBinary(input) ? await this.#ticket.parse(input) : input;
-    const scanContext = parseScanContext(context);
-    const result = await this.#ticket.verifier.verify(document, {
-      verifierId: this.verifierId,
-      profileContext: scanContext.profileContext,
-      ...(scanContext.holderPublicKeyFingerprint === undefined
-        ? {}
-        : {
-            holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint,
-          }),
-    });
-    return registerVerifiedResult(result, this.#verificationToken);
+    return verifyEventTicket(
+      this.#ticket,
+      this.verifierId,
+      input,
+      context,
+      this.#verificationToken,
+    );
   }
 
   /** Create an attempt once, persist it in the host workflow, and reuse it for exact retries. */
@@ -422,28 +421,15 @@ export async function createEventTicketVerifier(
   options: EventTicketVerificationOptions,
 ): Promise<EventTicketVerifier> {
   const verifierId = parseVerifierId(options.verifierId);
-  const trustService = createEventTicketTrustService({
-    anchor: options.trustAnchor,
-    bundle: options.trustBundle,
-    checkpoint: options.checkpoint,
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
-  });
-  const authenticated = await trustService.verifyBundle();
-  if (authenticated.status !== "authenticated") {
-    throw new TypeError(
-      "Event ticket verification requires an authenticated, current trust bundle: " +
-        authenticated.reason,
-    );
-  }
-  const verificationService = new MajikTicketVerificationService({
-    trustResolver: trustService,
-    rosterResolver: trustService,
-    statusResolver: trustService,
-    authorityContextResolver: trustService,
+  const { trustService } = await authenticateEventTicketTrust(
+    options,
+    "Event ticket verification requires an authenticated, current trust bundle",
+  );
+  const verificationService = createEventTicketVerificationService({
+    trustService,
     ...(options.holderSignerResolver === undefined
       ? {}
       : { holderSignerResolver: options.holderSignerResolver }),
-    eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
     ...(options.clockSkewToleranceMs === undefined
@@ -470,19 +456,10 @@ export async function createEventTicketAdmissionService(
   options: EventTicketAdmissionOptions,
 ): Promise<EventTicketAdmissionService> {
   const verifierId = parseVerifierId(options.verifierId);
-  const trustService = createEventTicketTrustService({
-    anchor: options.trustAnchor,
-    bundle: options.trustBundle,
-    checkpoint: options.checkpoint,
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
-  });
-  const authenticated = await trustService.verifyBundle();
-  if (authenticated.status !== "authenticated") {
-    throw new TypeError(
-      "Event ticket admission requires an authenticated, current trust bundle: " +
-        authenticated.reason,
-    );
-  }
+  const { trustService, authenticated } = await authenticateEventTicketTrust(
+    options,
+    "Event ticket admission requires an authenticated, current trust bundle",
+  );
   if (!options.redemptionStore || !options.receiptSigner) {
     throw new TypeError(
       "An atomic redemption store and independent receipt signer are required.",
@@ -568,19 +545,10 @@ export async function createEventTicketLifecycle<
   }
 
   const verifierId = parseVerifierId(options.verifierId);
-  const trustService = createEventTicketTrustService({
-    anchor: options.trustAnchor,
-    bundle: options.trustBundle,
-    checkpoint: options.checkpoint,
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
-  });
-  const authenticated = await trustService.verifyBundle();
-  if (authenticated.status !== "authenticated") {
-    throw new TypeError(
-      "Ticket lifecycle requires an authenticated, current authority trust bundle: " +
-        authenticated.reason,
-    );
-  }
+  const { trustService, authenticated } = await authenticateEventTicketTrust(
+    options,
+    "Ticket lifecycle requires an authenticated, current authority trust bundle",
+  );
   if (
     authenticated.authorityId !== event.authorityId ||
     authenticated.manifest.authority.authorityId !== event.authorityId
@@ -620,7 +588,7 @@ export async function createEventTicketLifecycle<
       authorityIdentity.publicIdentity.keyId ||
     authenticated.manifest.authority.publicKeyFingerprint !==
       authorityIdentity.publicIdentity.publicKeyFingerprint ||
-    !sameBytes(
+    !areBytesEqual(
       authenticated.manifest.authority.publicKey,
       authorityIdentity.publicIdentity.publicKey,
     )
@@ -645,8 +613,8 @@ export async function createEventTicketLifecycle<
   }
   const contextPayload = contextResolution.snapshot.payload as unknown;
   if (
-    !isRecord(contextPayload) ||
-    !isRecord(contextPayload.value) ||
+    !isPlainObject(contextPayload) ||
+    !isPlainObject(contextPayload.value) ||
     contextPayload.value.eventId !== event.eventId
   ) {
     throw new TypeError(
@@ -736,13 +704,9 @@ export async function createEventTicketLifecycle<
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(profiles === undefined ? {} : { profiles }),
   });
-  const verificationService = new MajikTicketVerificationService({
-    trustResolver: trustService,
-    rosterResolver: trustService,
-    statusResolver: trustService,
-    authorityContextResolver: trustService,
+  const verificationService = createEventTicketVerificationService({
+    trustService,
     holderSignerResolver: signerProvider,
-    eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(profiles === undefined ? {} : { profiles }),
     ...(options.clockSkewToleranceMs === undefined
@@ -769,6 +733,68 @@ export async function createEventTicketLifecycle<
     verifierId,
     profiles,
   );
+}
+
+async function verifyEventTicket(
+  ticket: MajikTicket,
+  verifierId: VerifierId,
+  input: MajikTicketDocument | Uint8Array | ArrayBuffer,
+  context: EventTicketVerificationContext,
+  verificationOwner: object,
+): Promise<TicketVerificationResult> {
+  const document = isBinaryInput(input) ? await ticket.parse(input) : input;
+  const scanContext = parseScanContext(context);
+  const result = await ticket.verifier.verify(document, {
+    verifierId,
+    profileContext: scanContext.profileContext,
+    ...(scanContext.holderPublicKeyFingerprint === undefined
+      ? {}
+      : {
+          holderPublicKeyFingerprint: scanContext.holderPublicKeyFingerprint,
+        }),
+  });
+  return registerVerifiedResult(result, verificationOwner);
+}
+
+async function authenticateEventTicketTrust(
+  options: EventTicketTrustMaterial & { readonly clock?: ClockProvider },
+  requirement: string,
+) {
+  const trustService = createEventTicketTrustService({
+    anchor: options.trustAnchor,
+    bundle: options.trustBundle,
+    checkpoint: options.checkpoint,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+  });
+  const authenticated = await trustService.verifyBundle();
+  if (authenticated.status !== "authenticated") {
+    throw new TypeError(requirement + ": " + authenticated.reason);
+  }
+  return { trustService, authenticated };
+}
+
+function createEventTicketVerificationService(options: {
+  readonly trustService: ReturnType<typeof createEventTicketTrustService>;
+  readonly holderSignerResolver?: HolderSignerResolver;
+  readonly clock?: ClockProvider;
+  readonly profiles?: TicketProfileRegistry;
+  readonly clockSkewToleranceMs?: number;
+}): MajikTicketVerificationService {
+  return new MajikTicketVerificationService({
+    trustResolver: options.trustService,
+    rosterResolver: options.trustService,
+    statusResolver: options.trustService,
+    authorityContextResolver: options.trustService,
+    ...(options.holderSignerResolver === undefined
+      ? {}
+      : { holderSignerResolver: options.holderSignerResolver }),
+    eligibilityEvaluator: new EventTicketEligibilityEvaluator(),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
+    ...(options.clockSkewToleranceMs === undefined
+      ? {}
+      : { clockSkewToleranceMs: options.clockSkewToleranceMs }),
+  });
 }
 
 interface ParsedEventTicketScanContext {
@@ -863,7 +889,13 @@ function parseScanContext(
   context: EventTicketVerificationContext,
 ): ParsedEventTicketScanContext {
   try {
-    if (!isPlainDataRecord(context)) {
+    if (!isPlainDataObject(context, [
+      "expectedEventId",
+      "calendarDate",
+      "sessionId",
+      "gateId",
+      "holderPublicKeyFingerprint",
+    ])) {
       throw new TypeError(
         "Scan context must be a plain data object without accessors.",
       );
@@ -936,68 +968,6 @@ function parseScanContext(
     );
   }
 }
-function isPlainDataRecord(input: unknown): input is Record<string, unknown> {
-  if (input === null || typeof input !== "object" || Array.isArray(input))
-    return false;
-  try {
-    const prototype = Object.getPrototypeOf(input);
-    if (prototype !== Object.prototype && prototype !== null) return false;
-    const allowed = new Set([
-      "expectedEventId",
-      "calendarDate",
-      "sessionId",
-      "gateId",
-      "holderPublicKeyFingerprint",
-    ]);
-    return Reflect.ownKeys(input).every((key) => {
-      if (typeof key !== "string" || !allowed.has(key)) return false;
-      const descriptor = Object.getOwnPropertyDescriptor(input, key);
-      return descriptor !== undefined && "value" in descriptor;
-    });
-  } catch {
-    // Proxies can throw from prototype, own-key, or descriptor traps.
-    return false;
-  }
-}
-
-function readRequiredDataProperty(
-  record: Record<string, unknown>,
-  key: string,
-): unknown {
-  const descriptor = Object.getOwnPropertyDescriptor(record, key);
-  if (!descriptor || !("value" in descriptor)) {
-    throw new TypeError(
-      "Scan context requires an own data property named " + key + ".",
-    );
-  }
-  return descriptor.value;
-}
-
-function readOptionalDataProperty(
-  record: Record<string, unknown>,
-  key: string,
-): unknown {
-  const descriptor = Object.getOwnPropertyDescriptor(record, key);
-  if (!descriptor) return undefined;
-  if (!("value" in descriptor)) {
-    throw new TypeError(
-      "Scan context properties must not use getters or setters.",
-    );
-  }
-  return descriptor.value;
-}
-
-function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year!, month! - 1, day!));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month! - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
 function sameSignerIdentity(
   left: {
     readonly signerId: string;
@@ -1057,17 +1027,3 @@ function sameSignerIdentity(
   );
 }
 
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return (
-    left.byteLength === right.byteLength &&
-    left.every((value, index) => value === right[index])
-  );
-}
-
-function isBinary(input: unknown): input is Uint8Array | ArrayBuffer {
-  return input instanceof Uint8Array || input instanceof ArrayBuffer;
-}
-
-function isRecord(input: unknown): input is Record<string, unknown> {
-  return input !== null && typeof input === "object" && !Array.isArray(input);
-}

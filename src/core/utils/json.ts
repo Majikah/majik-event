@@ -122,3 +122,36 @@ export function isJsonValue(
     return false;
   }
 }
+
+/** Create a detached, deeply frozen copy of an already validated JSON value. */
+export function cloneJsonValue<T extends JsonValue>(value: T): T {
+  if (!isJsonValue(value)) {
+    throw new TypeError("Value must be a safe JSON-compatible structure.");
+  }
+
+  function clone(candidate: JsonValue): JsonValue {
+    if (candidate === null || typeof candidate !== "object") return candidate;
+    if (Array.isArray(candidate)) {
+      return Object.freeze(candidate.map((entry) => clone(entry)));
+    }
+    const output: Record<string, JsonValue> = Object.create(null) as Record<
+      string,
+      JsonValue
+    >;
+    for (const key of Object.keys(candidate).sort()) {
+      const property = getOwnDataProperty(candidate, key);
+      if (property.kind !== "data") {
+        throw new TypeError("JSON object members must be own data properties.");
+      }
+      Object.defineProperty(output, key, {
+        value: clone(property.value as JsonValue),
+        enumerable: true,
+        configurable: false,
+        writable: false,
+      });
+    }
+    return Object.freeze(output);
+  }
+
+  return clone(value) as T;
+}

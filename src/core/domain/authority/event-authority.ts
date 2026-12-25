@@ -51,6 +51,7 @@ import {
   rotateAuthorityRecords,
 } from "../../services/event-authority-service.js";
 import { canonicalEventContext } from "../../services/event-context-service.js";
+import { isCanonicalUtcTimestamp } from "../../utils/timestamps.js";
 import {
   requireDataObject,
   assertAllowedKeys,
@@ -847,13 +848,7 @@ function assertIssuerDelegationInput(input: EventIssuerDelegationInput): void {
 }
 
 function canonicalTimestamp(value: string, field: string): string {
-  if (typeof value !== "string")
-    throw new TypeError(field + " must be a canonical UTC timestamp.");
-  const milliseconds = Date.parse(value);
-  if (
-    !Number.isFinite(milliseconds) ||
-    new Date(milliseconds).toISOString() !== value
-  ) {
+  if (!isCanonicalUtcTimestamp(value)) {
     throw new TypeError(
       field +
         " must be a canonical UTC ISO 8601 timestamp with millisecond precision.",

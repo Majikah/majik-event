@@ -1,3 +1,4 @@
+import { canonicalJsonStringify, compareUtf8 } from "../../core/utils/index.js";
 import {
   parseIssuerId,
   type EventTicketInclusion,
@@ -264,7 +265,7 @@ function validateInclusions(
       );
     }
     const expected = byId.get(item.inclusionId);
-    if (!expected || canonicalJson(item) !== canonicalJson(expected)) {
+    if (!expected || canonicalJsonStringify(item) !== canonicalJsonStringify(expected)) {
       throw new TypeError(
         "Every ticket inclusion must exactly match an inclusion configured on the event.",
       );
@@ -352,17 +353,6 @@ function canonicalizeTicketAccess(access: EventAccess): EventAccess {
   });
 }
 
-function compareUtf8(left: string, right: string): number {
-  const encoder = new TextEncoder();
-  const a = encoder.encode(left);
-  const b = encoder.encode(right);
-  const length = Math.min(a.length, b.length);
-  for (let index = 0; index < length; index += 1) {
-    if (a[index] !== b[index]) return a[index]! - b[index]!;
-  }
-  return a.length - b.length;
-}
-
 function mergeTicketMetadata<TCustom extends EventMetadataExtension>(
   base: EventMetadata<TCustom>,
   customKeys: readonly string[],
@@ -432,19 +422,3 @@ function optionalBoundedString(
   return value;
 }
 
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value))
-    return "[" + value.map(canonicalJson).join(",") + "]";
-  if (value !== null && typeof value === "object") {
-    const object = value as Record<string, unknown>;
-    return (
-      "{" +
-      Object.keys(object)
-        .sort()
-        .map((key) => JSON.stringify(key) + ":" + canonicalJson(object[key]))
-        .join(",") +
-      "}"
-    );
-  }
-  return JSON.stringify(value) ?? "null";
-}

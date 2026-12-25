@@ -33,6 +33,7 @@ import type { EventAuthorityIdentity } from "../domain/authority/event-authority
 import type { EventAuthorityContextState } from "../domain/authority/event-authority-bootstrap.js";
 import type { EventIssuerDelegationInput } from "../domain/authority/event-issuer-delegation.js";
 import type { EventAuthorityBootstrapInput } from "../domain/authority/event-authority-bootstrap.js";
+import { isCanonicalUtcTimestamp } from "../utils/timestamps.js";
 
 export interface AuthorityBootstrapArtifacts {
   readonly trustAnchor: AuthorityTrustAnchor;
@@ -725,13 +726,7 @@ function cloneSigner(signer: TicketSignerIdentity): TicketSignerIdentity {
 }
 
 function canonicalTimestamp(value: string, field: string): string {
-  if (typeof value !== "string")
-    throw new TypeError(field + " must be a canonical UTC timestamp.");
-  const milliseconds = Date.parse(value);
-  if (
-    !Number.isFinite(milliseconds) ||
-    new Date(milliseconds).toISOString() !== value
-  ) {
+  if (!isCanonicalUtcTimestamp(value)) {
     throw new TypeError(
       field +
         " must be a canonical UTC ISO 8601 timestamp with millisecond precision.",

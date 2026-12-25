@@ -12,12 +12,22 @@ assert.equal(packageJson.exports?.["."].import, "./dist/index.js");
 assert.equal(packageJson.exports?.["."].types, "./dist/index.d.ts");
 assert.equal(packageJson.exports?.["./node"].import, "./dist/node.js");
 assert.equal(packageJson.exports?.["./node"].types, "./dist/node.d.ts");
+assert.equal(packageJson.exports?.["./utils"].types, "./dist/core/utils/index.d.ts");
+assert.equal(packageJson.exports?.["./utils"].import, "./dist/core/utils/index.js");
+assert.equal(packageJson.exports?.["./utils"].default, "./dist/core/utils/index.js");
 
 const rootApi = await import(packageJson.name);
 assert.equal(typeof rootApi.MajikEvent, "function");
 assert.equal(typeof rootApi.createMajikEvent, "function");
 assert.equal(rootApi.createEvent, rootApi.createMajikEvent);
 assert.equal(typeof rootApi.MajikEvent.create, "function");
+assert.equal(typeof rootApi.MajikEvent.buildPayload, "function");
+assert.equal(typeof rootApi.MajikEvent.createPayload, "function");
+assert.equal(typeof rootApi.MajikEvent.parsePayload, "function");
+assert.equal(typeof rootApi.MajikEvent.inspectPayload, "function");
+assert.equal(typeof rootApi.MajikEvent.createTicketLifecycle, "function");
+assert.equal(typeof rootApi.MajikEvent.createTicketVerifier, "function");
+assert.equal(typeof rootApi.MajikEvent.createTicketAdmissionService, "function");
 assert.equal(rootApi.EVENT_PROTOCOL_V1.version, 1);
 assert.equal(typeof rootApi.EventRepositoryConflictError, "function");
 assert.equal(typeof rootApi.EventTicketLifecycle, "function");
@@ -28,6 +38,14 @@ assert.equal(typeof rootApi.createEventTicketVerifier, "function");
 assert.equal(typeof rootApi.createEventTicketAdmissionService, "function");
 assert.equal("NodeFileEventRepository" in rootApi, false,
   "The package root must not pull the Node filesystem adapter into consumers.");
+
+const utilityApi = await import(packageJson.name + "/utils");
+assert.equal(typeof utilityApi.isJsonValue, "function");
+assert.equal(typeof utilityApi.canonicalJsonStringify, "function");
+assert.equal(typeof utilityApi.buildEventPayload, "function");
+assert.equal(typeof utilityApi.createEventPayload, "function");
+assert.equal(typeof utilityApi.parseEventPayload, "function");
+assert.equal(typeof utilityApi.inspectEventPayload, "function");
 
 const nodeApi = await import(packageJson.name + "/node");
 assert.equal(typeof nodeApi.NodeFileEventRepository, "function");
@@ -95,6 +113,8 @@ for (const requiredFile of [
   "dist/majik-event.d.ts",
   "dist/node.js",
   "dist/node.d.ts",
+  "dist/core/utils/index.js",
+  "dist/core/utils/index.d.ts",
   "README.md",
   "LICENSE",
   "SECURITY.md",

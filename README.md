@@ -226,7 +226,7 @@ MajikEventManager is a future orchestration/ownership layer for applications tha
 
 ## Protocol, source layout and type safety
 
-MajikEvent has its own versioned event-domain protocol, independent of MJKTIX, with exact V1 dispatch and no fallback parsing. Core domain/protocol/services/validation live under src/core; shared pure helpers under src/utils; MajikTicket adapters under src/adapters/majik-ticket; public facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are required; no explicit or inferred any is permitted.
+MajikEvent has its own versioned event-domain protocol, independent of MJKTIX, with exact V1 dispatch and no fallback parsing. Core domain/protocol/services/validation live under src/core; shared pure helpers and payload utilities under src/core/utils; MajikTicket adapters under src/adapters/majik-ticket; public facade/factories/aliases under src/majik-event.ts; root public barrel under src/index.ts. Strict TypeScript, noImplicitAny and exactOptionalPropertyTypes are required; no explicit or inferred any is permitted.
 
 
 ---
@@ -268,7 +268,19 @@ import {
   createEvent,
 } from "@majikah/majik-event";
 import type { EventRepository } from "@majikah/majik-event";
+
+// Optional pure payload, parsing, inspection, and JSON utilities:
+import {
+  buildEventPayload,
+  createEventPayload,
+  parseEventPayload,
+  inspectEventPayload,
+} from "@majikah/majik-event/utils";
 ```
+
+The root `MajikEvent` value is the static SDK orchestrator. Alongside `create` and `restore`, it exposes `buildPayload`, `createPayload`, `parsePayload`, `inspectPayload`, and ticket composition factories such as `createTicketLifecycle`. Returned values remain aggregate instances and satisfy `instanceof MajikEvent`.
+
+The `@majikah/majik-event/utils` subpath is a portable, pure-helper entry point. It includes bounded JSON validation/cloning, safe own-property inspection, canonical JSON, date/timestamp helpers, binary helpers, and event-payload construction/parsing/inspection. Payload inspection validates the event state but does not unlock keys or authenticate a trust bundle. MAJIKEVENT currently has only V1, so no no-op migration or upgrade helper is exposed; version-to-version migration will be added only when a later protocol version exists.
 
 The Node filesystem reference adapter is a separate entry point and is not loaded by the root API:
 
