@@ -130,6 +130,7 @@ describe("MajikEvent V1 persistence", () => {
 
   it("restores rotated authorities against the replacement key and keeps the original trust anchor", async () => {
     const { event, key: previousKey } = await createEvent("Rotated persistence event");
+    const originalEventId = event.eventId;
     const bootstrap = await event.authority.createBootstrap(bootstrapInput());
     const replacementMnemonic = await MajikKey.generateMnemonic(128, "en");
     const replacementKey = await MajikKey.create(
@@ -142,8 +143,10 @@ describe("MajikEvent V1 persistence", () => {
       effectiveAt: new Date().toISOString(),
       reason: "Persistence round-trip key rotation",
     });
+    expect(event.eventId).toBe(originalEventId);
 
     const restored = await MajikEvent.restore(await event.serialize());
+    expect(restored.eventId).toBe(originalEventId);
     expect(restored.authority.state.rotationRevision).toBe(1);
     expect(restored.authority.identity.keyFingerprint).toBe(replacementKey.fingerprint);
     expect(restored.authority.toSnapshot().trustAnchor).toEqual(bootstrap.trustAnchor);
@@ -159,7 +162,45 @@ describe("MajikEvent V1 persistence", () => {
     previousKey.lock();
   });
 
-  it("rejects an event snapshot whose lifecycle summary diverges from its replayable history", async () => {
+  it("keeps EventId stable through schedule amendments", async () => {
+    const { event } = await createEvent("Stable identity schedule amendment event");
+    const originalEventId = event.eventId;
+
+    event.amendSchedule({
+      expectedRevision: 0,
+      occurredAt: "2026-12-25T00:00:00.000Z",
+      reason: "Publish the initial schedule",
+      schedule: {
+        timeZone: "Asia/Manila",
+        dates: [{
+          dateId: "main-date",
+          calendarDate: "2027-04-01",
+          startsAt: "2027-04-01T01:00:00.000Z",
+          endsAt: "2027-04-01T10:00:00.000Z",
+        }],
+      },
+    });
+    event.amendSchedule({
+      expectedRevision: 1,
+      occurredAt: "2026-12-25T01:00:00.000Z",
+      reason: "Adjust the opening time",
+      schedule: {
+        timeZone: "Asia/Manila",
+        dates: [{
+          dateId: "main-date",
+          calendarDate: "2027-04-01",
+          startsAt: "2027-04-01T02:00:00.000Z",
+          endsAt: "2027-04-01T11:00:00.000Z",
+        }],
+      },
+    });
+
+    expect(event.schedule?.revision).toBe(2);
+    expect(event.eventId).toBe(originalEventId);
+    event.authority.lock();
+  });
+
+  it("rejects an event snapshot whose lifecycle summary diverges from its replayable history", async () =>
     const { event } = await createEvent("Tampered lifecycle persistence event");
     const serialized = await event.serialize();
     const envelope = JSON.parse(new TextDecoder().decode(serialized)) as {

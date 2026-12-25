@@ -1,6 +1,6 @@
 # MajikEvent Roadmap
 
-**Current status (2026-12-25):** PRs #4–#12 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, Phase 8 public API/release hardening, and Phase 9 stabilization are on `main`. Phase 10 lifecycle, metadata, ticketing, and architecture acceptance closeout is in review on `feat/lifecycle-metadata-ticket-acceptance`. No successful full Windows `npm run check`, minimum-Node verification, or public release is recorded yet.
+**Current status (2026-12-25):** All planned MajikEvent V1 implementation phases (0–11) are merged on `main` through PR #14. PR #13 closes lifecycle, metadata, ticketing, and architecture acceptance; PR #14 closes the security-hardening acceptance set. The SDK is feature-complete within the documented V1 scope. It is not yet release-verified: the Windows install/API-generation/full-check sequence, minimum Node.js verification, and final package review remain explicit pre-release gates.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
@@ -10,10 +10,13 @@
 | 3 | EventAuthority composed with a dedicated MajikKey | Completed (PRs #5, #7 and #8) |
 | 4 | Schedule, sessions, venue, and event content | Completed (PR #6) |
 | 5 | Signed authority context, schedule amendments, and key transitions | Completed (PR #8) |
-| 6 | MajikTicket authority and event-entry@1 integration | Merged (PR #11); Windows verification pending |
-| 7 | Safe serialization, persistence ports, and runtime adapters | Merged (PR #9); verification pending |
-| 8 | Security hardening, compatibility tests, documentation, and release | Merged (PR #10); verification pending |
-| 9 | Stabilization, verification, documentation, and release readiness | In review; no release or verification pass claimed |
+| 6 | MajikTicket authority and event-entry@1 integration | Completed (PR #11; complete lifecycle integration coverage) |
+| 7 | Safe serialization, persistence ports, and runtime adapters | Completed (PR #9) |
+| 8 | Public API, package boundaries, package verification tooling, and release documentation | Completed (PR #10) |
+| 9 | Stabilization, hostile-input bounds, factory integrity, concurrency coverage, and docs alignment | Completed (PR #12) |
+| 10 | Lifecycle, metadata, ticketing, and architecture acceptance | Completed (PR #13) |
+| 11 | Adversarial security hardening and secret-egress coverage | Completed (PR #14) |
+| — | Pre-release verification and package sign-off | Open; see the final release gate below |
 
 ## Milestone details
 
@@ -43,7 +46,7 @@ Compose MajikTicket's existing authority record and trust lifecycle. Implement a
 
 ### Phase 6 — Ticket compatibility
 
-PR #8 supplies the event authority, signer roster, trust, context, issue-mapping, and eligibility adapters for event-entry@1 without forking MajikTicket. PR #11 consolidates the remaining composition: MajikTicketIssuanceCoordinator/MajikTicketIssuer, independent MajikTicketVerificationService/MajikTicketVerifier, and MajikTicketRedeemer with an application-owned atomic RedemptionStore and separate receipt signer. It also requires independently configured scanner event/date/session/gate context and covers the lifecycle with a real provider/store integration test. The full Windows check remains pending; do not mark the phase verified until it passes.
+PR #8 supplies the event authority, signer roster, trust, context, issue-mapping, and eligibility adapters for event-entry@1 without forking MajikTicket. PR #11 consolidates the remaining composition: MajikTicketIssuanceCoordinator/MajikTicketIssuer, independent MajikTicketVerificationService/MajikTicketVerifier, and MajikTicketRedeemer with an application-owned atomic RedemptionStore and separate receipt signer. It also requires independently configured scanner event/date/session/gate context and covers the lifecycle with a real provider/store integration test. The implementation and full issue/finalize/verify/redeem regression path are merged. Execution of the global pre-release checks is tracked once in the final release gate below.
 
 ### Phase 7 — Persistence and runtime adapters
 
@@ -199,4 +202,31 @@ Database/browser storage adapters, distributed redemption, atomic seat inventory
 
 Consolidate the remaining public-contract acceptance matrix in one reviewable change. Bind moved-event references to exact replacement schedule/venue revisions at the aggregate boundary. Make cancellation an explicit asynchronous operation that signs the cancelled event context and rolls back local lifecycle state if publication fails; ticket revocation remains separate. Keep EventMetadata display-only by rejecting authority-bearing fields and close secret-name suffix bypasses. Strengthen public type tests for custom metadata, exclusive party-size input, exact event-entry@1 draft compatibility, and root imports; extend ticket mapping coverage across event categories and plus-one/plus-two semantics.
 
-Implementation and regression coverage are committed in the Phase 10 review branch. Windows commands, minimum Node.js 22.12.0 verification, and release/package review remain pending. No CI workflow or release publication is included.
+Implementation and regression coverage are committed in the Phase 10 review branch. PR #13 merged the implementation and regression coverage. Windows commands, minimum Node.js 22.12.0 verification, and release/package review remain part of the single final release gate below. No CI workflow or release publication is included.
+
+
+## Phase 11 — Adversarial security hardening (PR #14)
+
+The security-hardening milestone is merged. It closes the key-source, aggregate-construction, signing, repository-record, and scanner-eligibility acceptance set without changing the MAJIKEVENT V1 wire format or adding a new ticket protocol.
+
+- Validate the supported BIP-39 word counts and pinned MajikKey mnemonic-language allowlist before derivation; enforce a bounded 16–4096 character vault-passphrase policy. The minimum length is a policy floor, not an entropy estimator.
+- Bound dangerous MajikKey JSON by input length, depth, node count, per-string size, and total string content; reject proxy/reflection traps and accessor-backed input without invoking getters.
+- Sanitize key-import failures; keep raw private keys, mnemonics, passphrases, and dangerous JSON out of event output, ticket metadata, public identity descriptors, and logs.
+- Require the internal construction token for aggregate reconstruction and freeze security-sensitive runtime classes/prototypes.
+- Reject hostile/accessor-backed repository save records, copy bounded serialized bytes before persistence, and fail closed when an adopted signing key is locked externally.
+- Cover stale, forked, missing, and mismatched event-ticket context with adversarial tests.
+
+## Pre-release verification and sign-off
+
+Implementation completion is not the same as release verification. The following commands must be run against the final closeout PR head using the locked dependencies:
+
+1. On Windows with Node.js 22.12.0 (the declared minimum): `npm ci`, `npm run docs:api`, and `npm run check`.
+2. Repeat the complete check on the current development Node.js runtime.
+3. Review and commit the exact generated export inventory in `API_REFERENCE.md`; inspect the built root and `/node` entry points and the npm pack file list produced by `npm run check`.
+4. Review dependency/package contents and confirm no release version, tag, or publication is created until all gates pass.
+
+No CI workflow, GitHub Release, version bump, or npm publication is part of this closeout. The package remains `0.1.0` / Unreleased until the release owner signs off the gates.
+
+## V1 scope boundary (accepted deferrals)
+
+The V1 implementation is feature-complete within its documented responsibilities. Database/browser persistence, browser-specific output, distributed scanner/redemption coordination, seat inventory transactions, per-date/session/inclusion consumption ledgers, payment settlement/refunds, benefit fulfillment, contest submissions/judging/scoring/voting, event hosting, marketplace/storefront, analytics, and the future `MajikEventManager` remain intentionally outside the SDK's V1 implementation. The host application and MajikTicket own the explicitly documented responsibilities; these are not open V1 release tasks.
