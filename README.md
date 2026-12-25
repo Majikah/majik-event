@@ -1,12 +1,12 @@
 # MajikEvent
 
-**An event-domain SDK for events with their own verifiable identity and authority.**
-
 [![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
 
 ![npm](https://img.shields.io/npm/v/@majikah/majik-event) ![npm downloads](https://img.shields.io/npm/dm/@majikah/majik-event) [![Socket Badge](https://badge.socket.dev/npm/package/@majikah/majik-event)](https://badge.socket.dev/npm/package/@majikah/majik-event) [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) ![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)
 
 [![IANA MJKTIX](https://img.shields.io/badge/IANA-vnd.majikah.mjktix-green?style=for-the-badge)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjktix)
+
+**An event-domain SDK for events with their own verifiable identity and authority.**
 
 MajikEvent models one event occurrence: its identity, details, schedule, sessions, venue, seating, admission rules, benefits, public content, lifecycle, and event-owned cryptographic authority. It integrates with MajikTicket for portable ticket issuance, verification, and redemption.
 
