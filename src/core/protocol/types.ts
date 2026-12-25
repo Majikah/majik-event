@@ -2,7 +2,7 @@ import {
   InvalidEventProtocolError,
   UnsupportedEventProtocolVersionError,
 } from "./errors.js";
-import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
+import { getOwnDataProperty, isPlainObject } from "../utils/objects.js";
 
 export const EVENT_PROTOCOL_FORMAT = "MAJIKEVENT" as const;
 

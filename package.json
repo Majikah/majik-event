@@ -15,7 +15,12 @@
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./utils": {
+      "types": "./dist/core/utils/index.d.ts",
+      "import": "./dist/core/utils/index.js",
+      "default": "./dist/core/utils/index.js"
+    }
   },
   "files": [
     "dist",

@@ -1,4 +1,5 @@
 import type { EventAuthoritySnapshot } from "../../domain/authority/event-authority-snapshot.js";
+import { canonicalJsonStringify } from "../../utils/canonical-json.js";
 import type { MajikEventInternalState } from "../../domain/event/majik-event.js";
 import type { EventMetadataExtension } from "../../domain/metadata/event-metadata.js";
 import {
@@ -43,21 +44,6 @@ export interface ParsedMajikEventSnapshot<
 > {
   readonly state: MajikEventInternalState<TCustom>;
   readonly authority: EventAuthoritySnapshot;
-}
-
-function stableJson(value: unknown): string {
-  if (value === null || typeof value !== "object")
-    return JSON.stringify(value) ?? "null";
-  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
-  const source = value as Record<string, unknown>;
-  return (
-    "{" +
-    Object.keys(source)
-      .sort()
-      .map((key) => JSON.stringify(key) + ":" + stableJson(source[key]))
-      .join(",") +
-    "}"
-  );
 }
 
 function parseLifecycle(value: unknown): EventLifecycle {
@@ -107,7 +93,7 @@ function parseLifecycle(value: unknown): EventLifecycle {
     if (move !== undefined) input.move = move;
     const applied = transitionEventLifecycle(lifecycle, input);
     const expected: EventLifecycleTransitionRecord = applied.transition;
-    if (stableJson(expected) !== stableJson(record)) {
+    if (canonicalJsonStringify(expected) !== canonicalJsonStringify(record)) {
       throw new TypeError(
         "Event lifecycle history contains a transition that does not replay exactly.",
       );
@@ -118,8 +104,8 @@ function parseLifecycle(value: unknown): EventLifecycle {
   const pendingMove = optionalValue(source, "pendingMove");
   if (
     status !== lifecycle.status ||
-    stableJson(pendingMove ?? null) !==
-      stableJson(lifecycle.pendingMove ?? null)
+    canonicalJsonStringify(pendingMove ?? null) !==
+      canonicalJsonStringify(lifecycle.pendingMove ?? null)
   ) {
     throw new TypeError(
       "Event lifecycle summary does not match its append-only transition history.",

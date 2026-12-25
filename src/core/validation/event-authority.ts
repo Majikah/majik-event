@@ -1,3 +1,4 @@
+import { areBytesEqual } from "../utils/binary.js";
 import {
   MajikKey,
   type MajikKeyDangerousJSON,
@@ -15,9 +16,9 @@ import type {
 } from "@majikah/majik-ticket";
 import type { EventAuthorityIdentity } from "../domain/authority/event-authority-identity.js";
 import type { MajikEventKeySource } from "../domain/authority/majik-event-key-source.js";
-import { isJsonValue } from "../../utils/json.js";
-import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
-import { parseIsoTimestamp } from "../../utils/timestamps.js";
+import { isJsonValue } from "../utils/json.js";
+import { getOwnDataProperty, isPlainObject } from "../utils/objects.js";
+import { parseIsoTimestamp } from "../utils/timestamps.js";
 
 const MAX_LABEL_LENGTH = 128;
 const MAX_MNEMONIC_LENGTH = 4096;
@@ -168,7 +169,7 @@ export function parseEventAuthorityIdentity(
     readRequiredData(source, "publicIdentity"),
   );
 
-  if (!equalBytes(publicIdentity.publicKey, key.publicKey.raw)) {
+  if (!areBytesEqual(publicIdentity.publicKey, key.publicKey.raw)) {
     throw new TypeError(
       "EventAuthority public X25519 key does not match its MajikKey.",
     );
@@ -209,15 +210,6 @@ export function parseEventAuthorityIdentity(
     signer,
     publicIdentity,
   });
-}
-
-function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.byteLength !== right.byteLength) return false;
-  let difference = 0;
-  for (let index = 0; index < left.byteLength; index += 1) {
-    difference |= left[index]! ^ right[index]!;
-  }
-  return difference === 0;
 }
 
 function parseAuthoritySigner(value: unknown): TicketSignerIdentity {

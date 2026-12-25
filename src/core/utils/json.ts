@@ -63,6 +63,7 @@ export function isJsonValue(
     ancestors.add(candidate);
     try {
       if (Array.isArray(candidate)) {
+        if (Object.getPrototypeOf(candidate) !== Array.prototype) return false;
         const lengthProperty = getOwnDataProperty(candidate, "length");
         if (
           lengthProperty.kind !== "data" ||
@@ -121,4 +122,45 @@ export function isJsonValue(
     // Revoked or hostile proxies can throw from reflection traps.
     return false;
   }
+}
+
+/** Create a detached, deeply frozen copy of an already validated JSON value. */
+export function cloneJsonValue<T extends JsonValue>(value: T): T {
+  if (!isJsonValue(value)) {
+    throw new TypeError("Value must be a safe JSON-compatible structure.");
+  }
+
+  function clone(candidate: JsonValue): JsonValue {
+    if (candidate === null || typeof candidate !== "object") return candidate;
+    if (Array.isArray(candidate)) {
+      const result: JsonValue[] = [];
+      for (let index = 0; index < candidate.length; index += 1) {
+        const property = getOwnDataProperty(candidate, String(index));
+        if (property.kind !== "data" || !property.enumerable) {
+          throw new TypeError("JSON array entries must be own data properties.");
+        }
+        result.push(clone(property.value as JsonValue));
+      }
+      return Object.freeze(result);
+    }
+    const output: Record<string, JsonValue> = Object.create(null) as Record<
+      string,
+      JsonValue
+    >;
+    for (const key of Object.keys(candidate).sort()) {
+      const property = getOwnDataProperty(candidate, key);
+      if (property.kind !== "data") {
+        throw new TypeError("JSON object members must be own data properties.");
+      }
+      Object.defineProperty(output, key, {
+        value: clone(property.value as JsonValue),
+        enumerable: true,
+        configurable: false,
+        writable: false,
+      });
+    }
+    return Object.freeze(output);
+  }
+
+  return clone(value) as T;
 }

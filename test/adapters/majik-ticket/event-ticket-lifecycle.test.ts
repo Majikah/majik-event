@@ -397,6 +397,30 @@ describe("event ticket lifecycle end-to-end", () => {
       calendarDate: E2E_EVENT_DATE,
     };
 
+    const explicitUndefinedDate = Object.defineProperty(
+      { expectedEventId: event.eventId },
+      "calendarDate",
+      { value: undefined, enumerable: true },
+    );
+    await expect(
+      lifecycle.verify(
+        bytes,
+        explicitUndefinedDate as Parameters<typeof lifecycle.verify>[1],
+      ),
+    ).rejects.toThrow(/calendarDate/);
+
+    const explicitUndefinedHolderFingerprint = Object.defineProperty(
+      { expectedEventId: event.eventId, calendarDate: E2E_EVENT_DATE },
+      "holderPublicKeyFingerprint",
+      { value: undefined, enumerable: true },
+    );
+    await expect(
+      lifecycle.verify(
+        bytes,
+        explicitUndefinedHolderFingerprint as Parameters<typeof lifecycle.verify>[1],
+      ),
+    ).rejects.toThrow(/holderPublicKeyFingerprint/);
+
     const verification = await lifecycle.verify(bytes, scanContext);
     expect(verification).toMatchObject({
       status: "valid",

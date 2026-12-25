@@ -77,8 +77,8 @@ The event-entry@1 date/session allowlist and inclusion redemption schedule do no
 - **Phase 2 — Event core:** implement the explicit V1 lifecycle state machine and append-only transitions; add generic EventMetadata and pure TicketMetadata conversions.
 - **Phase 4 — Event information domains:** support composable seat, general admission, online/hybrid, multi-day, stable session, party and benefit capabilities. Run the complete scenario matrix for concert, theater, movie-house, club, seminar, contest and the other requested formats.
 - **Phase 6 — Ticket compatibility:** provide high-level event.issueTicket(ticketSdk, input) and low-level event.toTicketDraftInput(input), using MajikTicket's existing event-entry@1 public types.
-- **Phase 7 — Persistence and runtime adapters:** implement an independent event-domain protocol registry/dispatcher with strict V1 selection; shared pure helpers live under src/utils.
-- **Phase 8 — Release:** expose src/majik-event.ts and src/index.ts public entry points, factories and quick aliases; verify strict type-level compatibility and package exports.
+- **Phase 7 — Persistence and runtime adapters:** implement an independent event-domain protocol registry/dispatcher with strict V1 selection; shared pure helpers live under src/core/utils, with a deliberate @majikah/majik-event/utils package subpath.
+- **Phase 8 — Release:** expose src/majik-event.ts as the static MajikEvent orchestrator and src/index.ts as the package root; provide the separate ./node and ./utils subpaths; verify strict type-level compatibility and package exports.
 
 Historical progress snapshot (2026-12-24): at that point PRs #4–#7 were merged and Tasks 5–8 were still in progress. Those tasks have since been completed and merged through PRs #8–#14 as summarized in the current phase table. The dated diagnostic notes below preserve the original implementation history; their contemporaneous verification reminders are superseded by the single current pre-release gate at the end of this roadmap. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md for the original plan.
 

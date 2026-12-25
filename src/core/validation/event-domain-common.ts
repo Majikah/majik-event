@@ -1,6 +1,6 @@
 import { URL } from "node:url";
-import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
-import { parseIsoTimestamp } from "../../utils/timestamps.js";
+import { getOwnDataProperty, isPlainObject } from "../utils/objects.js";
+import { isCalendarDate, parseIsoTimestamp } from "../utils/timestamps.js";
 
 export function requireDataObject(
   value: unknown,
@@ -156,14 +156,7 @@ export function isIanaTimeZone(value: unknown): value is string {
 export function calendarDate(value: unknown, field: string): string {
   if (typeof value !== "string")
     throw new TypeError(field + " must use YYYY-MM-DD form.");
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!m) throw new TypeError(field + " must use YYYY-MM-DD form.");
-  const y = Number(m[1]),
-    mo = Number(m[2]),
-    d = Number(m[3]);
-  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
-  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (y < 1 || mo < 1 || mo > 12 || d < 1 || d > days[mo - 1]!)
+  if (!isCalendarDate(value))
     throw new TypeError(field + " is not a valid Gregorian calendar date.");
   return value;
 }

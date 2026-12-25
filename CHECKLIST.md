@@ -97,7 +97,7 @@ This checklist replaces duplicated historical PR follow-ups with one current acc
 ## 8. Documentation and operational scope
 
 - [x] README, masterplan, roadmap, checklist, API reference, security policy, changelog, and root AGENTS guidance describe the current merged V1 implementation and its boundaries.
-- [x] API reference documents the root and Node subpath, public aggregate/factory, metadata, ticket lifecycle, persistence, and compatibility surfaces.
+- [x] API reference documents the root, Node, and pure-utility subpaths; the static MajikEvent orchestrator and aggregate instance type; metadata; ticket lifecycle; persistence; and compatibility surfaces.
 - [x] Security policy documents key custody/recovery, trust provisioning, issuer separation, scanner context, repository limitations, and vulnerability reporting.
 - [x] Deferred responsibilities are explicit and are not presented as implemented capabilities.
 

@@ -13,8 +13,8 @@ import {
   EVENT_STATUSES,
   type EventStatus,
 } from "../domain/event/event-status.js";
-import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
-import { parseIsoTimestamp } from "../../utils/timestamps.js";
+import { getOwnDataProperty, isPlainObject } from "../../core/utils/objects.js";
+import { parseIsoTimestamp } from "../../core/utils/timestamps.js";
 
 export function parseEventLifecycleTransitionInput(
   value: unknown,

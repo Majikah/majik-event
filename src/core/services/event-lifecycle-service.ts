@@ -9,7 +9,7 @@ import {
   type EventStatus,
 } from "../domain/event/event-status.js";
 import { parseEventLifecycleTransitionInput } from "../validation/event-lifecycle.js";
-import { parseIsoTimestamp } from "../../utils/timestamps.js";
+import { parseIsoTimestamp } from "../../core/utils/timestamps.js";
 
 const ALLOWED_TRANSITIONS: Readonly<
   Record<EventStatus, readonly EventStatus[]>

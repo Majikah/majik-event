@@ -13,9 +13,10 @@ MajikEvent is an event-domain SDK with one dedicated MajikKey authority per even
 ## Package and source layout
 
 - TypeScript ESM package; supported Node.js floor is `>=22.12.0`.
-- `src/index.ts` is the deliberate package root and `src/majik-event.ts` is the stable domain facade.
+- `src/index.ts` is the package root; `src/majik-event.ts` owns the static `MajikEvent` orchestrator and the aggregate instance type.
 - `@majikah/majik-event/node` is the only supported Node filesystem-adapter entry. Do not import Node-only adapters from the portable root.
-- Internal `core`, `validation`, `services`, and adapter implementation paths are not supported package subpaths.
+- `@majikah/majik-event/utils` is the supported pure-utility/payload-helper entry, implemented in `src/core/utils/index.ts`.
+- Internal `core`, `validation`, `services`, and adapter implementation paths are not supported package subpaths, except the deliberate `./utils` entry mapped to `src/core/utils/index.ts`.
 - Import MajikTicket contracts only from its public package root (except its documented `/node` entry in Node-only tests/adapters).
 - Do not create local substitutes for MajikTicket IDs, ticket schemas, signature rules, trust records, or redemption receipts.
 - Keep direct dependency versions deliberate and exact; update package.json and package-lock.json together.
@@ -51,6 +52,9 @@ MajikEvent is an event-domain SDK with one dedicated MajikKey authority per even
 - Add regression tests for every trust-boundary, parsing, serialization, concurrency, or lifecycle change.
 - Public API tests must import from the package root. Internal tests may import implementation modules.
 - Keep the generated export inventory in `API_REFERENCE.md` synchronized with `npm run docs:api`.
+- Keep reusable pure functions in `src/core/utils`; domain-specific rules stay with their owning domain/service. Do not create duplicate validators, canonicalizers, or descriptor readers in adapters.
+- `MajikEvent` is the static composition/orchestration surface. Preserve the event aggregate instance type, `instanceof MajikEvent`, and existing static factory/restore/metadata methods when expanding it.
+- Utility payload inspection is not trust authentication, key unlocking, redemption, or migration. Do not add migration/upgrade placeholders without a real previous/next protocol version.
 
 ## Lifecycle and metadata invariants
 

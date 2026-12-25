@@ -7,6 +7,7 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const entryPoints = [
   { path: "src/index.ts", label: "Package root — @majikah/majik-event" },
   { path: "src/node.ts", label: "Node adapter — @majikah/majik-event/node" },
+  { path: "src/core/utils/index.ts", label: "Utilities — @majikah/majik-event/utils" },
 ];
 const program = ts.createProgram({
   rootNames: entryPoints.map(({ path }) => resolve(repositoryRoot, path)),
@@ -26,6 +27,13 @@ function symbolKind(symbol) {
     ? checker.getAliasedSymbol(symbol)
     : symbol;
   if (resolved.flags & ts.SymbolFlags.Class) return "class";
+  const declaration = resolved.valueDeclaration;
+  if (
+    declaration &&
+    ts.isVariableDeclaration(declaration) &&
+    declaration.initializer &&
+    ts.isClassExpression(declaration.initializer)
+  ) return "class";
   if (resolved.flags & ts.SymbolFlags.Function) return "function";
   if (resolved.flags & ts.SymbolFlags.Interface) return "interface";
   if (resolved.flags & ts.SymbolFlags.TypeAlias) return "type";

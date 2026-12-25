@@ -39,7 +39,23 @@ describe("MajikEvent creation factory", () => {
     if (result.recoveryPhrase === undefined)
       throw new Error("Generated creation must return its recovery phrase.");
     expect(result.recoveryPhrase.split(" ")).toHaveLength(24);
-    const serialized = new TextDecoder().decode(await result.event.serialize());
+    expect(result.event).toBeInstanceOf(MajikEvent);
+    const serializedBytes = await result.event.serialize();
+    const parsedPayload = MajikEvent.parsePayload(serializedBytes);
+    const inspection = MajikEvent.inspectPayload(serializedBytes);
+    expect(parsedPayload.snapshot.eventId).toBe(result.event.eventId);
+    expect(inspection).toMatchObject({
+      eventId: result.event.eventId,
+      authorityId: result.event.authorityId,
+      status: result.event.status,
+      category: result.event.category,
+    });
+    const rebuiltPayload = MajikEvent.createPayload(
+      result.event.toSnapshot(),
+      result.event.authority.toPersistenceKeyJSON(),
+    );
+    expect(rebuiltPayload).toBeInstanceOf(Uint8Array);
+    const serialized = new TextDecoder().decode(serializedBytes);
     expect(serialized).not.toContain(result.recoveryPhrase);
     expect(result.event.authority.state.lockState).toBe("unlocked");
     expect(result.event.metadata).toMatchObject({
@@ -50,6 +66,15 @@ describe("MajikEvent creation factory", () => {
       timeZone: "Asia/Manila",
       venue: { name: "Main Hall", city: "Manila", country: "Philippines" },
       organizer: { name: "Community Org" },
+      festivalTrack: "Main",
+    });
+    expect(
+      MajikEvent.toTicketMetadata<{ readonly festivalTrack: string }>(
+        result.event.metadata,
+      ),
+    ).toMatchObject({
+      name: "Factory Festival",
+      startsAt: "2027-06-01T02:00:00.000Z",
       festivalTrack: "Main",
     });
     expect(result.event.toTicketMetadata()).toMatchObject({

@@ -16,6 +16,13 @@ import {
 import {
   NodeFileEventRepository,
 } from "@majikah/majik-event/node";
+
+import {
+  buildEventPayload,
+  createEventPayload,
+  parseEventPayload,
+  inspectEventPayload,
+} from "@majikah/majik-event/utils";
 ```
 
 The package root does not export or import the Node filesystem repository. Use the explicit `/node` entry only in Node.js applications. Internal source folders are not package subpaths. The supported direct MajikTicket version is pinned to 1.0.1; update the dependency and compatibility tests together rather than widening the range casually.
@@ -46,7 +53,7 @@ Supported key sources are `generate`, `mnemonic`, `instance`, and the explicitly
 
 ## Aggregate and domain API
 
-`MajikEvent` represents one event occurrence. It exposes canonical identity, authority, lifecycle, details, category, visibility, schedule, venue, seating, admission, benefits, content, metadata, and capability projections.
+`MajikEvent` is the static SDK orchestrator and aggregate instance type. Its static API includes creation, restoration, `toTicketMetadata()`/`fromTicketMetadata()` conversion, payload build/parse/inspection, and ticket lifecycle/verifier/admission composition. Returned event objects retain the aggregate instance prototype and satisfy `instanceof MajikEvent`. Each returned event represents one occurrence and exposes canonical identity, authority, lifecycle, details, category, visibility, schedule, venue, seating, admission, benefits, content, metadata, and capability projections.
 
 Principal methods:
 
@@ -66,6 +73,18 @@ The ticket lifecycle, verifier, and admission service instances are constructed 
 - `MajikEvent.restore(bytes, extensionParser?)` validates and reconstructs the event. The restored authority is locked and must be explicitly unlocked before signing.
 
 EventId identifies the event occurrence and remains stable across schedule amendments and authority-key rotation. A new occurrence requires a new event identity and dedicated authority.
+
+## Utility entry point and payload helpers
+
+Import pure helpers from `@majikah/majik-event/utils`; this subpath does not expose internal domain implementation files.
+
+- `buildEventPayload(document)` serializes a validated MAJIKEVENT V1 protocol document.
+- `createEventPayload(snapshot, encryptedKeyJson)` creates the V1 document around a key-free snapshot and registry-form encrypted MajikKey JSON.
+- `parseEventPayload(bytes, extensionParser?)` validates the envelope and event snapshot without reconstructing or unlocking the key.
+- `inspectEventPayload(bytes, extensionParser?)` returns validated non-secret metadata such as EventId, authority identity, lifecycle status, category, visibility, and revision numbers.
+- `isJsonValue`, `cloneJsonValue`, `canonicalJsonStringify`, safe own-property readers, binary helpers, and timestamp/calendar-date functions are reusable pure utilities.
+
+The same payload methods are available on the root `MajikEvent` orchestrator as `buildPayload`, `createPayload`, `parsePayload`, and `inspectPayload`. Inspection is not a trust decision or a substitute for `MajikEvent.restore()`. MAJIKEVENT currently supports only V1, so no artificial migration or upgrade operation is advertised.
 
 ## EventAuthority
 
@@ -197,5 +216,6 @@ The generated inventory is maintained by `npm run docs:api`. Until that command 
 | --- | --- |
 | `@majikah/majik-event` | MajikEvent aggregate and factories; event-ticket issuer/verifier/admission lifecycle and options; authority interfaces; event details, lifecycle, schedule, venue, seating, admission, benefits, content and metadata types; ticket input/verification/redemption interoperability types; selected MajikTicket/MajikKey types; MAJIKEVENT protocol contracts; portable EventRepository contract. |
 | `@majikah/majik-event/node` | `NodeFileEventRepository`, `EventRepositoryBusyError`, and `NodeFileEventRepositoryOptions`. |
+| `@majikah/majik-event/utils` | Bounded JSON, safe object descriptors, canonical JSON, binary/timestamp helpers, and event-payload build/parse/inspect functions. |
 
 <!-- API-EXPORTS:END -->

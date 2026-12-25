@@ -1,3 +1,4 @@
+import { canonicalJsonStringify, isCalendarDate } from "../../core/utils/index.js";
 import {
   parseEventId,
   MAJIK_TICKET_ERROR,
@@ -453,17 +454,6 @@ function parseIndependentScanContext(
 
 const ACCESSOR_SENTINEL = Symbol("accessor");
 
-function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year!, month! - 1, day!));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month! - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
 type EventAccessShape = {
   readonly mode?: unknown;
   readonly timeZone?: unknown;
@@ -509,23 +499,6 @@ function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value))
-    return "[" + value.map(canonicalJson).join(",") + "]";
-  if (value !== null && typeof value === "object") {
-    const object = value as Record<string, unknown>;
-    return (
-      "{" +
-      Object.keys(object)
-        .sort()
-        .map((key) => JSON.stringify(key) + ":" + canonicalJson(object[key]))
-        .join(",") +
-      "}"
-    );
-  }
-  return JSON.stringify(value) ?? "null";
-}
-
 function isInclusionSubset(
   ticketInclusion: EventTicketInclusion,
   configured: EventTicketInclusion,
@@ -535,7 +508,7 @@ function isInclusionSubset(
     ticketInclusion.inclusionId !== configured.inclusionId ||
     ticketInclusion.itemRef !== configured.itemRef ||
     ticketInclusion.quantity !== configured.quantity ||
-    canonicalJson(ticketInclusion.source) !== canonicalJson(configured.source)
+    canonicalJsonStringify(ticketInclusion.source) !== canonicalJsonStringify(configured.source)
   ) {
     return false;
   }
