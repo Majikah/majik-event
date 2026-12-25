@@ -1,6 +1,6 @@
 # MajikEvent Development Checklist
 
-**Status (2026-12-25):** PRs #4–#10 are merged. Phase 6 lifecycle completion is consolidated in PR #11 (`feat/phase-6-ticket-lifecycle`). Its implementation checkboxes reflect committed source/tests/docs, while full Windows verification remains unchecked until the current branch's `npm run check` result is reported. All verification checkboxes remain evidence-based.
+**Status (2026-12-25):** PRs #4–#11 are merged. Phase 6 ticket lifecycle, Phase 7 persistence, and Phase 8 public API/release hardening are on `main`. Phase 9 stabilization is in review. Implementation checkboxes record committed work; Windows, minimum-Node, and release verification remain unchecked until evidence is available.
 
 Use this checklist as the acceptance gate for implementation PRs. A checked item must be backed by code, tests, or reviewed documentation—not by an intention or an unverified example.
 
@@ -24,11 +24,11 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Task 5 test-fixture follow-up: preserve the two-date shared event/inclusion fixture for inclusion projection coverage, and isolate the one-date access-boundary case in a separate event with a matching one-date benefit scope.
 - [ ] Task 5 verification: rerun `npm run check` in the Windows development environment after the isolated restricted-access fixture correction; TypeScript/typecheck reached Vitest, but the previous run failed during mapper-suite fixture setup and the build step did not run.
 - [x] Phase 7 implementation: strict MAJIKEVENT V1 envelope, deterministic serialization, key-free snapshots, replay-validated restore, registry-only encrypted MajikKey persistence, EventRepository contract, and Node filesystem repository adapter are implemented in consolidated PR #9.
-- [x] Phase 6 implementation: coordinated issuance, current authenticated trust validation, independent scanner verification, explicit event/date/session/gate eligibility, and ticket-wide redemption composition are implemented in consolidated PR #11 using MajikTicket 1.0.0 public services.
-- [ ] Phase 6 verification: run the complete Windows `npm run check` against PR #11; no local result has been reported for this branch.
-- [ ] Phase 7 verification: the latest full Windows `npm run check` after the final PR #9 fix has not been reported in this thread.
+- [x] Phase 6 implementation: coordinated issuance, current authenticated trust validation, independent scanner verification, explicit event/date/session/gate eligibility, and ticket-wide redemption composition are implemented in consolidated PR #11; the lockfile now resolves MajikTicket 1.0.1.
+- [ ] Phase 6 verification: run the complete Windows `npm run check` against merged `main` after the MajikTicket 1.0.1 dependency correction; no Windows result has been reported.
+- [ ] Phase 7 verification: the latest full Windows `npm run check` against merged `main` has not been reported.
 - [x] Phase 8 implementation: deliberate root/facade exports, separate Node adapter subpath, package export map, package verification, API reference, security policy, changelog and release docs are implemented in consolidated PR #10.
-- [ ] Phase 8 verification: no independent Windows `npm run check` result for the merged PR #10 head was recorded in this conversation. Preserve the release gate until that result is confirmed.
+- [ ] Phase 8 verification: no independent Windows `npm run check` result for the merged package/API state was recorded. Preserve the release gate until that result is confirmed.
 - [ ] Browser/database adapters remain deferred until a consumer defines runtime, transaction, durability and concurrency requirements.
 
 ## Phase 7 — persistence and repository contract
@@ -50,7 +50,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] TypeScript ESM package metadata and supported runtime are established.
 - [x] Root exports expose only the intended public API; internal aggregate reconstruction helpers and validators are not re-exported.
 - [x] MajikTicket, MajikKey and MajikMoney are direct, version-pinned dependencies.
-- [ ] Browser-safe core and Node-specific adapters have explicit boundaries.
+- [x] The Node filesystem adapter is isolated under the explicit `/node` entry point; browser-specific support is not claimed.
 - [x] README, masterplan, design, roadmap, and this checklist stay synchronized.
 - [x] No placeholder API is described as implemented.
 
@@ -84,7 +84,7 @@ Use this checklist as the acceptance gate for implementation PRs. A checked item
 - [x] Schedule has a canonical IANA time zone.
 - [x] Dates and sessions have stable IDs and strict boundaries.
 - [x] Schedule revisions are monotonic and append-only.
-- [ ] Every amendment links to the exact predecessor revision/digest.
+- [x] Every schedule amendment links to its exact predecessor revision; the signed authority-context update chain supplies tamper-evident published history. A second schedule-specific digest chain is intentionally not part of MAJIKEVENT V1.
 - [ ] ScheduleRevision is not confused with MajikTicket AuthorityContextReference.revision.
 - [x] Physical, online, and hybrid venue forms are represented explicitly.
 - [ ] Join credentials are excluded by the eventual event-metadata and ticket-serialization boundaries.
@@ -290,12 +290,33 @@ The next reported Windows run passed TypeScript and 234 of 235 tests, then faile
 
 - [ ] Rerun the complete Windows `npm run check` against the updated PR #11 head.
 
-## Phase 6 upstream dependency blocker — MajikTicket signer trust (2026-12-25)
+## Phase 6 upstream dependency correction — resolved (2026-12-25)
 
-The next Windows run passes TypeScript and reaches the E2E issuance path, where the pinned MajikTicket 1.0.0 `MajikTicketIssuanceCoordinator` calls `TrustResolver.resolveSigner()` without forwarding the ticket-pinned roster, signer role/principal, or frozen ticket issuance time. `AuthorityTrustService` therefore cannot validate the issuer delegation and correctly fails closed.
+The signer-trust forwarding defect was corrected upstream in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52) and released as MajikTicket 1.0.1. The correction forwards the ticket-pinned roster version/digest, signer role/principal, issuer `ticket.issue` scope, and frozen `snapshot.issuedAt` to trust resolution.
 
-The upstream correction is proposed in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52). It forwards the exact roster version/digest, role/principal, issuer `ticket.issue` scope, and `snapshot.issuedAt`, with regression coverage.
+- [x] Merge the upstream signer-trust correction.
+- [x] Adopt the corrected MajikTicket 1.0.1 release and synchronize the dependency lockfile.
+- [ ] Rerun the complete Windows `npm run check` and `npm run docs:api` against the current Phase 9 PR head.
 
-- [ ] Merge and release the MajikTicket correction.
-- [ ] Update MajikEvent's pinned MajikTicket dependency and lockfile to the corrected release.
-- [ ] Rerun the complete Windows `npm run check` and `npm run docs:api`.
+## Phase 9 — stabilization and release readiness
+
+- [x] Pin `@majikah/majik-ticket@1.0.1` exactly in package.json and package-lock.json.
+- [x] Bound dangerous MajikKey JSON object imports by depth, node count, per-string length, and aggregate string content.
+- [x] Reject proxy/reflection failures and accessor-backed JSON without invoking getters.
+- [x] Restrict EventTicketVerifier, EventTicketAdmissionService, and EventTicketLifecycle construction to their internal factory token path.
+- [x] Extract and regression-test attendance-helper routing without directly constructing the lifecycle service.
+- [x] Add concurrent-save coverage for independent NodeFileEventRepository clients sharing one directory.
+- [x] Correct EventRepository documentation to describe the shipped same-host Node adapter and its operational scope.
+- [x] Reconcile active README, roadmap, checklist, masterplan, API reference, security policy, and changelog with the merged Phase 6–8 state.
+- [x] Add root AGENTS.md guidance for architecture, security, dependency, and verification conventions.
+- [ ] Run `npm ci` on the Windows development environment after this PR's lockfile changes.
+- [ ] Run `npm run docs:api` and review/commit any generated export inventory change.
+- [ ] Run the complete Windows `npm run check`; do not mark Phases 6–8 release-verified until it passes.
+- [ ] Run the complete checks on Node.js 22.12.0 and the current development runtime.
+- [ ] Review the package tarball and perform final release-readiness review before publishing.
+
+### Phase 9 scope decisions
+
+Schedule revisions use monotonically increasing revision numbers and exact predecessor revision links. Published tamper-evident event history is carried by MajikTicket's signed authority-context chain and its predecessor digests; MAJIKEVENT V1 does not introduce a second schedule-specific digest chain. Restored schedule revisions are structurally replay-validated and are not independently authenticated outside the signed context history.
+
+Browser/database adapters, browser builds, distributed redemption, seat inventory, per-date/session/inclusion quota ledgers, payments, refunds, and benefit fulfillment remain deferred until a concrete application defines the required guarantees.

@@ -100,9 +100,17 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
             "Dangerous MajikKey JSON string is empty or exceeds 16 MiB.",
           );
         }
-      } else if (!isPlainObject(json) || !isJsonValue(json)) {
+      } else if (
+        !isPlainObject(json) ||
+        !isJsonValue(json, {
+          maxDepth: 64,
+          maxNodes: 100_000,
+          maxStringLength: 8 * 1024 * 1024,
+          maxTotalStringLength: MAX_DANGEROUS_JSON_LENGTH,
+        })
+      ) {
         throw new TypeError(
-          "Dangerous MajikKey JSON must be a plain JSON-safe object.",
+          "Dangerous MajikKey JSON must be a bounded, plain JSON-safe object (maximum depth 64, 100000 values, 8 MiB per string, and 16 MiB total string content).",
         );
       }
       return {

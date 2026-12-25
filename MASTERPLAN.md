@@ -1,6 +1,6 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-25):** PRs #4–#10 are merged, including the Phase 7 persistence protocol and Phase 8 public API/release contract. Phase 6 end-to-end MajikTicket lifecycle composition is implemented in consolidated PR #11; the Windows verification gate for that branch remains pending.
+**Status (2026-12-25):** PRs #4–#11 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, and Phase 8 public API/release hardening are implemented on `main`. Phase 9 consolidates stabilization, documentation reconciliation, and release-readiness hardening. Windows verification, minimum-supported-Node validation, and release approval remain outstanding.
 
 ## 1. Vision
 
@@ -397,8 +397,37 @@ The next Windows run passed type checking and failed during lifecycle signer pre
 
 The full Windows `npm run check` is still required and is not marked passed.
 
-## Phase 6 dependency correction — MajikTicket signer trust resolution (2026-12-25)
+## Phase 6 dependency correction — resolved upstream (2026-12-25)
 
-The Windows E2E test now reaches the coordinator but fails because MajikTicket 1.0.0 drops the authorization context when calling `TrustResolver.resolveSigner()`. Its coordinator already possesses the exact roster snapshot, signer role/principal, and ticket `snapshot.issuedAt`; these must be forwarded so AuthorityTrustService can select the historical manifest and validate issuer delegation at the signed issue time. The failure is a real trust-boundary bug in the dependency, not a MajikEvent policy mismatch.
+MajikTicket PR #52 corrected the issuance coordinator so it forwards the exact ticket-pinned roster, signer role/principal, required issuer scope, and frozen `snapshot.issuedAt` to signer trust resolution. The correction is reflected in MajikTicket 1.0.1, which MajikEvent now pins exactly in package.json and package-lock.json.
 
-[MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52) contains the upstream source/test/documentation correction. MajikEvent must adopt a corrected MajikTicket release before the full Phase 6 check can pass. Verification remains pending and no local workaround weakens resolver validation.
+This resolves the upstream dependency defect; it does not establish that the full MajikEvent Windows check has passed. That verification remains an explicit Phase 9 release gate.
+
+## Phase 9 — Stabilization and release readiness
+
+Phase 9 is the closeout milestone for the existing V1 implementation. It does not add a new event format, ticket protocol, payment system, inventory manager, or hosting service.
+
+### Required implementation
+
+- Pin MajikTicket 1.0.1 exactly and keep package.json/package-lock.json synchronized.
+- Bound the dangerous-JSON object import path with explicit depth, node-count, per-string, and aggregate-string limits. Reject proxy/reflection failures and never evaluate getters.
+- Enforce factory-only creation of event ticket lifecycle, verification, and admission service instances. Factory preflight remains the trusted construction path.
+- Exercise concurrent writes through separate NodeFileEventRepository instances sharing one directory.
+- Keep public repository contracts and operational documentation aligned with the existing Node-only reference adapter.
+- Keep active README, roadmap, checklist, masterplan, API reference, security policy, and changelog synchronized.
+- Add repository-level agent guidance so future changes preserve package, security, and testing constraints.
+
+### Verification and release gates
+
+- Run `npm ci`, `npm run docs:api`, and `npm run check` in the supported Windows development environment.
+- Run the complete checks on the declared minimum Node.js version, 22.12.0, as well as the current development runtime.
+- Review the built root and `/node` entry points and the npm tarball contents.
+- Review dependency and security posture before publishing. A merged PR or passing test suite alone does not authorize publication.
+
+### Schedule revision integrity decision
+
+ScheduleRevision remains a monotonic structural history with exact predecessor revision numbers. The SDK intentionally does not add an independent schedule-specific digest chain to MAJIKEVENT V1. The published, tamper-evident event-context history is provided by MajikTicket's signed authority-context updates and their predecessor digest chain. Snapshot restore validates schedule-history continuity and the authority snapshot validates the signed context chain references. A schedule history taken out of that signed context chain is not independently authenticated. This boundary is explicit to avoid overstating V1 guarantees or introducing an unnecessary second signature/digest protocol.
+
+### Deferred capabilities
+
+Database/browser persistence, browser-specific distribution, distributed scanner synchronization, seat inventory transactions, date/session/inclusion consumption ledgers, payment settlement, refunds, and benefit fulfillment remain application-level or future consumer-defined concerns.

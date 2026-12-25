@@ -36,6 +36,9 @@ import type {
   EventMetadataExtension,
   EventTicketMetadata,
 } from "../../core/domain/metadata/event-metadata.js";
+import type { EventTicketDraftInput } from "../../core/domain/ticketing/event-ticket-issue-input.js";
+
+const EVENT_TICKET_FACTORY_TOKEN: unique symbol = Symbol("event-ticket-factory");
 import { createEventTicketTrustService } from "./event-ticket-trust.js";
 import { EventTicketEligibilityEvaluator } from "./event-ticket-eligibility.js";
 
@@ -101,8 +104,17 @@ export class EventTicketVerifier {
   readonly #ticket: MajikTicket;
   readonly verifierId: VerifierId;
 
-  /** @internal Construct through createEventTicketVerifier or createEventTicketLifecycle. */
-  constructor(ticket: MajikTicket, verifierId: VerifierId) {
+  /** Internal construction is restricted to the authenticated factory path. */
+  constructor(
+    token: typeof EVENT_TICKET_FACTORY_TOKEN,
+    ticket: MajikTicket,
+    verifierId: VerifierId,
+  ) {
+    if (token !== EVENT_TICKET_FACTORY_TOKEN) {
+      throw new TypeError(
+        "Construct EventTicketVerifier through its factory.",
+      );
+    }
     this.#ticket = ticket;
     this.verifierId = verifierId;
     eventTicketVerifierTokens.set(this, Object.freeze({}));
@@ -149,14 +161,20 @@ export class EventTicketAdmissionService {
   readonly authorityId: string;
   readonly verifierId: VerifierId;
 
-  /** @internal Construct through createEventTicketAdmissionService. */
+  /** Internal construction is restricted to the authenticated factory path. */
   constructor(
+    token: typeof EVENT_TICKET_FACTORY_TOKEN,
     ticket: MajikTicket,
     redeemer: MajikTicketRedeemer,
     authorityId: string,
     verifierId: VerifierId,
     profiles?: TicketProfileRegistry,
   ) {
+    if (token !== EVENT_TICKET_FACTORY_TOKEN) {
+      throw new TypeError(
+        "Construct EventTicketAdmissionService through its factory.",
+      );
+    }
     this.#ticket = ticket;
     this.#redeemer = redeemer;
     this.#profiles = profiles;
@@ -239,20 +257,30 @@ export class EventTicketLifecycle<
   readonly #profiles: TicketProfileRegistry | undefined;
   readonly verifierId: VerifierId;
 
-  /** @internal Construct through createEventTicketLifecycle. */
+  /** Internal construction is restricted to the authenticated factory path. */
   constructor(
+    token: typeof EVENT_TICKET_FACTORY_TOKEN,
     event: MajikEvent<TCustom>,
     ticket: MajikTicket,
     redeemer: MajikTicketRedeemer,
     verifierId: VerifierId,
     profiles?: TicketProfileRegistry,
   ) {
+    if (token !== EVENT_TICKET_FACTORY_TOKEN) {
+      throw new TypeError(
+        "Construct EventTicketLifecycle through its factory.",
+      );
+    }
     this.#event = event;
     this.#ticket = ticket;
     this.#redeemer = redeemer;
     this.#profiles = profiles;
     this.verifierId = verifierId;
-    this.#verifier = new EventTicketVerifier(ticket, verifierId);
+    this.#verifier = new EventTicketVerifier(
+      EVENT_TICKET_FACTORY_TOKEN,
+      ticket,
+      verifierId,
+    );
   }
 
   /**
@@ -264,34 +292,7 @@ export class EventTicketLifecycle<
     input: Parameters<MajikEvent<TCustom>["issueTicket"]>[1],
   ): Promise<PendingTicket> {
     const draft = this.#event.toTicketDraftInput(input);
-    const entitlementData = draft.profileData;
-    if (
-      entitlementData.attendanceMode === undefined ||
-      entitlementData.access === undefined ||
-      entitlementData.partySize === undefined
-    ) {
-      throw new TypeError(
-        "Event attendance helpers require complete event-entry attendance, access, and party-size entitlements.",
-      );
-    }
-    const { attendanceMode, ...profileData } = entitlementData;
-    const attendanceDraft: EventAttendanceDraftInput<
-      EventTicketMetadata<TCustom>
-    > = {
-      ...draft,
-      profileData,
-    };
-
-    switch (attendanceMode) {
-      case "in-person":
-        return this.#ticket.issueInPersonEvent(attendanceDraft);
-      case "online":
-        return this.#ticket.issueOnlineEvent(attendanceDraft);
-      case "hybrid":
-        return this.#ticket.issueHybridEvent(attendanceDraft);
-      default:
-        throw new TypeError("Unsupported event attendance mode.");
-    }
+    return issueEventAttendanceDraft(this.#ticket, draft);
   }
 
   /** Collect an authorized staff or bound-holder proof when the policy requires it. */
@@ -371,6 +372,49 @@ export class EventTicketLifecycle<
 }
 
 /**
+ * Route a validated event-entry draft through MajikTicket's attendance helper.
+ * This internal seam allows helper selection to be tested without bypassing
+ * the authenticated lifecycle factory.
+ *
+ * @internal
+ */
+export function issueEventAttendanceDraft<
+  TCustom extends EventMetadataExtension = Record<never, never>,
+>(
+  ticket: MajikTicket,
+  draft: EventTicketDraftInput<TCustom>,
+): Promise<PendingTicket> {
+  const entitlementData = draft.profileData;
+  if (
+    entitlementData.attendanceMode === undefined ||
+    entitlementData.access === undefined ||
+    entitlementData.partySize === undefined
+  ) {
+    throw new TypeError(
+      "Event attendance helpers require complete event-entry attendance, access, and party-size entitlements.",
+    );
+  }
+  const { attendanceMode, ...profileData } = entitlementData;
+  const attendanceDraft: EventAttendanceDraftInput<
+    EventTicketMetadata<TCustom>
+  > = {
+    ...draft,
+    profileData,
+  };
+
+  switch (attendanceMode) {
+    case "in-person":
+      return ticket.issueInPersonEvent(attendanceDraft);
+    case "online":
+      return ticket.issueOnlineEvent(attendanceDraft);
+    case "hybrid":
+      return ticket.issueHybridEvent(attendanceDraft);
+    default:
+      throw new TypeError("Unsupported event attendance mode.");
+  }
+}
+
+/**
  * Create a scanner-side verifier using only independently provisioned public
  * trust material. It does not need an unlocked event authority or issuer key.
  */
@@ -410,7 +454,11 @@ export async function createEventTicketVerifier(
     ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
     verifier: new MajikTicketVerifier(verificationService),
   });
-  return new EventTicketVerifier(ticket, verifierId);
+  return new EventTicketVerifier(
+    EVENT_TICKET_FACTORY_TOKEN,
+    ticket,
+    verifierId,
+  );
 }
 
 /**
@@ -474,6 +522,7 @@ export async function createEventTicketAdmissionService(
     redeemer,
   });
   return new EventTicketAdmissionService(
+    EVENT_TICKET_FACTORY_TOKEN,
     ticket,
     redeemer,
     authenticated.authorityId,
@@ -713,6 +762,7 @@ export async function createEventTicketLifecycle<
     redeemer,
   });
   return new EventTicketLifecycle(
+    EVENT_TICKET_FACTORY_TOKEN,
     event,
     ticket,
     redeemer,

@@ -12,7 +12,7 @@ Supported runtime: Node.js `>=22.12.0`. The package is ESM. The filesystem repos
 - The `generate` key source returns its recovery phrase once in the creation result. The aggregate does not retain it. Applications must present and securely back up the phrase through a separate recovery flow.
 - The `mnemonic` path imports caller-supplied secret material. Do not log, serialize, transmit to analytics, or store the phrase in ordinary event metadata.
 - The `instance` path adopts an actual unlocked, core-complete MajikKey. The caller transfers key lifecycle ownership to the event.
-- The `dangerous-json` path is explicitly named for migration/legacy secret import. It reconstructs through MajikKey's dangerous import API; never use it as routine persistence or accept it implicitly.
+- The `dangerous-json` path is explicitly named for migration/legacy secret import. It reconstructs through MajikKey's dangerous import API; never use it as routine persistence or accept it implicitly. Object inputs are bounded by depth, node count, per-string length, and aggregate string content; string inputs are size-limited before parsing.
 - The event's persisted key is registry-form encrypted `MajikKeyJSON`. Raw private-key fields, mnemonic phrases, and vault passphrases are not part of the event snapshot or MAJIKEVENT V1 wire document.
 - Restored event authorities begin locked and require an explicit vault-passphrase unlock.
 - Keep vault passphrases out of source control, logs, telemetry, crash reports, and serialized event documents. Use an application-managed secret store.
@@ -25,7 +25,7 @@ The event-owned key is the event authority signer only. Ticket issuers use separ
 
 Signed trust anchor/checkpoint data in a restored event are historical continuity records. Do not treat records embedded in a replaceable event document as an independently trusted root. Provision the root trust anchor out of band and maintain a monotonic rollback checkpoint independently. Verifiers must fail closed on missing, stale, forked, invalid, or rolled-back trust/context state.
 
-MajikEvent now composes MajikTicket 1.0.0's existing coordinator/issuer, verifier/verification service, and redeemer through its public event-ticket lifecycle API. MajikTicket remains the owner of ticket serialization, proof cryptography, validity/signature verification, ticket-wide usage counters, and redemption receipts. A valid draft or verification result is not proof of unused quota or completed admission.
+MajikEvent now composes MajikTicket 1.0.1's existing coordinator/issuer, verifier/verification service, and redeemer through its public event-ticket lifecycle API. MajikTicket remains the owner of ticket serialization, proof cryptography, validity/signature verification, ticket-wide usage counters, and redemption receipts. A valid draft or verification result is not proof of unused quota or completed admission.
 
 ## Admission, seats, benefits, and payment
 
@@ -68,7 +68,7 @@ SHA-256 payload integrity is not authenticity. Protect repository directories wi
 6. Use atomic application storage for seat/quota/redemption state; the MajikTicket FileRedemptionStore is same-host Node storage only.
 7. Persist the authority rollback checkpoint independently from the replaceable trust bundle.
 8. Retain exact redemption attempts for retry; do not generate a new redemption ID after an uncertain outcome.
-7. Avoid logging serialized event bytes, encrypted key JSON, recovery phrases, passphrases, or private operational data.
+9. Avoid logging serialized event bytes, encrypted key JSON, recovery phrases, passphrases, or private operational data.
 
 ## Reporting a vulnerability
 

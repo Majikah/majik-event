@@ -10,7 +10,7 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - Stable `src/majik-event.ts` domain facade and root declaration entry point.
 - Explicit Node filesystem adapter entry point through `@majikah/majik-event/node`.
 - Generated public-export inventory and TypeScript API reference.
-- End-to-end `EventTicketLifecycle`, `EventTicketVerifier`, and scanner-only `EventTicketAdmissionService` compositions over MajikTicket 1.0.0.
+- End-to-end `EventTicketLifecycle`, `EventTicketVerifier`, and scanner-only `EventTicketAdmissionService` compositions over MajikTicket 1.0.1.
 - Independent scanner EventId/date/session/gate context validation and a complete issuance/verification/redemption integration test.
 - Security policy covering event key custody, dangerous import, trust provisioning, ticket boundaries, and filesystem persistence.
 - Package verification command that imports both built entry points and inspects npm pack contents.
@@ -44,6 +44,20 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - Replace the lifecycle test's unsupported MajikTicket root import with a test-local Majik Signature-backed receipt signer using the declared public package API.
 - Derive lifecycle end-to-end test timestamps, delegation windows, and event dates from the runtime clock so issuer manifest revisions remain monotonic and the expiry/retry case remains within the trust window.
 
-### Integration note
+### Phase 6 compatibility correction
 
-- The Phase 6 end-to-end test currently exposes a MajikTicket 1.0.0 signer-trust forwarding defect. The upstream fix is tracked in [MajikTicket PR #52](https://github.com/Majikah/majik-ticket/pull/52); MajikEvent's dependency update and complete verification remain pending until a corrected release is available.
+- The signer-trust forwarding defect was corrected upstream in MajikTicket PR #52 and released as MajikTicket 1.0.1. MajikEvent now pins 1.0.1 exactly. The full local Windows verification remains pending.
+
+### Phase 9 stabilization
+
+- Bound dangerous MajikKey JSON object inputs with depth, node-count, per-string, and aggregate-string limits, and reject hostile reflection traps safely.
+- Restrict event ticket lifecycle, verifier, and admission service construction to the internal factory path so public callers cannot bypass factory preflight.
+- Add regression coverage for hostile/oversized dangerous JSON, factory construction guards, and concurrent repository writes through independent clients.
+- Pin MajikTicket 1.0.1 exactly in both package manifests and correct the portable EventRepository contract documentation.
+- Reconcile current README, roadmap, checklist, masterplan, API reference, security policy, changelog, and root agent guidance.
+
+### Verification status
+
+- The complete Windows `npm ci`, `npm run docs:api`, and `npm run check` must still be run against this PR's head.
+- Minimum-supported Node.js 22.12.0 verification and final package/release review remain outstanding.
+- No CI workflows, GitHub release, or npm publication are included in this PR.

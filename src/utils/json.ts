@@ -6,93 +6,119 @@ export type JsonValue =
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue };
 
+/** Explicit traversal and size limits for untrusted JSON-shaped input. */
+export interface JsonValueValidationLimits {
+  readonly maxDepth?: number;
+  readonly maxNodes?: number;
+  readonly maxStringLength?: number;
+  readonly maxTotalStringLength?: number;
+}
+
 /**
- * Checks whether a value is composed only of JSON values. It rejects cycles,
- * accessors, sparse arrays, non-finite numbers and non-plain object instances.
+ * Checks whether a value is composed only of bounded JSON values. It rejects
+ * cycles, accessors, sparse arrays, symbols, non-finite numbers, unsupported
+ * object instances, oversized structures, and proxy traps that throw.
+ *
+ * The traversal reads own property descriptors rather than evaluating getters.
  */
-export function isJsonValue(value: unknown): value is JsonValue {
+export function isJsonValue(
+  value: unknown,
+  limits: JsonValueValidationLimits = {},
+): value is JsonValue {
+  const maxDepth = limits.maxDepth ?? 64;
+  const maxNodes = limits.maxNodes ?? 100_000;
+  const maxStringLength = limits.maxStringLength ?? 8 * 1024 * 1024;
+  const maxTotalStringLength =
+    limits.maxTotalStringLength ?? 16 * 1024 * 1024;
+
+  if (
+    !Number.isSafeInteger(maxDepth) || maxDepth < 0 ||
+    !Number.isSafeInteger(maxNodes) || maxNodes < 1 ||
+    !Number.isSafeInteger(maxStringLength) || maxStringLength < 0 ||
+    !Number.isSafeInteger(maxTotalStringLength) || maxTotalStringLength < 0
+  ) {
+    return false;
+  }
+
   const ancestors = new WeakSet<object>();
+  let nodes = 0;
+  let totalStringLength = 0;
 
-  function visit(candidate: unknown): boolean {
-    if (
-      candidate === null ||
-      typeof candidate === "string" ||
-      typeof candidate === "boolean"
-    ) {
-      return true;
-    }
+  function accountForString(candidate: string): boolean {
+    if (candidate.length > maxStringLength) return false;
+    totalStringLength += candidate.length;
+    return totalStringLength <= maxTotalStringLength;
+  }
 
-    if (typeof candidate === "number") {
-      return Number.isFinite(candidate);
-    }
+  function visit(candidate: unknown, depth: number): boolean {
+    nodes += 1;
+    if (nodes > maxNodes || depth > maxDepth) return false;
 
-    if (typeof candidate !== "object") {
-      return false;
-    }
-
-    if (ancestors.has(candidate)) {
-      return false;
-    }
+    if (candidate === null || typeof candidate === "boolean") return true;
+    if (typeof candidate === "string") return accountForString(candidate);
+    if (typeof candidate === "number") return Number.isFinite(candidate);
+    if (typeof candidate !== "object") return false;
+    if (ancestors.has(candidate)) return false;
 
     ancestors.add(candidate);
     try {
       if (Array.isArray(candidate)) {
-        let keys: PropertyKey[];
-        try {
-          keys = Reflect.ownKeys(candidate);
-        } catch {
+        const lengthProperty = getOwnDataProperty(candidate, "length");
+        if (
+          lengthProperty.kind !== "data" ||
+          !Number.isSafeInteger(lengthProperty.value) ||
+          (lengthProperty.value as number) < 0
+        ) {
+          return false;
+        }
+        const length = lengthProperty.value as number;
+        const keys = Reflect.ownKeys(candidate);
+        if (
+          keys.length !== length + 1 ||
+          !keys.includes("length") ||
+          length > maxNodes - nodes
+        ) {
           return false;
         }
 
-        if (keys.length !== candidate.length + 1 || !keys.includes("length")) {
-          return false;
-        }
-
-        for (let index = 0; index < candidate.length; index += 1) {
+        for (let index = 0; index < length; index += 1) {
           const property = getOwnDataProperty(candidate, String(index));
           if (
             property.kind !== "data" ||
             !property.enumerable ||
-            !visit(property.value)
+            !visit(property.value, depth + 1)
           ) {
             return false;
           }
         }
-
         return true;
       }
 
-      if (!isPlainObject(candidate)) {
-        return false;
-      }
-
-      let keys: PropertyKey[];
-      try {
-        keys = Reflect.ownKeys(candidate);
-      } catch {
-        return false;
-      }
+      if (!isPlainObject(candidate)) return false;
+      const keys = Reflect.ownKeys(candidate);
+      if (keys.length > maxNodes - nodes) return false;
 
       for (const key of keys) {
-        if (typeof key !== "string") {
-          return false;
-        }
-
+        if (typeof key !== "string" || !accountForString(key)) return false;
         const property = getOwnDataProperty(candidate, key);
         if (
           property.kind !== "data" ||
           !property.enumerable ||
-          !visit(property.value)
+          !visit(property.value, depth + 1)
         ) {
           return false;
         }
       }
-
       return true;
     } finally {
       ancestors.delete(candidate);
     }
   }
 
-  return visit(value);
+  try {
+    return visit(value, 0);
+  } catch {
+    // Revoked or hostile proxies can throw from reflection traps.
+    return false;
+  }
 }
