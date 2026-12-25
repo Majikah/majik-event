@@ -39,6 +39,8 @@ describe("MajikEvent creation factory", () => {
     if (result.recoveryPhrase === undefined)
       throw new Error("Generated creation must return its recovery phrase.");
     expect(result.recoveryPhrase.split(" ")).toHaveLength(24);
+    const serialized = new TextDecoder().decode(await result.event.serialize());
+    expect(serialized).not.toContain(result.recoveryPhrase);
     expect(result.event.authority.state.lockState).toBe("unlocked");
     expect(result.event.metadata).toMatchObject({
       name: "Factory Festival",
@@ -57,6 +59,47 @@ describe("MajikEvent creation factory", () => {
     });
     expect("recoveryPhrase" in result.event).toBe(false);
     expect("key" in result.event).toBe(false);
+    result.event.authority.lock();
+  }, 30_000);
+
+  it("imports valid 12- and 24-word mnemonics without retaining recovery material", async () => {
+    const twelveWordMnemonic =
+      "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    const twentyFourWordMnemonic = await MajikKey.generateMnemonic(256, "en");
+    const passphrase = "MajikEvent imported mnemonic regression passphrase";
+    const twelveWord = await MajikEvent.create({
+      keySource: {
+        kind: "mnemonic",
+        mnemonic: twelveWordMnemonic,
+        vaultPassphrase: passphrase,
+      },
+      details: { name: "Twelve-word import" },
+    });
+    const twentyFourWord = await MajikEvent.create({
+      keySource: {
+        kind: "mnemonic",
+        mnemonic: twentyFourWordMnemonic,
+        vaultPassphrase: passphrase,
+      },
+      details: { name: "Twenty-four-word import" },
+    });
+
+    expect("recoveryPhrase" in twelveWord).toBe(false);
+    expect("recoveryPhrase" in twentyFourWord).toBe(false);
+    expect(twelveWord.event.eventId).not.toBe(twentyFourWord.event.eventId);
+    expect(twelveWord.event.authority.identity.keyFingerprint).not.toBe(
+      twentyFourWord.event.authority.identity.keyFingerprint,
+    );
+
+    for (const [created, mnemonic] of [
+      [twelveWord, twelveWordMnemonic],
+      [twentyFourWord, twentyFourWordMnemonic],
+    ] as const) {
+      expect(new TextDecoder().decode(await created.event.serialize())).not.toContain(
+        mnemonic,
+      );
+      created.event.authority.lock();
+    }
   }, 30_000);
 
   it("does not create a replacement key when an explicit key source is invalid", async () => {

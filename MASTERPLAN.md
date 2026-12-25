@@ -1,6 +1,8 @@
 # MajikEvent Masterplan
 
-**Status (2026-12-25):** PRs #4–#12 are merged. Phase 6 ticket lifecycle integration, Phase 7 persistence, Phase 8 public API/release hardening, and Phase 9 stabilization are on `main`. Phase 10 lifecycle, metadata, ticketing, and architecture acceptance closeout is in review on `feat/lifecycle-metadata-ticket-acceptance`. Windows verification, minimum-supported-Node validation, and release approval remain outstanding.
+**Status (2026-12-25):** Planned V1 implementation Phases 0–11 are merged on `main` through PR #14. PR #13 closes lifecycle/metadata/ticketing acceptance; PR #14 closes adversarial security hardening. The implementation is feature-complete within the V1 scope and explicit deferrals below. It remains an unreleased `0.1.0` candidate until Windows locked-install/API-generation/full checks, minimum Node.js 22.12.0 validation, current-runtime validation, and package sign-off are complete.
+
+> Historical implementation and verification diary entries below preserve the state of the repository at the date of each incident. Earlier per-phase statements that a run was pending are not current release-status entries; all current outstanding gates are consolidated under Phase 11.
 
 ## 1. Vision
 
@@ -374,7 +376,7 @@ Phase 8 publishes one deliberate ESM package surface rather than exposing implem
 - `npm run test:package` builds the package, resolves both package self-reference imports, and verifies the dry-run tarball includes the runtime/declaration/documentation files without source, test, or development scripts.
 - Public API reference generation, security policy, changelog, and release validation are maintained with the implementation.
 
-The full MajikTicket issuance-coordinator, verification, and redemption flow remains a separately tracked Phase 6 compatibility gate. Database/browser adapters and atomic event inventory/quota systems are not invented without a concrete consumer's requirements.
+The full MajikTicket issuance-coordinator, verification, and redemption flow is implemented and covered by the Phase 6 end-to-end integration tests. Only execution of the consolidated pre-release checks remains outstanding. Database/browser adapters and atomic event inventory/quota systems are not invented without a concrete consumer's requirements.
 
 
 ## Phase 6 consolidated lifecycle completion contract
@@ -395,7 +397,7 @@ This commit does not constitute verification. The complete Windows `npm run chec
 
 The next Windows run passed type checking and failed during lifecycle signer preflight because the fake clock preceded the real-time issuer-delegation manifest. MajikTicket correctly selects a ticket-pinned roster only when that roster's manifest was issued no later than the authorization time. The E2E fixture now advances its clock to one second after the exact signed delegation-manifest `issuedAt`. Authorization and historical roster verification remain strict.
 
-The full Windows `npm run check` is still required and is not marked passed.
+The complete Windows `npm run check` is part of the consolidated Phase 11 pre-release gate.
 
 ## Phase 6 dependency correction — resolved upstream (2026-12-25)
 
@@ -442,4 +444,25 @@ EventMetadata remains a detached, unsigned display projection. Authority-bearing
 
 The public type suite covers custom metadata extensions, reserved authority-key collisions, mutually exclusive party-size inputs, the exact event-entry@1 ticket draft input, the PendingTicket issue result, and root exports. Ticket mapping coverage exercises built-in event categories and plus-one/plus-two party totals. Existing suites retain lifecycle matrix, issuance gate, protocol V1 dispatch, multi-day/seat/session/benefit capability, attendance-mode, and MajikTicket issue/finalize/verify/redeem integration coverage.
 
-Windows `npm ci`, `npm run docs:api`, and `npm run check`, minimum Node.js 22.12.0 verification, and final package/release review remain pending until run and inspected. This phase does not add CI, publish a package, or create a GitHub Release.
+Current Windows install/API-generation/full-check, minimum-runtime, and package review requirements are consolidated under Phase 11. This phase does not add CI, publish a package, or create a GitHub Release.
+
+
+## Phase 11 — Adversarial security hardening and V1 implementation closeout
+
+PR #14 completes the V1 security implementation acceptance matrix. Key-source validation checks supported mnemonic word counts/languages and the bounded vault-passphrase policy before derivation. Dangerous MajikKey JSON is bounded across string and object inputs; hostile reflection/accessor behavior fails closed. Key-import errors are sanitized, the aggregate reconstruction path requires a module-private token, and security-sensitive runtime classes/prototypes are frozen. Repository save records are validated through own data descriptors and serialized byte payloads are copied within explicit size limits. Regression coverage includes invalid mnemonic checksums, unsupported languages/word counts, weak/missing/oversized passphrases, locked/incomplete key instances, malformed/conflicting dangerous secrets, secret egress, externally locked signing, hostile repository records, and stale/forked/missing authority contexts.
+
+### V1 pre-release acceptance
+
+The planned V1 feature and architecture acceptance set is complete: package/API boundaries, event identity, event-owned key lifecycle, domain model and supported event formats, schedule/venue/content, signed authority context, MAJIKEVENT V1 persistence, Node repository, event-entry@1 ticket mapping, delegated issuer, independent scanner verification, redemption composition, lifecycle constraints, detached display metadata, and adversarial security boundaries are implemented and covered by regression tests.
+
+The remaining work is execution-based release sign-off, not a missing V1 feature:
+- Run `npm ci`, `npm run docs:api`, and `npm run check` on Windows under Node.js 22.12.0.
+- Repeat the full checks on the current development runtime.
+- Review/commit the generated `API_REFERENCE.md` export inventory and inspect the package tarball/entry points.
+- Review dependency and package contents before creating any release tag or publishing.
+
+No CI/workflow addition, release version bump, GitHub Release, or npm publication is included. The exact release gates are maintained in `CHECKLIST.md`.
+
+### Accepted V1 exclusions
+
+Database/browser adapters and browser distribution, distributed redemption/scanner synchronization, atomic seat inventory, scoped date/session/inclusion usage ledgers, payment settlement/refunds, benefit fulfillment, contest operation workflows, hosted event/marketplace features, and `MajikEventManager` remain intentionally deferred. Their ownership boundaries are documented in the README, API reference, and security policy; they are not blockers for the scoped MajikEvent V1 implementation.

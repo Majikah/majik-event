@@ -547,37 +547,44 @@ class EventAuthorityImpl implements EventAuthority {
     let nextKey: MajikKey | undefined;
     let recoveryPhrase: string | undefined;
     try {
-      switch (source.kind) {
-        case "generate":
-          recoveryPhrase = await MajikKey.generateMnemonic(
-            256,
-            source.mnemonicLanguage ?? "en",
-          );
-          nextKey = await MajikKey.create(
-            recoveryPhrase,
-            source.vaultPassphrase,
-            source.label,
-            {
-              mnemonicLanguage: source.mnemonicLanguage ?? "en",
-            },
-          );
-          break;
-        case "mnemonic":
-          nextKey = await MajikKey.create(
-            source.mnemonic,
-            source.vaultPassphrase,
-            source.label,
-            {
-              mnemonicLanguage: source.mnemonicLanguage ?? "en",
-            },
-          );
-          break;
-        case "instance":
-          nextKey = source.key;
-          break;
-        case "dangerous-json":
-          nextKey = MajikKey.fromDangerousJSON(source.json);
-          break;
+      try {
+        switch (source.kind) {
+          case "generate":
+            recoveryPhrase = await MajikKey.generateMnemonic(
+              256,
+              source.mnemonicLanguage ?? "en",
+            );
+            nextKey = await MajikKey.create(
+              recoveryPhrase,
+              source.vaultPassphrase,
+              source.label,
+              {
+                mnemonicLanguage: source.mnemonicLanguage ?? "en",
+              },
+            );
+            break;
+          case "mnemonic":
+            nextKey = await MajikKey.create(
+              source.mnemonic,
+              source.vaultPassphrase,
+              source.label,
+              {
+                mnemonicLanguage: source.mnemonicLanguage ?? "en",
+              },
+            );
+            break;
+          case "instance":
+            nextKey = source.key;
+            break;
+          case "dangerous-json":
+            nextKey = MajikKey.fromDangerousJSON(source.json);
+            break;
+        }
+      } catch {
+        // Keep MajikKey import/derivation errors from reflecting sensitive source data.
+        throw new TypeError(
+          "MajikEvent could not initialize the replacement authority key source. Verify the mnemonic checksum, supported language, vault passphrase policy, or dangerous key data.",
+        );
       }
       if (
         !(nextKey instanceof MajikKey) ||
