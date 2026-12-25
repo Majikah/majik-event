@@ -29,6 +29,10 @@ All notable changes to MajikEvent are documented here. This project follows sema
 
 - Node filesystem storage is no longer part of the package root import graph; it is an explicit Node-only subpath.
 - Internal aggregate reconstruction helpers and validators are not re-exported from the root API.
+- Enforce a bounded vault-passphrase policy and explicit mnemonic-language allowlist; sanitize dangerous key import errors.
+- Guard aggregate construction with a module-private token and freeze security-sensitive runtime prototypes.
+- Reject accessor-backed repository save records and snapshot bounded serialized payload bytes before persistence.
+- Add regression coverage for mnemonic checksum failures, conflicting raw-secret projections, secret-free outputs, fail-closed key locking, and stale/forked/missing eligibility contexts.
 
 ### Not included
 

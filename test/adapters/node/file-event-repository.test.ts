@@ -263,4 +263,48 @@ describe("NodeFileEventRepository", () => {
       ),
     ).rejects.toBeInstanceOf(EventRepositoryBusyError);
   });
+
+  it("rejects accessor-backed save records without invoking getters", async () => {
+    const { repository } = await createRepository();
+    const { event, serialized } = await createEvent("Accessor record rejection");
+    let getterCalled = false;
+    const record = Object.defineProperties(
+      {},
+      {
+        eventId: { enumerable: true, value: event.eventId },
+        authorityKeyFingerprint: {
+          enumerable: true,
+          value: event.authority.identity.keyFingerprint,
+        },
+        serializedEvent: {
+          enumerable: true,
+          get() {
+            getterCalled = true;
+            return serialized;
+          },
+        },
+      },
+    );
+
+    await expect(repository.save(record as never)).rejects.toThrow(
+      /plain data record/i,
+    );
+    expect(getterCalled).toBe(false);
+    expect(await repository.get(event.eventId)).toBeUndefined();
+    event.authority.lock();
+  });
+
+  it("rejects oversized serialized event payloads before decoding", async () => {
+    const { repository } = await createRepository();
+    const oversized = new Uint8Array(32 * 1024 * 1024 + 1);
+
+    await expect(
+      repository.save({
+        eventId: "123e4567-e89b-42d3-a456-426614174000" as never,
+        authorityKeyFingerprint:
+          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" as never,
+        serializedEvent: oversized,
+      }),
+    ).rejects.toThrow(/bounded 1-byte-to-32-MiB/i);
+  });
 });

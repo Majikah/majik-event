@@ -10,12 +10,15 @@ Supported runtime: Node.js `>=22.12.0`. The package is ESM. The filesystem repos
 
 - Each event authority owns one dedicated MajikKey account. Do not reuse the same key fingerprint for unrelated events or an issuer role.
 - The `generate` key source returns its recovery phrase once in the creation result. The aggregate does not retain it. Applications must present and securely back up the phrase through a separate recovery flow.
-- The `mnemonic` path imports caller-supplied secret material. Do not log, serialize, transmit to analytics, or store the phrase in ordinary event metadata.
+- The `mnemonic` path imports caller-supplied secret material. MajikEvent checks the supported word count before derivation; the MajikKey creation path then verifies the BIP-39 checksum. Do not log, serialize, transmit to analytics, or store the phrase in ordinary event metadata.
+- `mnemonicLanguage` is checked against the MajikKey 1.4.0 language allowlist before generation or derivation. Unknown language identifiers are rejected at the event boundary.
 - The `instance` path adopts an actual unlocked, core-complete MajikKey. The caller transfers key lifecycle ownership to the event.
 - The `dangerous-json` path is explicitly named for migration/legacy secret import. It reconstructs through MajikKey's dangerous import API; never use it as routine persistence or accept it implicitly. Object inputs are bounded by depth, node count, per-string length, and aggregate string content; string inputs are size-limited before parsing.
 - The event's persisted key is registry-form encrypted `MajikKeyJSON`. Raw private-key fields, mnemonic phrases, and vault passphrases are not part of the event snapshot or MAJIKEVENT V1 wire document.
 - Restored event authorities begin locked and require an explicit vault-passphrase unlock.
 - Keep vault passphrases out of source control, logs, telemetry, crash reports, and serialized event documents. Use an application-managed secret store.
+- For `generate` and `mnemonic` sources, MajikEvent requires 16–4096 characters before calling MajikKey. The 16-character floor is an explicit minimum-length policy, not an entropy estimator; prefer a unique, randomly generated passphrase. MajikKey 1.4.0 itself rejects empty/whitespace and oversized passphrases but does not set a minimum-strength threshold.
+- Key-import failures are returned as sanitized boundary errors without attaching the original dangerous-import error or its input. Do not add raw key material to error messages or logs.
 
 MajikEvent cannot protect a key after the host process, operating system, user account, or application secret store has been compromised. Applications are responsible for endpoint security, access control, backups, and recovery testing.
 
@@ -36,7 +39,7 @@ MajikEvent now composes MajikTicket 1.0.1's existing coordinator/issuer, verifie
 - Online join credentials and reusable access secrets must not be placed in public event metadata, display images, or ticket display metadata.
 - Cancellation, ticket revocation, successful verification, redemption, and completed admission are distinct states; do not infer one from another.
 - Scanner verification must use an independently configured expected EventId and the actual date or session being admitted. A configured gate must match the scanner's actual gate.
-- Do not take expectedEventId, calendarDate, sessionId, gateId, or holder identity from the presented ticket as scanner facts. Missing context is indeterminate and mismatched context is denied.
+- Do not take expectedEventId, calendarDate, sessionId, gateId, or holder identity from the presented ticket as scanner facts. Missing, stale, forked, or otherwise non-current authority context is indeterminate; mismatched event/date/session context is denied.
 - Parsing only creates a structured ticket document. It does not authenticate signatures, trust, event context, eligibility, or redemption status.
 - Redemption requires the configured atomic RedemptionStore and a separate receipt signer. Keep the receipt-signing fingerprint distinct from the event authority and every issuer/staff/holder signer.
 - Redemption accepts only the original valid verification-result object issued by this adapter's verifier/admission service; caller-constructed or copied result objects are rejected.
@@ -46,7 +49,7 @@ MajikEvent now composes MajikTicket 1.0.1's existing coordinator/issuer, verifie
 
 ## Persistence and filesystem repository
 
-The portable `EventRepository` contract requires atomic uniqueness for EventId and authority-key fingerprint. A custom adapter must uphold these guarantees transactionally.
+The portable `EventRepository` contract requires atomic uniqueness for EventId and authority-key fingerprint. A custom adapter must uphold these guarantees transactionally. The Node adapter accepts only a plain own-data-property record, snapshots the bounded byte payload, and rejects accessors before reading record values.
 
 The Node filesystem adapter:
 
@@ -81,3 +84,7 @@ We will acknowledge reports through the GitHub advisory workflow and coordinate 
 Event lifecycle status is explicit domain state; a local clock must not silently change it. A move record is accepted by the aggregate only when its schedule/venue revision references match the current replacement revisions, and move confirmation rechecks those references. Cancellation is exposed as an asynchronous operation that signs the cancelled event context; if signed publication fails, the aggregate rolls its lifecycle state back. Existing ticket revocation is a separate MajikTicket status operation.
 
 EventMetadata is an unsigned display projection. Its parser rejects lifecycle, admission, payment, ownership, cancellation, schedule-state, and online-access fields rather than allowing display extensions to resemble authorization claims. Custom extension property names are screened for secrets and reusable credentials even when suffixed with identifier or reference terms. Do not use EventMetadata to grant access or establish payment, ownership, or authority.
+
+## Runtime integrity and public identity
+
+MajikEvent and EventAuthority construction is guarded by module-private factory tokens. Their public prototypes and constructors are frozen after definition; the Node repository and event eligibility evaluator are likewise frozen where runtime monkey-patching would alter a security boundary. Public authority descriptors contain signer verification material and public identity keys only. Private keys remain inside MajikKey handles and are never projected into ticket metadata or public identity descriptors.

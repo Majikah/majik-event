@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { MajikKey } from "@majikah/majik-key";
+import { KeyId, MajikKey } from "@majikah/majik-key";
 import { parseMajikEventKeySource } from "../../src/core/validation/event-authority.js";
 
 const mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -95,5 +95,95 @@ describe("MajikEventKeySource validation", () => {
 
     expect(() => parseMajikEventKeySource(source)).toThrow();
     expect(getterCalled).toBe(false);
+  });
+
+  it("rejects unsupported mnemonic word counts before key derivation", () => {
+    const unsupported = mnemonic.split(" ").slice(1).join(" ");
+    expect(() =>
+      parseMajikEventKeySource({
+        kind: "mnemonic",
+        mnemonic: unsupported,
+        vaultPassphrase: passphrase,
+      }),
+    ).toThrow(/word count/i);
+  });
+
+  it("rejects unsupported mnemonic languages at the input boundary", () => {
+    expect(() =>
+      parseMajikEventKeySource({
+        kind: "mnemonic",
+        mnemonic,
+        vaultPassphrase: passphrase,
+        mnemonicLanguage: "planet",
+      }),
+    ).toThrow(/supported BIP-39 languages/i);
+    expect(() =>
+      parseMajikEventKeySource({
+        kind: "generate",
+        vaultPassphrase: passphrase,
+        mnemonicLanguage: "en-US",
+      }),
+    ).toThrow(/supported BIP-39 languages/i);
+  });
+
+  it("rejects missing, weak, whitespace-only, and oversized vault passphrases", () => {
+    for (const candidate of [undefined, "", "   ", "short", "123456789012345"]) {
+      expect(() =>
+        parseMajikEventKeySource({
+          kind: "generate",
+          ...(candidate === undefined ? {} : { vaultPassphrase: candidate }),
+        }),
+      ).toThrow(/vaultPassphrase/i);
+      expect(() =>
+        parseMajikEventKeySource({
+          kind: "mnemonic",
+          mnemonic,
+          vaultPassphrase: candidate,
+        }),
+      ).toThrow(/vaultPassphrase/i);
+    }
+    expect(() =>
+      parseMajikEventKeySource({
+        kind: "generate",
+        vaultPassphrase: "x".repeat(4097),
+      }),
+    ).toThrow(/16 and 4096/i);
+  });
+
+  it("rejects unlocked imported MajikKey instances missing core keys", async () => {
+    const completeJSON = key.toJSON({ legacy: false });
+    const incomplete = MajikKey.fromJSON({
+      ...completeJSON,
+      keys: (completeJSON.keys ?? []).filter(
+        (entry) => entry.id === KeyId.X25519,
+      ),
+    });
+    await incomplete.unlock(passphrase);
+    try {
+      expect(incomplete.isUnlocked).toBe(true);
+      expect(incomplete.isCoreComplete).toBe(false);
+      expect(() =>
+        parseMajikEventKeySource({ kind: "instance", key: incomplete }),
+      ).toThrow(/core keys/i);
+    } finally {
+      incomplete.lock();
+    }
+  });
+
+  it("rejects dangerous JSON strings before oversized parsing or allocation", () => {
+    expect(() =>
+      parseMajikEventKeySource({
+        kind: "dangerous-json",
+        json: "x".repeat(16 * 1024 * 1024 + 1),
+      }),
+    ).toThrow(/16 MiB/i);
+  });
+
+  it("rejects revoked proxy-backed dangerous JSON with a controlled validation error", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(() =>
+      parseMajikEventKeySource({ kind: "dangerous-json", json: proxy }),
+    ).toThrow(/bounded|plain JSON-safe/i);
   });
 });

@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { createHash, randomUUID } from "node:crypto";
 import {
   lstat,
@@ -100,6 +101,7 @@ export class NodeFileEventRepository implements EventRepository {
     this.#lockPath = join(directory, "repository.lock");
     this.#lockTimeoutMs = options.lockTimeoutMs;
     this.#lockRetryIntervalMs = options.lockRetryIntervalMs;
+    Object.freeze(this);
   }
 
   /** Create or open a repository directory without following a symlink at the directory itself. */
@@ -187,24 +189,14 @@ export class NodeFileEventRepository implements EventRepository {
   }
 
   async save(record: EventRepositoryRecord): Promise<void> {
-    if (!record || typeof record !== "object")
-      throw new TypeError("Event repository record must be an object.");
-    const eventId = parseEventId(record.eventId);
+    const input = parseEventRepositoryRecord(record);
+    const eventId = parseEventId(input.eventId);
     const authorityKeyFingerprint = validateFingerprint(
-      record.authorityKeyFingerprint,
+      input.authorityKeyFingerprint,
     );
-    if (
-      !(record.serializedEvent instanceof Uint8Array) ||
-      record.serializedEvent.byteLength === 0 ||
-      record.serializedEvent.byteLength > MAX_EVENT_BYTES
-    ) {
-      throw new TypeError(
-        "Serialized event must be a Uint8Array between 1 byte and 32 MiB.",
-      );
-    }
 
     // Validate the complete document before it can influence the repository indexes.
-    const serializedEvent = record.serializedEvent.slice();
+    const serializedEvent = input.serializedEvent;
     const restored = await MajikEvent.restore(serializedEvent);
     try {
       if (restored.eventId !== eventId) {
@@ -484,6 +476,74 @@ export class NodeFileEventRepository implements EventRepository {
         entry.authorityKeyFingerprint as EventRepositoryRecord["authorityKeyFingerprint"],
       serializedEvent: Uint8Array.from(bytes),
     });
+  }
+}
+
+Object.freeze(NodeFileEventRepository.prototype);
+Object.freeze(NodeFileEventRepository);
+
+function parseEventRepositoryRecord(value: unknown): {
+  readonly eventId: string;
+  readonly authorityKeyFingerprint: string;
+  readonly serializedEvent: Uint8Array;
+} {
+  try {
+    if (
+      value === null ||
+      typeof value !== "object" ||
+      Array.isArray(value)
+    ) {
+      throw new TypeError();
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError();
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const keys = Reflect.ownKeys(descriptors);
+    const expected = new Set([
+      "eventId",
+      "authorityKeyFingerprint",
+      "serializedEvent",
+    ]);
+    if (
+      keys.length !== expected.size ||
+      keys.some((key) => typeof key !== "string" || !expected.has(key))
+    ) {
+      throw new TypeError();
+    }
+    const read = (key: string): unknown => {
+      const descriptor = descriptors[key];
+      if (
+        descriptor === undefined ||
+        !("value" in descriptor) ||
+        descriptor.enumerable !== true
+      ) {
+        throw new TypeError();
+      }
+      return descriptor.value;
+    };
+    const eventId = read("eventId");
+    const authorityKeyFingerprint = read("authorityKeyFingerprint");
+    const bytes = read("serializedEvent");
+    if (
+      typeof eventId !== "string" ||
+      typeof authorityKeyFingerprint !== "string" ||
+      !(bytes instanceof Uint8Array) ||
+      (Object.getPrototypeOf(bytes) !== Uint8Array.prototype &&
+        !Buffer.isBuffer(bytes)) ||
+      bytes.byteLength < 1 ||
+      bytes.byteLength > MAX_EVENT_BYTES
+    ) {
+      throw new TypeError();
+    }
+    const serializedEvent = new Uint8Array(bytes.byteLength);
+    Uint8Array.prototype.set.call(serializedEvent, bytes);
+    return { eventId, authorityKeyFingerprint, serializedEvent };
+  } catch {
+    throw new TypeError(
+      "Event repository save input must be a plain data record with a bounded 1-byte-to-32-MiB event payload.",
+    );
   }
 }
 

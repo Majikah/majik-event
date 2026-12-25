@@ -322,4 +322,31 @@ describe("EventTicketEligibilityEvaluator", () => {
 
     expect(result.status).toBe("denied");
   });
+
+  it.each(["stale", "forked"] as const)(
+    "never authorizes a %s authenticated context",
+    async (freshness) => {
+      const base = createContext();
+      const context = {
+        ...base,
+        authorityContext: {
+          ...base.authorityContext!,
+          freshness,
+        },
+      } as unknown as TicketEligibilityContext;
+
+      await expect(
+        new EventTicketEligibilityEvaluator().evaluate(createTicket(), context),
+      ).resolves.toMatchObject({ status: "indeterminate" });
+    },
+  );
+
+  it("never authorizes when the authenticated event context is missing", async () => {
+    const context: TicketEligibilityContext = {
+      now: new Date("2027-03-01T00:00:00.000Z"),
+    };
+    await expect(
+      new EventTicketEligibilityEvaluator().evaluate(createTicket(), context),
+    ).resolves.toMatchObject({ status: "indeterminate" });
+  });
 });

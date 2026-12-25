@@ -725,6 +725,9 @@ class EventAuthorityImpl implements EventAuthority {
   }
 }
 
+Object.freeze(EventAuthorityImpl.prototype);
+Object.freeze(EventAuthorityImpl);
+
 /** Internal constructor; concrete implementation and private key stay module-private. */
 export function createEventAuthority(
   options: EventAuthorityCreationOptions,

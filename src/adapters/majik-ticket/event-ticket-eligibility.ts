@@ -14,6 +14,10 @@ import {
  * It does not redeem tickets, reserve seats, or commit inclusion quotas.
  */
 export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluator {
+  constructor() {
+    Object.freeze(this);
+  }
+
   async evaluate(
     ticket: MajikTicketDocument,
     context: TicketEligibilityContext,
@@ -361,6 +365,9 @@ export class EventTicketEligibilityEvaluator implements TicketEligibilityEvaluat
     };
   }
 }
+
+Object.freeze(EventTicketEligibilityEvaluator.prototype);
+Object.freeze(EventTicketEligibilityEvaluator);
 
 interface IndependentScanContext {
   readonly expectedEventId: string;

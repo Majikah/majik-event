@@ -20,7 +20,13 @@ import { getOwnDataProperty, isPlainObject } from "../../utils/objects.js";
 import { parseIsoTimestamp } from "../../utils/timestamps.js";
 
 const MAX_LABEL_LENGTH = 128;
+const MAX_MNEMONIC_LENGTH = 4096;
+const MIN_VAULT_PASSPHRASE_LENGTH = 16;
+const MAX_VAULT_PASSPHRASE_LENGTH = 4096;
 const MAX_DANGEROUS_JSON_LENGTH = 16 * 1024 * 1024;
+const SUPPORTED_MNEMONIC_LANGUAGES = new Set<MnemonicLanguage>([
+  "en", "fr", "es", "it", "ja", "ko", "czech", "pt", "zh-cn", "zh-tw",
+]);
 
 export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
   const source = requirePlainDataObject(value, "MajikEvent key source");
@@ -34,7 +40,7 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
         "label",
         "mnemonicLanguage",
       ]);
-      const vaultPassphrase = requireNonEmptyString(source, "vaultPassphrase");
+      const vaultPassphrase = requireVaultPassphrase(source);
       const label = readOptionalLabel(source);
       const mnemonicLanguage = readOptionalLanguage(source);
       return {
@@ -53,12 +59,15 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
         "mnemonicLanguage",
       ]);
       const mnemonic = requireNonEmptyString(source, "mnemonic");
+      if (mnemonic.length > MAX_MNEMONIC_LENGTH) {
+        throw new TypeError("Mnemonic exceeds the 4096-character input limit.");
+      }
       if (!MajikKey.validateMnemonic(mnemonic)) {
         throw new TypeError(
           "MajikEvent mnemonic must have a supported BIP-39 word count.",
         );
       }
-      const vaultPassphrase = requireNonEmptyString(source, "vaultPassphrase");
+      const vaultPassphrase = requireVaultPassphrase(source);
       const label = readOptionalLabel(source);
       const mnemonicLanguage = readOptionalLanguage(source);
       return {
@@ -101,13 +110,15 @@ export function parseMajikEventKeySource(value: unknown): MajikEventKeySource {
           );
         }
       } else if (
-        !isPlainObject(json) ||
         !isJsonValue(json, {
           maxDepth: 64,
           maxNodes: 100_000,
           maxStringLength: 8 * 1024 * 1024,
           maxTotalStringLength: MAX_DANGEROUS_JSON_LENGTH,
-        })
+        }) ||
+        json === null ||
+        typeof json !== "object" ||
+        Array.isArray(json)
       ) {
         throw new TypeError(
           "Dangerous MajikKey JSON must be a bounded, plain JSON-safe object (maximum depth 64, 100000 values, 8 MiB per string, and 16 MiB total string content).",
@@ -375,10 +386,28 @@ function readOptionalLanguage(
 ): MnemonicLanguage | undefined {
   const value = optionalData(source, "mnemonicLanguage");
   if (value === undefined) return undefined;
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new TypeError("Mnemonic language must be a non-empty string.");
+  if (
+    typeof value !== "string" ||
+    !SUPPORTED_MNEMONIC_LANGUAGES.has(value as MnemonicLanguage)
+  ) {
+    throw new TypeError(
+      "Mnemonic language must be one of the supported BIP-39 languages.",
+    );
   }
   return value as MnemonicLanguage;
+}
+
+function requireVaultPassphrase(source: Record<string, unknown>): string {
+  const value = requireNonEmptyString(source, "vaultPassphrase");
+  if (
+    value.length < MIN_VAULT_PASSPHRASE_LENGTH ||
+    value.length > MAX_VAULT_PASSPHRASE_LENGTH
+  ) {
+    throw new TypeError(
+      "vaultPassphrase must contain between 16 and 4096 characters.",
+    );
+  }
+  return value;
 }
 
 function requireNonEmptyString(
