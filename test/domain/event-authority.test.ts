@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MajikKey } from "@majikah/majik-key";
+import { KeyId, MajikKey } from "@majikah/majik-key";
 import {
   parseAuthorityId,
   parseAuthorityKeyId,
@@ -94,6 +94,48 @@ describe("EventAuthority", () => {
     } as EventAuthorityIdentity;
 
     expect(() => createEventAuthority({ key, identity: mismatched })).toThrow();
+  });
+
+  it("exposes public identity descriptors only and freezes its runtime prototype", () => {
+    const authority = createEventAuthority({ key, identity });
+    const publicDescriptor = authority.identity;
+    const serialized = JSON.stringify({
+      authorityId: publicDescriptor.authorityId,
+      signer: publicDescriptor.signer,
+      publicIdentity: {
+        authorityId: publicDescriptor.publicIdentity.authorityId,
+        keyId: publicDescriptor.publicIdentity.keyId,
+        publicKeyFingerprint: publicDescriptor.publicIdentity.publicKeyFingerprint,
+        publicKey: Array.from(publicDescriptor.publicIdentity.publicKey),
+        algorithmCapabilities: publicDescriptor.publicIdentity.algorithmCapabilities,
+      },
+    });
+
+    expect(serialized).not.toMatch(/privateKey|secretKey|mnemonic|passphrase/i);
+    expect(Object.isFrozen(Object.getPrototypeOf(authority))).toBe(true);
+  });
+
+  it("fails closed when an adopted MajikKey is locked after the signer provider is created", async () => {
+    const authority = createEventAuthority({ key, identity });
+    const provider = authority.createTicketSigningProvider();
+    const request = {
+      signerId: identity.signerId,
+      keyId: identity.authorityKeyId,
+      purpose: "ticket-authority" as const,
+      payload: new TextEncoder().encode("MajikEvent fail-closed signing test"),
+      requiredAlgorithms: [KeyId.ED25519],
+    };
+
+    key.lock();
+    try {
+      await expect(
+        provider.signAuthority(
+          request as Parameters<typeof provider.signAuthority>[0],
+        ),
+      ).rejects.toThrow(/locked/i);
+    } finally {
+      await key.unlock(passphrase);
+    }
   });
 });
 

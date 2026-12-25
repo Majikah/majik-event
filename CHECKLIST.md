@@ -331,3 +331,12 @@ Browser/database adapters, browser builds, distributed redemption, seat inventor
 - [ ] Windows verification: npm ci, npm run docs:api, and npm run check on the PR head.
 - [ ] Minimum supported Node.js 22.12.0 verification and current runtime verification.
 - [ ] Final package/tarball and release review; no publication is authorized by this implementation PR.
+
+
+## Phase 11 — security hardening implementation
+
+- [x] Enforce the MajikEvent 16–4096 character vault-passphrase policy and the pinned MajikKey mnemonic-language allowlist before key derivation.
+- [x] Sanitize key-import failures; require the module-private aggregate construction token and freeze security-sensitive runtime prototypes.
+- [x] Reject accessor-backed repository records without invoking getters and bound serialized payloads before decoding.
+- [x] Add adversarial coverage for checksum-invalid mnemonics, dangerous secret conflicts, secret egress, externally locked signing keys, and stale/forked/missing contexts.
+- [ ] Run `npm ci`, `npm run docs:api`, and the complete `npm run check` on the PR head; do not mark the acceptance checklist above complete until execution passes.

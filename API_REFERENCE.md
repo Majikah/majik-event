@@ -42,7 +42,7 @@ const event = result.event;
 // Store it through a separately secured recovery flow; it is not retained by event.
 ```
 
-Supported key sources are `generate`, `mnemonic`, `instance`, and the explicitly dangerous `dangerous-json` migration path. The event owns the adopted MajikKey lifecycle. Do not reuse one key fingerprint for unrelated event authorities.
+Supported key sources are `generate`, `mnemonic`, `instance`, and the explicitly dangerous `dangerous-json` migration path. For `generate` and `mnemonic`, `vaultPassphrase` is required and bounded to 16–4096 characters; this is a minimum-length policy, not an entropy estimator. Optional `mnemonicLanguage` must be one of the BIP-39 languages supported by the pinned MajikKey version, and mnemonic creation verifies the checksum before deriving keys. The event owns the adopted MajikKey lifecycle. Do not reuse one key fingerprint for unrelated event authorities.
 
 ## Aggregate and domain API
 

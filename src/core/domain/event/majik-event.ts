@@ -138,6 +138,8 @@ export interface MajikEventInternalState<
   readonly content?: EventContentInput;
   readonly metadataExtensions?: TCustom;
 }
+const MAJIKEVENT_CONSTRUCTION_TOKEN = Symbol("MajikEvent construction");
+
 /** One event occurrence with composable schedule, venue, admission and content capabilities. */
 export class MajikEvent<
   TCustom extends EventMetadataExtension = Record<never, never>,
@@ -159,7 +161,11 @@ export class MajikEvent<
   private constructor(
     state: MajikEventInternalState<TCustom>,
     authority: EventAuthority,
+    constructionToken: typeof MAJIKEVENT_CONSTRUCTION_TOKEN,
   ) {
+    if (constructionToken !== MAJIKEVENT_CONSTRUCTION_TOKEN) {
+      throw new TypeError("MajikEvent instances must be created through the validated factory.");
+    }
     this.#eventId = parseEventId(state.eventId);
     this.#authorityId = parseAuthorityId(state.authorityId);
     if (authority.authorityId !== this.#authorityId)
@@ -388,7 +394,11 @@ export class MajikEvent<
           return createEventAuthorityContext(eventRef);
         },
       });
-      const event = MajikEvent.fromValidatedState(restored.state, authority);
+      const event = MajikEvent.fromValidatedState(
+        restored.state,
+        authority,
+        MAJIKEVENT_CONSTRUCTION_TOKEN,
+      );
       eventRef = event;
       void event.metadata;
       return event;
@@ -405,12 +415,13 @@ export class MajikEvent<
       benefits: this.#benefits,
     });
   }
-  /** @internal Task 4's public factory calls this only with validated state. */
+  /** @internal Module-private factory bridge; callers must hold the construction token. */
   static fromValidatedState<TCustom extends EventMetadataExtension>(
     state: MajikEventInternalState<TCustom>,
     authority: EventAuthority,
+    constructionToken: typeof MAJIKEVENT_CONSTRUCTION_TOKEN,
   ): MajikEvent<TCustom> {
-    return new MajikEvent(state, authority);
+    return new MajikEvent(state, authority, constructionToken);
   }
   static create<TCustom extends EventMetadataExtension = Record<never, never>>(
     input: MajikEventCreateInput<TCustom>,
@@ -578,13 +589,9 @@ export class MajikEvent<
     });
   }
 }
-/** @internal */
-export function createMajikEventShell<TCustom extends EventMetadataExtension>(
-  state: MajikEventInternalState<TCustom>,
-  authority: EventAuthority,
-): MajikEvent<TCustom> {
-  return MajikEvent.fromValidatedState(state, authority);
-}
+Object.freeze(MajikEvent.prototype);
+Object.freeze(MajikEvent);
+
 function cloneLifecycle(l: EventLifecycle): EventLifecycle {
   const history = Object.freeze(
     l.history.map((e) =>
@@ -721,35 +728,42 @@ export async function createMajikEvent<
   let key: MajikKey | undefined;
   let recoveryPhrase: string | undefined;
   try {
-    switch (keySource.kind) {
-      case "generate": {
-        recoveryPhrase = await MajikKey.generateMnemonic(
-          256,
-          keySource.mnemonicLanguage ?? "en",
-        );
-        key = await MajikKey.create(
-          recoveryPhrase,
-          keySource.vaultPassphrase,
-          keySource.label,
-          { mnemonicLanguage: keySource.mnemonicLanguage ?? "en" },
-        );
-        break;
+    try {
+      switch (keySource.kind) {
+        case "generate": {
+          recoveryPhrase = await MajikKey.generateMnemonic(
+            256,
+            keySource.mnemonicLanguage ?? "en",
+          );
+          key = await MajikKey.create(
+            recoveryPhrase,
+            keySource.vaultPassphrase,
+            keySource.label,
+            { mnemonicLanguage: keySource.mnemonicLanguage ?? "en" },
+          );
+          break;
+        }
+        case "mnemonic": {
+          key = await MajikKey.create(
+            keySource.mnemonic,
+            keySource.vaultPassphrase,
+            keySource.label,
+            { mnemonicLanguage: keySource.mnemonicLanguage ?? "en" },
+          );
+          break;
+        }
+        case "instance":
+          key = keySource.key;
+          break;
+        case "dangerous-json":
+          key = MajikKey.fromDangerousJSON(keySource.json);
+          break;
       }
-      case "mnemonic": {
-        key = await MajikKey.create(
-          keySource.mnemonic,
-          keySource.vaultPassphrase,
-          keySource.label,
-          { mnemonicLanguage: keySource.mnemonicLanguage ?? "en" },
-        );
-        break;
-      }
-      case "instance":
-        key = keySource.key;
-        break;
-      case "dangerous-json":
-        key = MajikKey.fromDangerousJSON(keySource.json);
-        break;
+    } catch {
+      // Never rethrow dependency errors that could include imported key material.
+      throw new TypeError(
+        "MajikEvent could not initialize the key source. Verify the mnemonic checksum, supported language, vault passphrase policy, or dangerous key data.",
+      );
     }
     if (!(key instanceof MajikKey) || !key.isUnlocked || !key.isCoreComplete) {
       throw new TypeError(
@@ -813,6 +827,7 @@ export async function createMajikEvent<
         metadataExtensions,
       },
       authority,
+      MAJIKEVENT_CONSTRUCTION_TOKEN,
     );
     eventRef = event;
     // Validate the complete public projection before returning an aggregate or its recovery phrase.
