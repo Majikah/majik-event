@@ -3,12 +3,13 @@ import { MajikKey } from "@majikah/majik-key";
 import {
   parseAuthorityId,
   parseAuthorityKeyId,
-  parseSignerId
+  parseSignerId,
 } from "@majikah/majik-ticket";
 import { createEventAuthority } from "../../src/core/domain/authority/event-authority.js";
 import type { EventAuthorityIdentity } from "../../src/core/domain/authority/event-authority-identity.js";
 
-const mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const mnemonic =
+  "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const passphrase = "MajikEvent test passphrase 2026";
 let key: MajikKey;
 let identity: EventAuthorityIdentity;
@@ -41,7 +42,7 @@ describe("EventAuthority", () => {
     first.publicIdentity.publicKey.fill(0);
 
     expect(authority.identity.publicIdentity.publicKey).not.toEqual(
-      new Uint8Array(first.publicIdentity.publicKey.length)
+      new Uint8Array(first.publicIdentity.publicKey.length),
     );
   });
 
@@ -68,7 +69,7 @@ describe("EventAuthority", () => {
   it("rejects an identity whose key fingerprint does not match the key", () => {
     const mismatched = {
       ...identity,
-      keyFingerprint: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      keyFingerprint: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     } as EventAuthorityIdentity;
 
     expect(() => createEventAuthority({ key, identity: mismatched })).toThrow();
@@ -79,8 +80,8 @@ describe("EventAuthority", () => {
       ...identity,
       publicIdentity: {
         ...identity.publicIdentity,
-        publicKey: new Uint8Array(32)
-      }
+        publicKey: new Uint8Array(32),
+      },
     } as EventAuthorityIdentity;
 
     expect(() => createEventAuthority({ key, identity: mismatched })).toThrow();
@@ -89,7 +90,7 @@ describe("EventAuthority", () => {
   it("rejects an authority identity bound to a non-authority signer", () => {
     const mismatched = {
       ...identity,
-      signer: { ...identity.signer, role: "issuer" }
+      signer: { ...identity.signer, role: "issuer" },
     } as EventAuthorityIdentity;
 
     expect(() => createEventAuthority({ key, identity: mismatched })).toThrow();
@@ -112,14 +113,14 @@ function createIdentity(majikKey: MajikKey): EventAuthorityIdentity {
       publicKeyFingerprint: majikKey.fingerprint,
       algorithmCapabilities: [],
       verificationKeys: [],
-      principalId: authorityId
+      principalId: authorityId,
     },
     publicIdentity: {
       authorityId,
       keyId: authorityKeyId,
       publicKeyFingerprint: majikKey.fingerprint,
       publicKey: majikKey.publicKey.raw.slice(),
-      algorithmCapabilities: []
-    }
+      algorithmCapabilities: [],
+    },
   };
 }

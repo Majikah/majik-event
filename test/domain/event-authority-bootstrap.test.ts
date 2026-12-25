@@ -23,18 +23,21 @@ async function createAuthority(label: string) {
   const signerId = parseSignerId(label + "-signer");
   const authorityKeyId = parseAuthorityKeyId(label + "-key");
   const provider = new MajikKeySigningProvider({
-    signers: [{
-      signerId,
-      keyId: authorityKeyId,
-      role: "authority",
-      key,
-      principalId: authorityId,
-    }],
+    signers: [
+      {
+        signerId,
+        keyId: authorityKeyId,
+        role: "authority",
+        key,
+        principalId: authorityId,
+      },
+    ],
     authorities: [{ authorityId, signerId }],
   });
   const signer = await provider.resolveSigner(signerId);
   const publicIdentity = await provider.resolveAuthority(authorityId);
-  if (!signer || !publicIdentity) throw new Error("Test authority identity could not be resolved.");
+  if (!signer || !publicIdentity)
+    throw new Error("Test authority identity could not be resolved.");
 
   const identity: EventAuthorityIdentity = {
     authorityId,
@@ -96,13 +99,19 @@ describe("EventAuthority MajikTicket V1 records", () => {
       bundle: bootstrap.trustBundle,
       checkpoint: bootstrap.checkpoint,
     });
-    await expect(trust.verifyBundle()).resolves.toMatchObject({ status: "authenticated" });
+    await expect(trust.verifyBundle()).resolves.toMatchObject({
+      status: "authenticated",
+    });
     const initialContext = await trust.resolve(bootstrap.authorityContext);
     expect(initialContext.status).toBe("current");
-    if (initialContext.status !== "current") throw new Error("Initial event context must resolve as current.");
+    if (initialContext.status !== "current")
+      throw new Error("Initial event context must resolve as current.");
     expect(initialContext.snapshot.payload).toMatchObject({
       state: "active",
-      value: { eventId: "123e4567-e89b-42d3-a456-426614174000", status: "scheduled" },
+      value: {
+        eventId: "123e4567-e89b-42d3-a456-426614174000",
+        status: "scheduled",
+      },
     });
 
     setup.setContext({
@@ -124,10 +133,15 @@ describe("EventAuthority MajikTicket V1 records", () => {
       bundle: published.trustBundle,
       checkpoint: bootstrap.checkpoint,
     });
-    await expect(updatedTrust.verifyBundle()).resolves.toMatchObject({ status: "authenticated" });
-    const updatedContext = await updatedTrust.resolve(published.authorityContext);
+    await expect(updatedTrust.verifyBundle()).resolves.toMatchObject({
+      status: "authenticated",
+    });
+    const updatedContext = await updatedTrust.resolve(
+      published.authorityContext,
+    );
     expect(updatedContext.status).toBe("current");
-    if (updatedContext.status !== "current") throw new Error("Published event context must resolve as current.");
+    if (updatedContext.status !== "current")
+      throw new Error("Published event context must resolve as current.");
     expect(updatedContext.snapshot.payload).toMatchObject({
       value: { status: "ongoing" },
     });
@@ -139,18 +153,26 @@ describe("EventAuthority MajikTicket V1 records", () => {
     const setup = await createAuthority("delegation-test");
     const bootstrap = await setup.authority.createBootstrap(bootstrapInput());
     const issuerMnemonic = await MajikKey.generateMnemonic(128, "en");
-    const issuerKey = await MajikKey.create(issuerMnemonic, PASSPHRASE, "Test issuer");
+    const issuerKey = await MajikKey.create(
+      issuerMnemonic,
+      PASSPHRASE,
+      "Test issuer",
+    );
     const issuerId = parseIssuerId("issuer-delegation-test");
     const signerId = parseSignerId("issuer-delegation-signer");
     const keyId = parseAuthorityKeyId("issuer-delegation-key");
-    const provider = setup.authority.createTicketSigningProvider([{
-      signerId,
-      keyId,
-      role: "issuer",
-      key: issuerKey,
-      principalId: issuerId,
-    }]);
-    const authoritySigner = await provider.resolveSigner(setup.identity.signerId);
+    const provider = setup.authority.createTicketSigningProvider([
+      {
+        signerId,
+        keyId,
+        role: "issuer",
+        key: issuerKey,
+        principalId: issuerId,
+      },
+    ]);
+    const authoritySigner = await provider.resolveSigner(
+      setup.identity.signerId,
+    );
     expect(authoritySigner).toMatchObject({
       signerId: setup.identity.signerId,
       role: "authority",
@@ -170,10 +192,14 @@ describe("EventAuthority MajikTicket V1 records", () => {
       signer,
     });
     const roster = setup.authority.state.signerRoster;
-    if (!roster) throw new Error("Delegation must publish an authenticated signer roster.");
-    const requiredAlgorithms = setup.identity.signer.algorithmCapabilities.filter((algorithm) =>
-      signer.algorithmCapabilities.includes(algorithm)
-    );
+    if (!roster)
+      throw new Error(
+        "Delegation must publish an authenticated signer roster.",
+      );
+    const requiredAlgorithms =
+      setup.identity.signer.algorithmCapabilities.filter((algorithm) =>
+        signer.algorithmCapabilities.includes(algorithm),
+      );
     const signingPolicy = {
       authoritySignerId: setup.identity.signerId,
       issuerSignerId: signerId,
@@ -183,20 +209,28 @@ describe("EventAuthority MajikTicket V1 records", () => {
       roster,
       staff: { mode: "none" as const },
     };
-    expect(() => setup.authority.assertIssuerDelegated(issuerId, signingPolicy)).not.toThrow();
+    expect(() =>
+      setup.authority.assertIssuerDelegated(issuerId, signingPolicy),
+    ).not.toThrow();
 
     const delegatedTrust = createEventTicketTrustService({
       anchor: bootstrap.trustAnchor,
       bundle: delegated.trustBundle,
       checkpoint: delegated.checkpoint,
     });
-    await expect(delegatedTrust.verifyBundle()).resolves.toMatchObject({ status: "authenticated" });
-    await expect(delegatedTrust.authorizeIssuer(issuerId, TICKET_ISSUANCE_SCOPE)).resolves.toMatchObject({
+    await expect(delegatedTrust.verifyBundle()).resolves.toMatchObject({
+      status: "authenticated",
+    });
+    await expect(
+      delegatedTrust.authorizeIssuer(issuerId, TICKET_ISSUANCE_SCOPE),
+    ).resolves.toMatchObject({
       status: "authorized",
     });
 
     // Prior bundle snapshots are immutable and continue to prove the historical delegation.
-    expect(delegated.trustBundle.manifests.at(-1)?.payload.issuerDelegations).toHaveLength(1);
+    expect(
+      delegated.trustBundle.manifests.at(-1)?.payload.issuerDelegations,
+    ).toHaveLength(1);
 
     const revoked = await setup.authority.revokeIssuer({
       issuerId,
@@ -205,15 +239,25 @@ describe("EventAuthority MajikTicket V1 records", () => {
       reason: "Issuer access withdrawn",
     });
     expect(revoked.manifest.payload.issuerDelegations).toHaveLength(0);
-    expect(revoked.manifest.payload.roster.signers.some((entry) => entry.signerId === signerId)).toBe(false);
-    expect(() => setup.authority.assertIssuerDelegated(issuerId, signingPolicy)).toThrow(/roster|delegation/i);
+    expect(
+      revoked.manifest.payload.roster.signers.some(
+        (entry) => entry.signerId === signerId,
+      ),
+    ).toBe(false);
+    expect(() =>
+      setup.authority.assertIssuerDelegated(issuerId, signingPolicy),
+    ).toThrow(/roster|delegation/i);
     const revokedTrust = createEventTicketTrustService({
       anchor: bootstrap.trustAnchor,
       bundle: revoked.trustBundle,
       checkpoint: revoked.checkpoint,
     });
-    await expect(revokedTrust.verifyBundle()).resolves.toMatchObject({ status: "authenticated" });
-    await expect(revokedTrust.authorizeIssuer(issuerId, TICKET_ISSUANCE_SCOPE)).resolves.toMatchObject({
+    await expect(revokedTrust.verifyBundle()).resolves.toMatchObject({
+      status: "authenticated",
+    });
+    await expect(
+      revokedTrust.authorizeIssuer(issuerId, TICKET_ISSUANCE_SCOPE),
+    ).resolves.toMatchObject({
       status: "unauthorized",
     });
 
@@ -226,7 +270,9 @@ describe("EventAuthority MajikTicket V1 records", () => {
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       signer,
     });
-    expect(reDelegated.roster.signers.some((entry) => entry.signerId === signerId)).toBe(true);
+    expect(
+      reDelegated.roster.signers.some((entry) => entry.signerId === signerId),
+    ).toBe(true);
     expect(reDelegated.manifest.payload.issuerDelegations).toHaveLength(1);
 
     setup.authority.lock();
@@ -237,7 +283,11 @@ describe("EventAuthority MajikTicket V1 records", () => {
     const setup = await createAuthority("rotation-test");
     const bootstrap = await setup.authority.createBootstrap(bootstrapInput());
     const replacementMnemonic = await MajikKey.generateMnemonic(128, "en");
-    const replacementKey = await MajikKey.create(replacementMnemonic, PASSPHRASE, "Replacement authority");
+    const replacementKey = await MajikKey.create(
+      replacementMnemonic,
+      PASSPHRASE,
+      "Replacement authority",
+    );
     const previousFingerprint = setup.key.fingerprint;
 
     const rotation = await setup.authority.rotateKey({
@@ -258,8 +308,12 @@ describe("EventAuthority MajikTicket V1 records", () => {
       bundle: rotation.trustBundle,
       checkpoint: rotation.checkpoint,
     });
-    await expect(trust.verifyBundle()).resolves.toMatchObject({ status: "authenticated" });
-    const context = await trust.resolve(setup.authority.state.authorityContext!);
+    await expect(trust.verifyBundle()).resolves.toMatchObject({
+      status: "authenticated",
+    });
+    const context = await trust.resolve(
+      setup.authority.state.authorityContext!,
+    );
     expect(context.status).toBe("current");
 
     setup.authority.lock();
@@ -328,5 +382,4 @@ describe("EventAuthority MajikTicket V1 records", () => {
       event.authority.lock();
     }
   });
-
 });

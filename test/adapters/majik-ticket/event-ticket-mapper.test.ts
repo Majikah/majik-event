@@ -8,27 +8,40 @@ import {
   type PendingTicket,
 } from "@majikah/majik-ticket";
 import { createEventSchedule } from "../../../src/core/services/event-schedule-service.js";
-import { createInitialEventLifecycle, transitionEventLifecycle } from "../../../src/core/services/event-lifecycle-service.js";
-import { parseEventAdmission, eventAccessFromSchedule, parseEventAccess } from "../../../src/core/validation/event-admission.js";
+import {
+  createInitialEventLifecycle,
+  transitionEventLifecycle,
+} from "../../../src/core/services/event-lifecycle-service.js";
+import {
+  parseEventAdmission,
+  eventAccessFromSchedule,
+  parseEventAccess,
+} from "../../../src/core/validation/event-admission.js";
 import { parseEventVenue } from "../../../src/core/validation/event-venue.js";
 import type { EventPartySizeInput } from "../../../src/core/domain/admission/event-party-size.js";
-import type { EventTicketDraftInput, EventTicketIssueInput } from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
+import type {
+  EventTicketDraftInput,
+  EventTicketIssueInput,
+} from "../../../src/core/domain/ticketing/event-ticket-issue-input.js";
 import { toEventTicketDraftInput } from "../../../src/adapters/majik-ticket/event-ticket-mapper.js";
 import { createTestEvent } from "../../domain/event-fixtures.js";
 
 const schedule = createEventSchedule({
   timeZone: "Asia/Manila",
-  dates: [{
-    dateId: "day-one",
-    calendarDate: "2027-04-01",
-    startsAt: "2027-04-01T01:00:00.000Z",
-    endsAt: "2027-04-01T13:00:00.000Z",
-  }, {
-    dateId: "day-two",
-    calendarDate: "2027-04-02",
-    startsAt: "2027-04-02T01:00:00.000Z",
-    endsAt: "2027-04-02T13:00:00.000Z",
-  }],
+  dates: [
+    {
+      dateId: "day-one",
+      calendarDate: "2027-04-01",
+      startsAt: "2027-04-01T01:00:00.000Z",
+      endsAt: "2027-04-01T13:00:00.000Z",
+    },
+    {
+      dateId: "day-two",
+      calendarDate: "2027-04-02",
+      startsAt: "2027-04-02T01:00:00.000Z",
+      endsAt: "2027-04-02T13:00:00.000Z",
+    },
+  ],
 });
 const configuredAccess = eventAccessFromSchedule(schedule, "dates");
 const restrictedAccess = parseEventAccess({
@@ -68,7 +81,10 @@ const includedBenefit = {
     itemRef: "catalogue/welcome-kit",
     quantity: 1,
     source: { mode: "included" as const },
-    redemption: { mode: "per-date" as const, dates: ["2027-04-01", "2027-04-02"] },
+    redemption: {
+      mode: "per-date" as const,
+      dates: ["2027-04-01", "2027-04-02"],
+    },
   },
 };
 const paidBenefit = {
@@ -154,10 +170,12 @@ describe("MajikTicket event-entry mapper", () => {
       access: ticketAccess,
       partySize: 3,
     });
-    expect(draft.profileData.inclusions).toEqual([{
-      ...includedBenefit.inclusion,
-      redemption: { mode: "per-date", dates: ["2027-04-01"] },
-    }]);
+    expect(draft.profileData.inclusions).toEqual([
+      {
+        ...includedBenefit.inclusion,
+        redemption: { mode: "per-date", dates: ["2027-04-01"] },
+      },
+    ]);
     expect(draft.metadata).toMatchObject({
       name: "Test event",
       startsAt: "2027-04-01T01:00:00.000Z",
@@ -167,17 +185,21 @@ describe("MajikTicket event-entry mapper", () => {
 
   it("rejects ticket access broader than the event's configured allowlist", () => {
     const broaderAccess = eventAccessFromSchedule(schedule, "dates");
-    expect(() => toEventTicketDraftInput(
-      restrictedEvent,
-      createIssueInput({ partySize: 2 }, broaderAccess, restrictedEvent),
-    )).toThrow(/subset|configured access/i);
+    expect(() =>
+      toEventTicketDraftInput(
+        restrictedEvent,
+        createIssueInput({ partySize: 2 }, broaderAccess, restrictedEvent),
+      ),
+    ).toThrow(/subset|configured access/i);
   });
 
   it("does not treat a paid-add-on purchase reference as proof of settlement", () => {
-    expect(() => toEventTicketDraftInput(event, {
-      ...createIssueInput(),
-      inclusions: [paidBenefit.inclusion],
-    })).toThrow(/settlement|payment proof/i);
+    expect(() =>
+      toEventTicketDraftInput(event, {
+        ...createIssueInput(),
+        inclusions: [paidBenefit.inclusion],
+      }),
+    ).toThrow(/settlement|payment proof/i);
   });
 
   it.each([

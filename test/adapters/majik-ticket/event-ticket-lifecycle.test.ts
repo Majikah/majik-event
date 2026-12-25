@@ -80,7 +80,9 @@ describe("EventTicketLifecycle attendance helper routing", () => {
         ),
       };
       const ticket = helpers as unknown as MajikTicket;
-      await expect(issueEventAttendanceDraft(ticket, draft as never)).resolves.toBe(pending);
+      await expect(
+        issueEventAttendanceDraft(ticket, draft as never),
+      ).resolves.toBe(pending);
 
       const helper = helpers[helperName];
       expect(helper).toHaveBeenCalledOnce();
@@ -321,7 +323,9 @@ describe("event ticket lifecycle end-to-end", () => {
     // historical roster lookup can select the new revision.
     const delegatedManifest = delegated.trustBundle.manifests.at(-1);
     if (!delegatedManifest) {
-      throw new Error("Issuer delegation did not append an authority manifest.");
+      throw new Error(
+        "Issuer delegation did not append an authority manifest.",
+      );
     }
     e2eClockNow = new Date(
       Date.parse(delegatedManifest.payload.issuedAt) + 1_000,

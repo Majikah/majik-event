@@ -20,16 +20,22 @@ type ExpectedEventTicketDraft = TicketProfileDraftInput<
   "event-entry",
   EventTicketMetadata<CampaignMetadata>
 >;
-type AcceptsPartySize = { readonly partySize: number } extends EventPartySizeInput
+type AcceptsPartySize = {
+  readonly partySize: number;
+} extends EventPartySizeInput
   ? true
   : false;
 type AcceptsAdditionalGuests = {
   readonly additionalGuests: number;
-} extends EventPartySizeInput ? true : false;
+} extends EventPartySizeInput
+  ? true
+  : false;
 type AcceptsBothPartyInputs = {
   readonly partySize: number;
   readonly additionalGuests: number;
-} extends EventPartySizeInput ? true : false;
+} extends EventPartySizeInput
+  ? true
+  : false;
 type AcceptsNeitherPartyInput = {} extends EventPartySizeInput ? true : false;
 type AuthorityStatusExtension = EventMetadata<{ readonly status: "cancelled" }>;
 
@@ -73,19 +79,25 @@ describe("MajikEvent package root", () => {
   it("preserves caller metadata generics through aggregate and snapshot contracts", () => {
     expect(customMetadata.campaign).toBe("winter-release");
     expect(createInput.metadataExtensions?.campaign).toBe("winter-release");
-    expectTypeOf<MajikEventType<CampaignMetadata>["metadataExtensions"]>()
-      .toEqualTypeOf<Readonly<CampaignMetadata>>();
-    expectTypeOf<MajikEventSnapshot<CampaignMetadata>["metadataExtensions"]>()
-      .toEqualTypeOf<Readonly<CampaignMetadata>>();
-    expectTypeOf<MajikEventCreateInput<CampaignMetadata>["metadataExtensions"]>()
-      .toEqualTypeOf<EventMetadataCustomFields<CampaignMetadata> | undefined>();
+    expectTypeOf<
+      MajikEventType<CampaignMetadata>["metadataExtensions"]
+    >().toEqualTypeOf<Readonly<CampaignMetadata>>();
+    expectTypeOf<
+      MajikEventSnapshot<CampaignMetadata>["metadataExtensions"]
+    >().toEqualTypeOf<Readonly<CampaignMetadata>>();
+    expectTypeOf<
+      MajikEventCreateInput<CampaignMetadata>["metadataExtensions"]
+    >().toEqualTypeOf<
+      EventMetadataCustomFields<CampaignMetadata> | undefined
+    >();
   });
 
   it("keeps ticket draft and factory result types caller-specific", () => {
     expectTypeOf<EventTicketIssueInput<CampaignMetadata>>().not.toBeAny();
     expectTypeOf<EventTicketDraftInput<CampaignMetadata>>().not.toBeAny();
-    expectTypeOf<EventTicketDraftInput<CampaignMetadata>>()
-      .toEqualTypeOf<ExpectedEventTicketDraft>();
+    expectTypeOf<
+      EventTicketDraftInput<CampaignMetadata>
+    >().toEqualTypeOf<ExpectedEventTicketDraft>();
     expectTypeOf<
       ReturnType<MajikEventType<CampaignMetadata>["toTicketDraftInput"]>
     >().toEqualTypeOf<ExpectedEventTicketDraft>();
