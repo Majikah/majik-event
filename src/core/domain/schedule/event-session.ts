@@ -1,3 +1,4 @@
+/** Public interface describing event session for event schedules and display metadata. */
 export interface EventSession {
   readonly sessionId: string;
   readonly dateId: string;
@@ -6,4 +7,5 @@ export interface EventSession {
   readonly endsAt: string;
   readonly track?: string;
 }
+/** Validated input shape for event session operations. */
 export type EventSessionInput = EventSession;

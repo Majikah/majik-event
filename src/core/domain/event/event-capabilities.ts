@@ -12,6 +12,7 @@ export const EVENT_CAPABILITIES = Object.freeze([
   "party-admission",
   "benefits",
 ] as const);
+/** Capability flags derived from the event's configured features. */
 export type EventCapability = (typeof EVENT_CAPABILITIES)[number];
 /** Capabilities are derived from domain state, never enabled or excluded by category. */
 export function deriveEventCapabilities(input: {

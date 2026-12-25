@@ -10,6 +10,7 @@ export interface EventScheduleInput {
 }
 
 /** Canonical, validated schedule input. Normalized schedules always contain a sessions array. */
+/** Normalized schedule input with validated dates and a concrete sessions array. */
 export type ParsedEventScheduleInput = Omit<
   EventScheduleInput,
   "dates" | "sessions"
@@ -18,6 +19,7 @@ export type ParsedEventScheduleInput = Omit<
   readonly sessions: readonly EventSession[];
 };
 
+/** Immutable, revisioned schedule snapshot owned by one event occurrence. */
 export interface EventSchedule {
   readonly timeZone: string;
   readonly dates: readonly EventDate[];

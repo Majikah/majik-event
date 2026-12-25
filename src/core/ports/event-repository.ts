@@ -27,11 +27,15 @@ export interface EventRepositoryRecord {
  * semantics are established.
  */
 export interface EventRepository {
+  /** Load a detached event record by its stable EventId. */
   get(eventId: EventId): Promise<EventRepositoryRecord | undefined>;
+  /** Find the event that currently owns this authority-key fingerprint. */
   getByAuthorityKeyFingerprint(
     fingerprint: MajikKeyFingerprint,
   ): Promise<EventRepositoryRecord | undefined>;
+  /** Atomically save a record while enforcing EventId and fingerprint uniqueness. */
   save(record: EventRepositoryRecord): Promise<void>;
+  /** Delete an event record and release its fingerprint in the same transaction. */
   delete(eventId: EventId): Promise<void>;
 }
 
@@ -39,6 +43,7 @@ export interface EventRepository {
 export class EventRepositoryConflictError extends Error {
   readonly code = "ERR_EVENT_REPOSITORY_CONFLICT" as const;
 
+  /** Create a stable uniqueness-conflict error for repository callers. */
   constructor(message: string) {
     super(message);
     this.name = "EventRepositoryConflictError";

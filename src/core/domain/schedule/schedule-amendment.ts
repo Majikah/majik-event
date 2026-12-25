@@ -5,6 +5,7 @@ import type {
 } from "./event-schedule.js";
 import type { ScheduleRevision } from "./schedule-revision.js";
 
+/** Validated input shape for event schedule amendment operations. */
 export interface EventScheduleAmendmentInput {
   readonly expectedRevision: number;
   readonly schedule: EventScheduleInput;
@@ -20,6 +21,7 @@ export type ParsedEventScheduleAmendmentInput = Omit<
   readonly schedule: ParsedEventScheduleInput;
 };
 
+/** Result returned after event schedule amendment result operations complete. */
 export interface EventScheduleAmendmentResult {
   readonly schedule: EventSchedule;
   readonly revision: ScheduleRevision;

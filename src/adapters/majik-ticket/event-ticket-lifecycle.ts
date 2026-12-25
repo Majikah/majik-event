@@ -51,6 +51,7 @@ const EVENT_TICKET_FACTORY_TOKEN: unique symbol = Symbol("event-ticket-factory")
 import { createEventTicketTrustService } from "./event-ticket-trust.js";
 import { EventTicketEligibilityEvaluator } from "./event-ticket-eligibility.js";
 
+/** Public root, signed-bundle, and rollback-checkpoint material shared by ticket services. */
 export interface EventTicketTrustMaterial {
   /** Root authority identity provisioned out of band from tickets and bundles. */
   readonly trustAnchor: AuthorityTrustAnchor;
@@ -60,19 +61,23 @@ export interface EventTicketTrustMaterial {
   readonly checkpoint: AuthorityManifestCheckpoint;
 }
 
+/** Configuration for an independent ticket verifier. No event or issuer private key is required. */
 export interface EventTicketVerificationOptions extends EventTicketTrustMaterial {
-  /** Stable identity of this verifier/operator; not read from the ticket. */
+  /** Stable identity of this verifier/operator; it is never read from the ticket. */
   readonly verifierId: string | VerifierId;
   /** Optional independently provisioned holder-key resolver for bound-holder tickets. */
   readonly holderSignerResolver?: HolderSignerResolver;
+  /** Optional clock used for validity and trust freshness checks. */
   readonly clock?: ClockProvider;
+  /** Optional profile registry used when parsing and verifying ticket documents. */
   readonly profiles?: TicketProfileRegistry;
+  /** Maximum accepted difference between trusted timestamps and the verifier clock. */
   readonly clockSkewToleranceMs?: number;
 }
 
 /** Options for a scanner-side service that verifies and redeems event tickets. */
 export interface EventTicketAdmissionOptions extends EventTicketVerificationOptions {
-  /** Application-owned atomic store for ticket-wide redemption. */
+  /** Durable application-owned store that commits ticket consumption and its signed receipt together. */
   readonly redemptionStore: RedemptionStore;
   /** Independent operator key used to sign redemption receipts. */
   readonly receiptSigner: TicketRedemptionReceiptSigner;
@@ -92,6 +97,7 @@ export interface EventTicketVerificationContext {
   readonly holderPublicKeyFingerprint?: TicketAuthorityIdentity["publicKeyFingerprint"];
 }
 
+/** Dependencies required to compose event ticket issuance, verification, and redemption. */
 export interface EventTicketLifecycleOptions extends EventTicketTrustMaterial {
   /**
    * Issuer/staff/holder bindings. The event authority signer is added privately
@@ -99,12 +105,17 @@ export interface EventTicketLifecycleOptions extends EventTicketTrustMaterial {
    */
   readonly signerBindings: readonly MajikKeySignerBinding[];
   /** Atomic application-owned store. It must persist the receipt in the same commit as consumption. */
+  /** Durable application-owned store that commits ticket consumption and its receipt atomically. */
   readonly redemptionStore: RedemptionStore;
   /** Separate operator key used to sign redemption receipts. */
   readonly receiptSigner: TicketRedemptionReceiptSigner;
+  /** Stable identity of this issuer/verifier composition; never inferred from a ticket. */
   readonly verifierId: string | VerifierId;
+  /** Optional clock used for validity and trust-freshness checks. */
   readonly clock?: ClockProvider;
+  /** Optional profile registry used when parsing and verifying ticket documents. */
   readonly profiles?: TicketProfileRegistry;
+  /** Maximum accepted difference between trusted timestamps and the lifecycle clock. */
   readonly clockSkewToleranceMs?: number;
 }
 

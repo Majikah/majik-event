@@ -20,6 +20,7 @@ function descriptorKey(format: string, version: number): string {
 export class InMemoryEventProtocolRegistry implements EventProtocolRegistry {
   readonly #handlers = new Map<string, RegisteredEventProtocolHandler>();
 
+  /** Register a unique MAJIKEVENT V1 handler after validating its descriptor and methods. */
   register<TSnapshot>(handler: EventProtocolHandler<TSnapshot>): void {
     if (typeof handler !== "object" || handler === null) {
       throw new InvalidEventProtocolError(
@@ -63,6 +64,7 @@ export class InMemoryEventProtocolRegistry implements EventProtocolRegistry {
     this.#handlers.set(key, registered);
   }
 
+  /** Return the exact registered handler for a canonical descriptor, if present. */
   resolve(
     descriptor: Parameters<EventProtocolRegistry["resolve"]>[0],
   ): RegisteredEventProtocolHandler | undefined {

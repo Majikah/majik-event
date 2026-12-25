@@ -198,55 +198,71 @@ export class MajikEvent<
     });
     Object.freeze(this);
   }
+  /** Stable UUIDv4 identity of this event occurrence; it does not change on schedule or key rotation. */
   get eventId(): EventId {
     return this.#eventId;
   }
+  /** Identifier of the cryptographic authority assigned to this event. */
   get authorityId(): AuthorityId {
     return this.#authorityId;
   }
+  /** Event-owned authority used for signing, issuer delegation, and context publication. */
   get authority(): EventAuthority {
     return this.#authority;
   }
+  /** Current lifecycle status, such as `draft`, `scheduled`, or `ongoing`. */
   get status() {
     return this.#lifecycle.status;
   }
+  /** Detached lifecycle state and immutable transition history. */
   get lifecycle(): Readonly<EventLifecycle> {
     return cloneLifecycle(this.#lifecycle);
   }
+  /** Validated event name and presentation details. */
   get details(): Readonly<EventDetails> {
     return this.#details;
   }
+  /** Built-in or application-defined event category. */
   get category(): EventCategory {
     return this.#category;
   }
+  /** Publication visibility configured for the event. */
   get visibility(): EventVisibility {
     return this.#visibility;
   }
+  /** Detached schedule with its dates, sessions, and revision history, when configured. */
   get schedule(): Readonly<EventSchedule> | undefined {
     return this.#schedule === undefined
       ? undefined
       : cloneSchedule(this.#schedule);
   }
+  /** Detached physical, online, or hybrid venue details, when configured. */
   get venue(): Readonly<EventVenue> | undefined {
     return this.#venue === undefined ? undefined : cloneVenue(this.#venue);
   }
+  /** Detached seating plan and seat definitions, when configured. */
   get seating(): Readonly<EventSeatingPlan> | undefined {
     return this.#seating === undefined
       ? undefined
       : cloneSeating(this.#seating);
   }
+  /** Admission rules, including attendance mode, party-size bounds, and access limits. */
   get admission(): Readonly<EventAdmission> {
     return cloneAdmission(this.#admission);
   }
+  /** Validated inclusion entitlements configured for the event. */
   get benefits(): readonly EventBenefit[] {
     return parseEventBenefits(this.#benefits, this.#admission.access);
   }
+  /** Public content such as organizers, hosts, sponsors, images, and links. */
   get content(): Readonly<EventContent> {
     return parseEventContent(this.#content);
   }
+  /** Validated application-defined display metadata that does not grant authority. */
   get metadataExtensions(): Readonly<TCustom> {
     return parseMetadataExtensions<TCustom>(this.#metadataExtensions);
   }
+  /** Detached, unsigned display metadata projected from the event's domain state. */
   get metadata(): Readonly<EventMetadata<TCustom>> {
     const base: Record<string, unknown> = {
       name: this.#details.name,
@@ -306,20 +322,24 @@ export class MajikEvent<
     };
     return parseEventMetadata<TCustom>(combined);
   }
+  /** Convert the current display snapshot into detached MajikTicket metadata. */
   toTicketMetadata(): EventTicketMetadata<TCustom> {
     return eventMetadataToTicketMetadata<TCustom>(this.metadata);
   }
+  /** Map caller ticket claims onto event-owned identity, schedule, and admission constraints. */
   toTicketDraftInput(
     input: EventTicketIssueInput<TCustom>,
   ): EventTicketDraftInput<TCustom> {
     return toEventTicketDraftInput(this, input);
   }
+  /** Ask MajikTicket to begin issuance from this event's validated event-entry@1 draft. */
   issueTicket(
     ticket: MajikTicket,
     input: EventTicketIssueInput<TCustom>,
   ): Promise<PendingTicket> {
     return issueEventTicket(this, ticket, input);
   }
+  /** Return a detached, key-free persistence snapshot of the complete event aggregate. */
   toSnapshot(): MajikEventSnapshot<TCustom> {
     return Object.freeze({
       eventId: this.#eventId,
@@ -340,6 +360,7 @@ export class MajikEvent<
       authority: this.#authority.toSnapshot(),
     });
   }
+  /** Serialize the event and encrypted authority key into the MAJIKEVENT V1 envelope. */
   async serialize(): Promise<Uint8Array> {
     const document: EventProtocolV1Document<TCustom> = {
       descriptor: EVENT_PROTOCOL_V1,
@@ -351,6 +372,7 @@ export class MajikEvent<
       document,
     );
   }
+  /** Restore and validate a MAJIKEVENT envelope; the rehydrated authority is locked. */
   static async restore<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -414,6 +436,7 @@ export class MajikEvent<
       throw error;
     }
   }
+  /** Derive supported event capabilities from the currently configured domain data. */
   get capabilities(): readonly EventCapability[] {
     return deriveEventCapabilities({
       ...(this.#schedule === undefined ? {} : { schedule: this.#schedule }),
@@ -430,11 +453,13 @@ export class MajikEvent<
   ): MajikEvent<TCustom> {
     return new MajikEvent(state, authority, constructionToken);
   }
+  /** Static convenience factory; equivalent to `createMajikEvent(input)`. */
   static create<TCustom extends EventMetadataExtension = Record<never, never>>(
     input: MajikEventCreateInput<TCustom>,
   ): Promise<MajikEventCreationResult<TCustom>> {
     return createMajikEvent(input);
   }
+  /** Validate display metadata and any explicitly supported custom extensions. */
   static parseMetadata<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -443,6 +468,7 @@ export class MajikEvent<
   ): EventMetadata<TCustom> {
     return parseEventMetadata<TCustom>(input, extensionParser);
   }
+  /** Convert ticket metadata into a validated, detached event metadata value. */
   static fromTicketMetadata<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -451,10 +477,12 @@ export class MajikEvent<
   ): EventMetadata<TCustom> {
     return eventMetadataFromTicketMetadata<TCustom>(metadata, extensionParser);
   }
+  /** Apply a validated partial update to event name and presentation details. */
   updateDetails(input: EventDetailsUpdate): Readonly<EventDetails> {
     this.#details = updateEventDetails(this.#details, input);
     return this.#details;
   }
+  /** Merge and validate public event content such as hosts, sponsors, and links. */
   updateContent(input: EventContentUpdate): Readonly<EventContent> {
     this.#content = mergeEventContent(this.#content, input);
     return this.content;
@@ -515,6 +543,7 @@ export class MajikEvent<
     }
   }
 
+  /** Apply one allowed lifecycle transition and append its immutable history record. */
   transitionLifecycle(
     input: EventLifecycleTransitionInput,
   ): EventLifecycleTransitionRecord {
@@ -534,6 +563,7 @@ export class MajikEvent<
   ): EventLifecycleTransitionRecord {
     return this.transitionLifecycle(input);
   }
+  /** Replace or revise the schedule using optimistic `expectedRevision` checking. */
   amendSchedule(
     input: EventScheduleAmendmentInput,
   ): EventScheduleAmendmentResult {
@@ -555,10 +585,12 @@ export class MajikEvent<
       revision: result.revision,
     });
   }
+  /** Replace or revise venue details and return the detached new venue value. */
   amendVenue(input: EventVenueInput): Readonly<EventVenue> {
     this.#venue = nextEventVenue(this.#venue, input);
     return this.venue!;
   }
+  /** Update admission, seating, and benefits as one compatibility-checked operation. */
   amendAdmission(input: EventAdmissionAmendmentInput): void {
     const parsed = parseEventAdmissionAmendmentInput(input),
       admission =
@@ -656,6 +688,7 @@ function cloneAdmission(a: EventAdmission): EventAdmission {
   return parseEventAdmission(a);
 }
 
+/** Complete event creation options, including the required dedicated key source and event details. */
 export interface MajikEventCreateInput<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > {
@@ -672,6 +705,7 @@ export interface MajikEventCreateInput<
   readonly metadataExtensions?: EventMetadataCustomFields<TCustom>;
 }
 
+/** Created aggregate plus a one-time recovery phrase when a new key was generated. */
 export type MajikEventCreationResult<
   TCustom extends EventMetadataExtension = Record<never, never>,
 > =

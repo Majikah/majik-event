@@ -28,6 +28,7 @@
     "LICENSE",
     "SECURITY.md",
     "API_REFERENCE.md",
+    "INSTALLATION_GUIDE.md",
     "CHANGELOG.md"
   ],
   "sideEffects": false,
@@ -36,6 +37,10 @@
     "url": "https://github.com/Majikah/majik-event.git"
   },
   "homepage": "https://github.com/Majikah/majik-event#readme",
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/jedlsf"
+  },
   "engines": {
     "node": ">=22.12.0"
   },

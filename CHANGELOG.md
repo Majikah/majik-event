@@ -91,3 +91,12 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - Reject authority-bearing EventMetadata fields and secret-bearing extension names with identifier/reference suffixes.
 - Expand aggregate lifecycle, clock-independence, metadata security, public type-contract, and event-category ticket-mapping regression coverage.
 - Keep Windows, minimum-Node, and release/package verification gates pending until verified on the PR head.
+
+
+### Public documentation cleanup
+
+- Replace the internal roadmap/checklist links in the README with a public documentation index.
+- Add an event-owner installation guide with seat-based, online, and multi-day examples, issuer delegation, and scanner verification.
+- Add contributor and CLI status guides; clarify that MajikEvent is an SDK without a command-line executable.
+- Refresh AI agent guidance and expand JSDoc across public facade, authority, adapter, and event-domain contracts.
+- Document current multi-staff signer-enrollment and host-owned inventory/ownership limitations without advertising unsupported APIs.

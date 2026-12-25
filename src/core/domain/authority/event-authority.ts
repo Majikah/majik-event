@@ -59,29 +59,43 @@ import {
   optionalValue,
 } from "../../validation/event-domain-common.js";
 
+/** Public event-owned authority contract; private MajikKey material is never exposed. */
 export interface EventAuthority {
   readonly authorityId: EventAuthorityIdentity["authorityId"];
+  /** Detached public authority identity, including active signer and key IDs. */
   readonly identity: Readonly<EventAuthorityIdentity>;
+  /** Current key lock state, rotation revision, roster reference, and context reference. */
   readonly state: Readonly<EventAuthorityState>;
+  /** Detached current signer roster, or undefined before trust bootstrap. */
   readonly signerRoster: Readonly<AuthoritySignerRosterSnapshot> | undefined;
+  /** Detached list of current authority-signed issuer grants. */
   readonly issuerDelegations: readonly AuthorityIssuerDelegation[];
 
+  /** Lock the event's active MajikKey handle and disable further signing. */
   lock(): void;
+  /** Unlock the persisted event key with the vault passphrase supplied by the host. */
   unlock(vaultPassphrase: string): Promise<void>;
+  /** Create the initial signed authority manifest, roster, trust anchor, and event context. */
   createBootstrap(
     input: EventAuthorityBootstrapInput,
   ): Promise<EventAuthorityBootstrapResult>;
+  /** Enroll a distinct issuer signer and append a bounded `ticket.issue` delegation. */
   delegateIssuer(
     input: EventIssuerDelegationInput,
   ): Promise<EventIssuerDelegationResult>;
+  /** Remove an active issuer from the current signed roster and delegation manifest. */
   revokeIssuer(
     input: EventIssuerRevocationInput,
   ): Promise<EventIssuerRevocationResult>;
+  /** Perform a dual-control transition to a replacement event authority key. */
   rotateKey(
     input: EventAuthorityKeyRotationInput,
   ): Promise<EventAuthorityKeyRotationResult>;
+  /** Publish the current event state as the next signed authority-context revision. */
   publishContext(): Promise<EventAuthorityContextPublishResult>;
+  /** Throw unless the event's latest context is present and current in its trust bundle. */
   assertContextCurrent(): void;
+  /** Throw unless the issuer is currently trusted and authorized for the requested policy. */
   assertIssuerDelegated(issuerId: string, signingPolicy: unknown): void;
   /** Build MajikTicket's signing ports without exposing the private event key handle. */
   createTicketSigningProvider(
@@ -93,6 +107,7 @@ export interface EventAuthority {
   toPersistenceKeyJSON(): MajikKeyJSON;
 }
 
+/** Internal construction inputs for an event authority; consumers use the event factory. */
 export interface EventAuthorityCreationOptions {
   readonly key: MajikKey;
   readonly identity: EventAuthorityIdentity;
@@ -104,6 +119,7 @@ export interface EventAuthorityCreationOptions {
   readonly snapshot?: EventAuthoritySnapshot;
 }
 
+/** Internal event-owned authority implementation; private key material remains inside MajikKey. */
 class EventAuthorityImpl implements EventAuthority {
   #majikKey: MajikKey;
   #identity: EventAuthorityIdentity;

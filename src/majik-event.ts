@@ -58,6 +58,7 @@ export const MajikEvent = class MajikEvent {
     throw new TypeError("MajikEvent is a static SDK orchestrator.");
   }
 
+  /** Create an event and its dedicated authority from a validated creation input. */
   static create<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -66,6 +67,7 @@ export const MajikEvent = class MajikEvent {
     return createMajikEvent(input);
   }
 
+  /** Restore a serialized event; the restored authority key remains locked. */
   static restore<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -75,6 +77,7 @@ export const MajikEvent = class MajikEvent {
     return MajikEventAggregate.restore(input, extensionParser);
   }
 
+  /** Validate and return a detached event display-metadata snapshot. */
   static parseMetadata<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -84,12 +87,14 @@ export const MajikEvent = class MajikEvent {
     return MajikEventAggregate.parseMetadata(input, extensionParser);
   }
 
+  /** Convert event display metadata into MajikTicket-compatible ticket metadata. */
   static toTicketMetadata<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(metadata: EventMetadata<TCustom>): EventTicketMetadata<TCustom> {
     return eventMetadataToTicketMetadata(metadata);
   }
 
+  /** Read MajikTicket metadata as validated MajikEvent display metadata. */
   static fromTicketMetadata<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -101,12 +106,14 @@ export const MajikEvent = class MajikEvent {
     return MajikEventAggregate.fromTicketMetadata(metadata, extensionParser);
   }
 
+  /** Serialize a complete MAJIKEVENT V1 protocol document into bytes. */
   static buildPayload<
     TCustom extends EventMetadataExtension,
   >(document: EventProtocolV1Document<TCustom>): Uint8Array {
     return buildEventPayload(document);
   }
 
+  /** Build the MAJIKEVENT V1 envelope from a key-free snapshot and encrypted key JSON. */
   static createPayload<
     TCustom extends EventMetadataExtension,
   >(
@@ -116,6 +123,7 @@ export const MajikEvent = class MajikEvent {
     return createEventPayload(snapshot, encryptedKey);
   }
 
+  /** Parse and validate an event payload without restoring or unlocking its key. */
   static parsePayload<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -125,6 +133,7 @@ export const MajikEvent = class MajikEvent {
     return parseEventPayload(input, extensionParser);
   }
 
+  /** Inspect validated, non-secret payload metadata without making a trust decision. */
   static inspectPayload<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -134,6 +143,7 @@ export const MajikEvent = class MajikEvent {
     return inspectEventPayload(input, extensionParser);
   }
 
+  /** Create the issuer-side ticket workflow after trust, roster, and key preflight. */
   static createTicketLifecycle<
     TCustom extends EventMetadataExtension = Record<never, never>,
   >(
@@ -143,14 +153,17 @@ export const MajikEvent = class MajikEvent {
     return createEventTicketLifecycleInternal(event, options);
   }
 
+  /** Create a read-only verifier using independently provisioned public trust material. */
   static createTicketVerifier(options: EventTicketVerificationOptions) {
     return createEventTicketVerifierInternal(options);
   }
 
+  /** Create a scanner service that verifies tickets and atomically redeems them. */
   static createTicketAdmissionService(options: EventTicketAdmissionOptions) {
     return createEventTicketAdmissionServiceInternal(options);
   }
 
+  /** Preserve instanceof checks for aggregate instances behind the static SDK facade. */
   static [Symbol.hasInstance](value: unknown): boolean {
     return value instanceof MajikEventAggregate;
   }

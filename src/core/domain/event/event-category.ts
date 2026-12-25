@@ -11,8 +11,10 @@ export const BUILT_IN_EVENT_CATEGORIES = Object.freeze([
   "meetup",
   "other",
 ] as const);
+/** Public type describing built in event category in the MajikEvent domain. */
 export type BuiltInEventCategory = (typeof BUILT_IN_EVENT_CATEGORIES)[number];
 declare const customEventCategoryBrand: unique symbol;
+/** Public type describing custom event category in the MajikEvent domain. */
 export type CustomEventCategory = string & {
   readonly [customEventCategoryBrand]: true;
 };

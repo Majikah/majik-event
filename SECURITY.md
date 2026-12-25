@@ -88,3 +88,10 @@ EventMetadata is an unsigned display projection. Its parser rejects lifecycle, a
 ## Runtime integrity and public identity
 
 MajikEvent and EventAuthority construction is guarded by module-private factory tokens. Their public prototypes and constructors are frozen after definition; the Node repository and event eligibility evaluator are likewise frozen where runtime monkey-patching would alter a security boundary. Public authority descriptors contain signer verification material and public identity keys only. Private keys remain inside MajikKey handles and are never projected into ticket metadata or public identity descriptors.
+
+
+## Developer documentation
+
+- [Installation and implementation guide](INSTALLATION_GUIDE.md) explains authority setup, issuer delegation, ticket issuance, holder authorization boundaries, and scanner configuration.
+- [API reference](API_REFERENCE.md) documents the supported import paths and public API.
+- [Contributing guide](CONTRIBUTING.md) describes JSDoc, code review, and verification expectations.
