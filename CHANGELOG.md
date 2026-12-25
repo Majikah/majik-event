@@ -62,6 +62,11 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - Minimum-supported Node.js 22.12.0 verification and final package/release review remain outstanding.
 - No CI workflows, GitHub release, or npm publication are included in this PR.
 
+### Public ticket metadata type correction
+
+- Make `EventTicketMetadata<TCustom>` explicitly satisfy MajikTicket's record-shaped `TicketMetadata` constraint, including nested venue, image, and organizer values, without widening the domain-facing `EventMetadata<TCustom>` contract.
+- Reuse the canonical event ticket metadata projection for `EventTicketMetadataValue` and add a root-level type regression test for MajikTicket compatibility.
+
 ### Phase 10 acceptance closeout
 
 - Bind moved-event transitions and their confirmations to the aggregate's exact current replacement schedule/venue revisions.

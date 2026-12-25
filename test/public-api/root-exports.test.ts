@@ -9,6 +9,7 @@ import type {
   EventTicketMetadata,
   PendingTicket,
   TicketProfileDraftInput,
+  TicketMetadata,
   MajikEvent as MajikEventType,
   MajikEventCreateInput,
   MajikEventCreationResult,
@@ -20,6 +21,8 @@ type ExpectedEventTicketDraft = TicketProfileDraftInput<
   "event-entry",
   EventTicketMetadata<CampaignMetadata>
 >;
+type EventMetadataIsTicketCompatible =
+  EventTicketMetadata<CampaignMetadata> extends TicketMetadata ? true : false;
 type AcceptsPartySize = {
   readonly partySize: number;
 } extends EventPartySizeInput
@@ -95,6 +98,9 @@ describe("MajikEvent package root", () => {
   it("keeps ticket draft and factory result types caller-specific", () => {
     expectTypeOf<EventTicketIssueInput<CampaignMetadata>>().not.toBeAny();
     expectTypeOf<EventTicketDraftInput<CampaignMetadata>>().not.toBeAny();
+    expectTypeOf<EventTicketMetadata<CampaignMetadata>>()
+      .not.toBeAny();
+    expectTypeOf<EventMetadataIsTicketCompatible>().toEqualTypeOf<true>();
     expectTypeOf<
       EventTicketDraftInput<CampaignMetadata>
     >().toEqualTypeOf<ExpectedEventTicketDraft>();

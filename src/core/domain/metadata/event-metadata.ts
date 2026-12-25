@@ -1,6 +1,7 @@
 import type {
   EventVenue as TicketEventVenue,
   TicketMetadata,
+  TicketMetadataValue,
   TicketJsonValue,
 } from "@majikah/majik-ticket";
 import type { EventCategory } from "../event/event-category.js";
@@ -74,9 +75,40 @@ export type EventMetadata<
     EventMetadataCustomFields<TCustom>
 >;
 
+/**
+ * Adds the index signatures required by MajikTicket's outer metadata contract
+ * without widening the stricter domain-facing EventMetadata object.
+ */
+type TicketMetadataCompatibleObject<T extends object> = Readonly<
+  T & Record<string, TicketMetadataValue>
+>;
+
+type TicketMetadataCompatibleValue<T> = T extends object
+  ? TicketMetadataCompatibleObject<T>
+  : T;
+
+/**
+ * The ticket projection is metadata-compatible at every object level.
+ * Domain-facing organizer, venue, and image values retain their own types.
+ */
+type EventTicketMetadataFields<
+  TCustom extends EventMetadataExtension,
+> = Readonly<Record<string, TicketMetadataValue>> &
+  Omit<EventMetadata<TCustom>, "venue" | "image" | "organizer"> & {
+    readonly venue?: TicketMetadataCompatibleValue<
+      NonNullable<EventMetadataOptionalFields["venue"]>
+    >;
+    readonly image?: TicketMetadataCompatibleValue<
+      NonNullable<EventMetadataOptionalFields["image"]>
+    >;
+    readonly organizer?: TicketMetadataCompatibleObject<
+      NonNullable<EventMetadataOptionalFields["organizer"]>
+    >;
+  };
+
 export type EventTicketMetadata<
   TCustom extends EventMetadataExtension = Record<never, never>,
-> = TicketMetadata<EventMetadata<TCustom>>;
+> = TicketMetadata<EventTicketMetadataFields<TCustom>>;
 
 export type EventMetadataExtensionParser<
   TCustom extends EventMetadataExtension,
