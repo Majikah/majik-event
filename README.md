@@ -2,11 +2,16 @@
 
 **An event-domain SDK for events with their own verifiable identity and authority.**
 
+[![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
+
+![npm](https://img.shields.io/npm/v/@majikah/majik-event) ![npm downloads](https://img.shields.io/npm/dm/@majikah/majik-event) [![Socket Badge](https://badge.socket.dev/npm/package/@majikah/majik-event)](https://badge.socket.dev/npm/package/@majikah/majik-event) [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) ![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)
+
+[![IANA MJKTIX](https://img.shields.io/badge/IANA-vnd.majikah.mjktix-green?style=for-the-badge)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjktix)
+
 MajikEvent models one event occurrence: its identity, details, schedule, sessions, venue, seating, admission rules, benefits, public content, lifecycle, and event-owned cryptographic authority. It integrates with MajikTicket for portable ticket issuance, verification, and redemption.
 
 MajikEvent is a library, not a ticket marketplace or hosted event platform. It does not provide checkout, payment settlement, guest accounts, seat inventory, online meeting credentials, or distributed scanner coordination.
 
-> **Release status:** version 0.1.0 is an unreleased pre-release candidate. Do not treat this repository state as an npm release. Confirm the package, runtime, and security checks before publishing.
 
 ## Install
 
@@ -111,3 +116,27 @@ A future MajikEventManager may coordinate MajikEvent, MajikTicket, ticket SKUs, 
 
 - [MajikTicket](https://github.com/Majikah/majik-ticket) — portable ticket protocol and SDK.
 - [MajikKey](https://github.com/Majikah/majik-key) — cryptographic identity and key management.
+
+---
+
+## License
+
+[Apache-2.0](LICENSE) — free for personal and commercial use.
+
+---
+
+## Author
+
+Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https://majikah.solutions/about)
+
+**Developer**: [Josef Elijah Fabian](https://github.com/jedlsf)
+**GitHub**: [https://github.com/Majikah](https://github.com/Majikah)
+**Project Repository**: [https://github.com/Majikah/majik-event](https://github.com/Majikah/majik-event)
+
+---
+
+## Contact
+
+- **Business Email**: [business@majikah.solutions](mailto:business@majikah.solutions)
+- **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
+- **Majikah Ecosystem**: [https://majikah.solutions](https://majikah.solutions)
