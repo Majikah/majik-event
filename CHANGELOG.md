@@ -77,7 +77,7 @@ All notable changes to MajikEvent are documented here. This project follows sema
 - Consolidate the implementation acceptance record after PRs #13 and #14; Phases 0–11 are implemented within the explicit V1 scope.
 - Add direct regression assertions for 12- and 24-word mnemonic imports, recovery-phrase exclusion from persisted event data, distinct event/key identities, and EventId stability through authority-key rotation and schedule amendments.
 - Replace superseded historical open checklist entries with one current pre-release gate; distinguish completed implementation from environment execution and publication approval.
-- Sanitize failed replacement-key imports during authority rotation so dependency errors cannot echo dangerous input.
+- Sanitize failed replacement-key imports during authority rotation and malformed persisted authority-key reconstruction during restore so dependency errors cannot echo input.
 - Keep the package at `0.1.0` / Unreleased. Do not publish or create a release until locked-install, generated API inventory, minimum/current Node checks, and package sign-off pass.
 
 ### Phase 10 acceptance closeout

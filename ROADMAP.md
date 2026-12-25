@@ -80,7 +80,7 @@ The event-entry@1 date/session allowlist and inclusion redemption schedule do no
 - **Phase 7 — Persistence and runtime adapters:** implement an independent event-domain protocol registry/dispatcher with strict V1 selection; shared pure helpers live under src/utils.
 - **Phase 8 — Release:** expose src/majik-event.ts and src/index.ts public entry points, factories and quick aliases; verify strict type-level compatibility and package exports.
 
-Progress record (2026-12-24): PRs #4–#7 are merged. Task 3 domain models and scenario coverage are complete in PR #6; Task 4 metadata/factory is implemented in PR #7, with local verification still unreported. Task 5 is implemented on `feat/event-ticket-issuance` for PR #8; local Windows verification is pending. Task 6 serialization, Task 7 root public exports/integration, and Task 8 release hardening remain open. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md.
+Historical progress snapshot (2026-12-24): at that point PRs #4–#7 were merged and Tasks 5–8 were still in progress. Those tasks have since been completed and merged through PRs #8–#14 as summarized in the current phase table. The dated diagnostic notes below preserve the original implementation history; their contemporaneous verification reminders are superseded by the single current pre-release gate at the end of this roadmap. See docs/superpowers/plans/2026-12-24-majik-event-domain-expansion.md for the original plan.
 
 
 ## Task 4 compatibility note (2026-12-24)
@@ -90,7 +90,7 @@ MajikEvent draft metadata requires only a name and may omit `startsAt`. MajikTic
 
 ## Task 4 verification follow-up (2026-12-24)
 
-The first local `npm run check` run exposed three type mismatches and a Vitest runtime class-identity failure. PR #7 now constrains lifecycle result generics to `EventMetadataExtension`, preserves the aggregate's generic explicitly in the TicketMetadata conversion call, and returns the immutable MajikMoney value without wrapping it in TypeScript's `Readonly<T>` freeze overload. The first test-runner fix (key deduplication alone) was insufficient: Vitest externalized the published `@majikah/majik-ticket` package while transforming the direct MajikKey import, so the factory and Ticket adapter could evaluate separate runtime constructors. The configuration now inlines Ticket itself together with `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-contact`, while retaining MajikKey deduplication. This follows the dependency-inlining pattern used by MajikTicket's own test suite and keeps the adapter's strict `instanceof MajikKey` guard on the same runtime class as the factory. Rerun `npm run check`; verification remains pending until the local result is reported.
+The first local `npm run check` run exposed three type mismatches and a Vitest runtime class-identity failure. PR #7 now constrains lifecycle result generics to `EventMetadataExtension`, preserves the aggregate's generic explicitly in the TicketMetadata conversion call, and returns the immutable MajikMoney value without wrapping it in TypeScript's `Readonly<T>` freeze overload. The first test-runner fix (key deduplication alone) was insufficient: Vitest externalized the published `@majikah/majik-ticket` package while transforming the direct MajikKey import, so the factory and Ticket adapter could evaluate separate runtime constructors. The configuration now inlines Ticket itself together with `@majikah/majik-key`, `@majikah/majik-signature`, and `@majikah/majik-contact`, while retaining MajikKey deduplication. This follows the dependency-inlining pattern used by MajikTicket's own test suite and keeps the adapter's strict `instanceof MajikKey` guard on the same runtime class as the factory. The corrections are merged. Final runtime verification is tracked once in the Phase 11 pre-release gate.
 
 
 ## Task 5 — MajikTicket V1 integration (2026-12-24)
@@ -118,12 +118,12 @@ The next Windows `npm run check` run reported an exact-optional-property mismatc
 
 ## Task 5 verification follow-up — isolated restricted-access fixture (2026-12-24)
 
-The latest Windows run reached Vitest with 193 tests passing but the mapper test suite failed during module setup: the shared event fixture had been narrowed to April 1 while its included benefit still declared per-date redemption on April 1 and April 2. The domain correctly rejects benefits that exceed the event's own allowlist. The fixture has been corrected without weakening validation: the shared event again uses both scheduled dates so the inclusion-projection test retains its two-date-to-one-date narrowing case, while the access-expansion test now uses a separate one-date event whose included benefit is also limited to April 1. Its attempted two-date ticket request is genuinely outside that event's configured access. The next local run is still required; the earlier `npm test` failure prevented the package build step from running.
+The latest Windows run reached Vitest with 193 tests passing but the mapper test suite failed during module setup: the shared event fixture had been narrowed to April 1 while its included benefit still declared per-date redemption on April 1 and April 2. The domain correctly rejects benefits that exceed the event's own allowlist. The fixture has been corrected without weakening validation: the shared event again uses both scheduled dates so the inclusion-projection test retains its two-date-to-one-date narrowing case, while the access-expansion test now uses a separate one-date event whose included benefit is also limited to April 1. Its attempted two-date ticket request is genuinely outside that event's configured access. The test-fixture correction is merged. The final complete build/test run is tracked once in the Phase 11 pre-release gate.
 
 
 ## Phase 7 consolidated implementation (PR #9)
 
-The single Phase 7 PR completes the persistence boundary: strict MAJIKEVENT V1 serialization and parsing, deterministic wire encoding, typed byte/digest preservation, key-free event snapshots, lifecycle/schedule history validation, safe encrypted MajikKey registry persistence, locked restore, an atomic-uniqueness repository interface, and a Node filesystem adapter with cross-process exclusive locking, an atomic manifest commit point, integrity-checked immutable payloads, and key-rotation-aware fingerprint indexes. Browser and database adapters remain host-specific because their transaction and concurrency guarantees depend on the consumer. A clock abstraction is deferred until a behavior actually needs an injected clock. Phase 7 verification remains pending until the Windows `npm run check` result is reported.
+The single Phase 7 PR completes the persistence boundary: strict MAJIKEVENT V1 serialization and parsing, deterministic wire encoding, typed byte/digest preservation, key-free event snapshots, lifecycle/schedule history validation, safe encrypted MajikKey registry persistence, locked restore, an atomic-uniqueness repository interface, and a Node filesystem adapter with cross-process exclusive locking, an atomic manifest commit point, integrity-checked immutable payloads, and key-rotation-aware fingerprint indexes. Browser and database adapters remain host-specific because their transaction and concurrency guarantees depend on the consumer. A clock abstraction is deferred until a behavior actually needs an injected clock. Phase 7 implementation and regression fixes are merged; the current Windows check is tracked in the Phase 11 pre-release gate.
 
 ## PR #9 verification follow-up — TypeScript and Node adapter test fixes (2026-12-24)
 
@@ -134,7 +134,7 @@ The latest Windows `npm run check` reported seven TypeScript errors and one test
 - The Node repository test imports now traverse three parent directories from `test/adapters/node` to the repository-root `src` directory.
 - The shared EventAuthority test double now implements the key-free `toSnapshot()` contract and a fail-closed `toPersistenceKeyJSON()` stub. Tests that need real encrypted key persistence continue to use real authorities.
 
-The supplied run reached 212 passing assertions across 22 suites; the remaining suite failed during module loading because its source imports resolved under `test/src`. The complete Windows `npm run check` must be rerun after this correction; Phase 7 remains unverified until that result is recorded.
+The supplied run reached 212 passing assertions across 22 suites; the remaining suite failed during module loading because its source imports resolved under `test/src`. The source-import correction is merged; final runtime verification is tracked in the Phase 11 pre-release gate.
 
 ## Phase 8 consolidated implementation (PR #10)
 
@@ -142,18 +142,18 @@ The single Phase 8 PR establishes the supported ESM package surface: a curated r
 
 The same PR adds public-root type/runtime coverage, a package verification command that imports built entry points and checks `npm pack --dry-run`, generated API export inventory, `API_REFERENCE.md`, `SECURITY.md`, and `CHANGELOG.md`. It does not add a CommonJS build, claim browser-specific support, add database storage without a consumer contract, or fold the separate Phase 6 issuance-coordinator/redemption gate into this release phase.
 
-Phase 8 verification remains pending until the complete Windows `npm run check` result is reported. No CI workflows or GitHub Actions files are part of this work.
+Phase 8 package/API implementation is merged. Runtime verification is tracked in the Phase 11 pre-release gate; no CI workflows or GitHub Actions files are part of this work.
 
 ## PR #10 verification follow-up — static factory wrapper (2026-12-24)
 
-The first reported Windows Phase 8 test run passed 221 assertions and failed one root-export test because it compared `MajikEvent.create` by reference to `createMajikEvent`. The static class method is a wrapper that delegates to the same async factory implementation; it is not the same JavaScript function object. The direct alias `createEvent` remains reference-identical to `createMajikEvent`. The root export test and package self-import verifier now assert that the static method is callable, while the existing factory test exercises its behavior. The updated Windows `npm run check` remains pending.
+The first reported Windows Phase 8 test run passed 221 assertions and failed one root-export test because it compared `MajikEvent.create` by reference to `createMajikEvent`. The static class method is a wrapper that delegates to the same async factory implementation; it is not the same JavaScript function object. The direct alias `createEvent` remains reference-identical to `createMajikEvent`. The root export test and package self-import verifier now assert that the static method is callable, while the existing factory test exercises its behavior. The corrected test contract is merged; final runtime verification is tracked in the Phase 11 pre-release gate.
 
 
 ## PR #10 verification follow-up — npm 12 pack JSON output (2026-12-25)
 
 The supplied Node 26.15.1 run completed the test phase and package build, then failed when the package verifier assumed `npm pack --dry-run --json` always returned a one-element array. npm 12 changed this output to an object keyed by package name; npm 11 and earlier retain the array form.
 
-The verifier now normalizes both formats, requires exactly one manifest matching `@majikah/majik-event`, validates the manifest's files array, and includes compatibility assertions for both shapes. The Windows `npm run check` must be rerun against the updated PR head. Phase 8 remains unverified until that complete run succeeds.
+The verifier now normalizes both formats, requires exactly one manifest matching `@majikah/majik-event`, validates the manifest's files array, and includes compatibility assertions for both shapes. The npm pack compatibility fix is merged; final runtime verification is tracked in the Phase 11 pre-release gate.
 
 
 ## Phase 6 consolidated implementation — PR #11
@@ -168,13 +168,13 @@ The new end-to-end test exercises coordinated issuance/finalization, canonical t
 
 The first reported Windows Phase 6 run exposed optional profile-storage typing, the undeclared admission-options interface, an attendance-entitlement union mismatch, a test import of a MajikTicket adapter that is not in the 1.0.0 root export surface, and a non-monotonic fixed-time test fixture. The branch now corrects those type boundaries, signs test receipts through the supported Majik Signature API, and derives event, issuer-delegation, trust, and retry timestamps from the runtime clock.
 
-The complete Windows `npm run check` and generated API inventory remain pending. Neither verification gate is marked complete until rerun.
+The implementation is merged; final Windows execution and generated API inventory review are tracked in the Phase 11 pre-release gate.
 
 ## PR #11 verification follow-up — authenticated roster time (2026-12-25)
 
 The next Windows run passed type checking and reached the Phase 6 end-to-end test. The failure was a fixture-clock ordering mismatch: the issuer delegation manifest is timestamped using the system clock, while the injected lifecycle clock remained one second earlier. The fixture now reads the exact signed manifest `issuedAt` and advances the injected clock beyond it before lifecycle construction. This retains the exact ticket-pinned roster and delegation checks; it does not bypass trust resolution.
 
-The complete Windows `npm run check` remains pending.
+The implementation is merged; final runtime execution is tracked in the Phase 11 pre-release gate.
 
 ## Phase 9 — Stabilization and release readiness
 

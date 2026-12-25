@@ -18,7 +18,7 @@ Supported runtime: Node.js `>=22.12.0`. The package is ESM. The filesystem repos
 - Restored event authorities begin locked and require an explicit vault-passphrase unlock.
 - Keep vault passphrases out of source control, logs, telemetry, crash reports, and serialized event documents. Use an application-managed secret store.
 - For `generate` and `mnemonic` sources, MajikEvent requires 16–4096 characters before calling MajikKey. The 16-character floor is an explicit minimum-length policy, not an entropy estimator; prefer a unique, randomly generated passphrase. MajikKey 1.4.0 itself rejects empty/whitespace and oversized passphrases but does not set a minimum-strength threshold.
-- Key-import failures are returned as sanitized boundary errors without attaching the original dangerous-import error or its input. Do not add raw key material to error messages or logs.
+- Key-source creation and authority-key rotation failures are returned as sanitized boundary errors without attaching the original MajikKey error or echoing dangerous input. Restore-time encrypted-key parse/reconstruction failures are also sanitized. Do not add raw key material to error messages or logs.
 
 MajikEvent cannot protect a key after the host process, operating system, user account, or application secret store has been compromised. Applications are responsible for endpoint security, access control, backups, and recovery testing.
 

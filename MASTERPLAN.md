@@ -2,6 +2,8 @@
 
 **Status (2026-12-25):** Planned V1 implementation Phases 0–11 are merged on `main` through PR #14. PR #13 closes lifecycle/metadata/ticketing acceptance; PR #14 closes adversarial security hardening. The implementation is feature-complete within the V1 scope and explicit deferrals below. It remains an unreleased `0.1.0` candidate until Windows locked-install/API-generation/full checks, minimum Node.js 22.12.0 validation, current-runtime validation, and package sign-off are complete.
 
+> Historical implementation and verification diary entries below preserve the state of the repository at the date of each incident. Earlier per-phase statements that a run was pending are not current release-status entries; all current outstanding gates are consolidated under Phase 11.
+
 ## 1. Vision
 
 MajikEvent is a TypeScript domain SDK for representing an event as a durable domain object that owns a dedicated cryptographic identity through MajikKey. It provides the event-specific model and authority context that a higher-level application needs when composing MajikTicket.
@@ -374,7 +376,7 @@ Phase 8 publishes one deliberate ESM package surface rather than exposing implem
 - `npm run test:package` builds the package, resolves both package self-reference imports, and verifies the dry-run tarball includes the runtime/declaration/documentation files without source, test, or development scripts.
 - Public API reference generation, security policy, changelog, and release validation are maintained with the implementation.
 
-The full MajikTicket issuance-coordinator, verification, and redemption flow remains a separately tracked Phase 6 compatibility gate. Database/browser adapters and atomic event inventory/quota systems are not invented without a concrete consumer's requirements.
+The full MajikTicket issuance-coordinator, verification, and redemption flow is implemented and covered by the Phase 6 end-to-end integration tests. Only execution of the consolidated pre-release checks remains outstanding. Database/browser adapters and atomic event inventory/quota systems are not invented without a concrete consumer's requirements.
 
 
 ## Phase 6 consolidated lifecycle completion contract
@@ -395,7 +397,7 @@ This commit does not constitute verification. The complete Windows `npm run chec
 
 The next Windows run passed type checking and failed during lifecycle signer preflight because the fake clock preceded the real-time issuer-delegation manifest. MajikTicket correctly selects a ticket-pinned roster only when that roster's manifest was issued no later than the authorization time. The E2E fixture now advances its clock to one second after the exact signed delegation-manifest `issuedAt`. Authorization and historical roster verification remain strict.
 
-The full Windows `npm run check` is still required and is not marked passed.
+The complete Windows `npm run check` is part of the consolidated Phase 11 pre-release gate.
 
 ## Phase 6 dependency correction — resolved upstream (2026-12-25)
 
@@ -442,7 +444,7 @@ EventMetadata remains a detached, unsigned display projection. Authority-bearing
 
 The public type suite covers custom metadata extensions, reserved authority-key collisions, mutually exclusive party-size inputs, the exact event-entry@1 ticket draft input, the PendingTicket issue result, and root exports. Ticket mapping coverage exercises built-in event categories and plus-one/plus-two party totals. Existing suites retain lifecycle matrix, issuance gate, protocol V1 dispatch, multi-day/seat/session/benefit capability, attendance-mode, and MajikTicket issue/finalize/verify/redeem integration coverage.
 
-Windows `npm ci`, `npm run docs:api`, and `npm run check`, minimum Node.js 22.12.0 verification, and final package/release review remain pending until run and inspected. This phase does not add CI, publish a package, or create a GitHub Release.
+Current Windows install/API-generation/full-check, minimum-runtime, and package review requirements are consolidated under Phase 11. This phase does not add CI, publish a package, or create a GitHub Release.
 
 
 ## Phase 11 — Adversarial security hardening and V1 implementation closeout
