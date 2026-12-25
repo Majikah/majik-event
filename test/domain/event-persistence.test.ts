@@ -200,7 +200,7 @@ describe("MajikEvent V1 persistence", () => {
     event.authority.lock();
   });
 
-  it("rejects an event snapshot whose lifecycle summary diverges from its replayable history", async () =>
+  it("rejects an event snapshot whose lifecycle summary diverges from its replayable history", async () => {
     const { event } = await createEvent("Tampered lifecycle persistence event");
     const serialized = await event.serialize();
     const envelope = JSON.parse(new TextDecoder().decode(serialized)) as {

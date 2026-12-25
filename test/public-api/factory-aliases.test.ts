@@ -102,7 +102,7 @@ describe("MajikEvent creation factory", () => {
     }
   }, 30_000);
 
-  it("does not create a replacement key when an explicit key source is invalid", async () =>
+  it("does not create a replacement key when an explicit key source is invalid", async () => {
     await expect(
       MajikEvent.create({
         keySource: { kind: "instance", key: {} as MajikKey },
